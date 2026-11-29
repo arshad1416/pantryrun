@@ -67,7 +67,11 @@ const FORBIDDEN_KEYS = new Set(
     'prototype',
     'constructor',
     ...Object.getOwnPropertyNames(Object.prototype),
-  ].flatMap((k) => [k, k.toLowerCase()]),
+  ].flatMap((k) => {
+    const lower = k.toLowerCase();
+    const stripped = lower.replace(/^_+|_+$/g, '');
+    return stripped ? [k, lower, stripped] : [k, lower];
+  }),
 );
 
 function hasOwn(obj: object, key: string): boolean {
