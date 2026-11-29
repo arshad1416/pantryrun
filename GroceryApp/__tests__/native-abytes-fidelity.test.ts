@@ -44,7 +44,7 @@ jest.mock('react-native-libsodium', () => {
 
 // Notification path dependencies — none of them are exercised here, but they
 // are imported at module scope by NotificationManager.
-jest.mock('react-native', () => ({ Platform: { OS: 'ios' } }), { virtual: true });
+jest.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 jest.mock('expo-notifications', () => ({
   setNotificationChannelAsync: jest.fn(),
   scheduleNotificationAsync: jest.fn(),
@@ -52,7 +52,7 @@ jest.mock('expo-notifications', () => ({
   getPermissionsAsync: jest.fn(),
   requestPermissionsAsync: jest.fn(),
   AndroidImportance: { HIGH: 4 },
-}), { virtual: true });
+}));
 jest.mock('../src/identity/device', () => ({ getDeviceId: () => 'device-sender' }));
 
 const sentNotifications: any[] = [];
