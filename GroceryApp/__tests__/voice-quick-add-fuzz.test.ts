@@ -186,7 +186,8 @@ describe('executeVoiceQuickAdd intra-batch dedupe, bounds & concurrency', () => 
     });
     expect(result?.addedItems).toEqual(['Milk']);
     expect(mockAddItem).toHaveBeenCalledTimes(1);
-    expect(mockAddItem.mock.calls[0][0].quantity).toBe(3);
+    const addedCall = mockAddItem.mock.calls[0][0] as { quantity: number; sortOrder: number };
+    expect(addedCall.quantity).toBe(3);
   });
 
   it('merges intra-batch duplicates into an existing unchecked item without lost updates and caps quantity', async () => {
@@ -215,7 +216,8 @@ describe('executeVoiceQuickAdd intra-batch dedupe, bounds & concurrency', () => 
     expect(mockUpdateItem).toHaveBeenCalledTimes(1);
     expect(mockUpdateItem).toHaveBeenCalledWith('item1', { quantity: MAX_VOICE_ITEM_QUANTITY });
     expect(mockAddItem).toHaveBeenCalledTimes(1);
-    expect(Number.isFinite(mockAddItem.mock.calls[0][0].sortOrder)).toBe(true);
-    expect(mockAddItem.mock.calls[0][0].sortOrder).toBe(1);
+    const addedCall = mockAddItem.mock.calls[0][0] as { quantity: number; sortOrder: number };
+    expect(Number.isFinite(addedCall.sortOrder)).toBe(true);
+    expect(addedCall.sortOrder).toBe(1);
   });
 });

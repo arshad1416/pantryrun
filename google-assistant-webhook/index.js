@@ -6,7 +6,11 @@
  * and interacts with the Zero-Knowledge Relay.
  */
 
-const Y = require('yjs');
+let _Y = null;
+function getYjs() {
+  if (!_Y) _Y = require('yjs');
+  return _Y;
+}
 const crypto = require('crypto');
 
 // ─── Configuration ───────────────────────────────────────────────────────────
@@ -168,6 +172,7 @@ async function getActiveList(listData, syncKey, preferredListName) {
     return { activeListId, activeDoc };
   }
 
+  const Y = getYjs();
   for (const [listId, updates] of Object.entries(listData.updates)) {
     if (!Array.isArray(updates)) continue;
     const doc = new Y.Doc();
@@ -201,6 +206,7 @@ async function getActiveList(listData, syncKey, preferredListName) {
 }
 
 function createNewListDoc(familyId, listName) {
+  const Y = getYjs();
   const doc = new Y.Doc();
   const listId = 'list_' + crypto.randomBytes(6).toString('hex');
   const cleanName = typeof listName === 'string' && listName.trim()
@@ -257,6 +263,7 @@ async function handleAddItem(parameters, listData, syncKey, accessToken) {
     }
   }
 
+  const Y = getYjs();
   doc.transact(() => {
     if (existingItem) {
       const currentQty = existingItem.get('quantity') || 0;
@@ -371,6 +378,7 @@ async function handleCheckOff(parameters, listData, syncKey, accessToken) {
     meta.set('updatedAt', Date.now());
   });
 
+  const Y = getYjs();
   const stateUpdate = Y.encodeStateAsUpdate(activeDoc);
   const encrypted = await encryptUpdate(stateUpdate, activeListId, syncKey);
 
@@ -520,6 +528,7 @@ async function handleAddSpokenItems(rawItemText, preferredListName, listData, sy
     doc = created.doc;
   }
 
+  const Y = getYjs();
   doc.transact(() => {
     const itemsArr = doc.getArray('items');
     for (const item of parsedItems) {

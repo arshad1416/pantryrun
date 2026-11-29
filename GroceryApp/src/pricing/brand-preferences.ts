@@ -60,19 +60,28 @@ export const MIN_PREFERENCE_SCORE = 1.0;
  */
 export const PREFERRED_BRAND_PRICE_TOLERANCE = 0.05;
 
-const FORBIDDEN_KEYS = new Set([
-  '__proto__',
-  'prototype',
-  'constructor',
-  ...Object.getOwnPropertyNames(Object.prototype),
-]);
+const FORBIDDEN_KEYS = new Set(
+  [
+    '__proto__',
+    'proto',
+    'prototype',
+    'constructor',
+    ...Object.getOwnPropertyNames(Object.prototype),
+  ].flatMap((k) => [k, k.toLowerCase()]),
+);
 
 function hasOwn(obj: object, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(obj, key);
 }
 
 function isSafeKey(key: string): boolean {
-  return typeof key === 'string' && key.length > 0 && key.length <= 64 && !FORBIDDEN_KEYS.has(key);
+  return (
+    typeof key === 'string' &&
+    key.length > 0 &&
+    key.length <= 64 &&
+    !FORBIDDEN_KEYS.has(key) &&
+    !FORBIDDEN_KEYS.has(key.toLowerCase())
+  );
 }
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {

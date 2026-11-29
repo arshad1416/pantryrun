@@ -3,10 +3,7 @@
  * compound-item splitting, and quantity boundary parsers.
  */
 
-import { describe, it, expect, jest } from '@jest/globals';
-
-// Ensure webhook's require('yjs') resolves from GroceryApp/node_modules in CI
-jest.mock('yjs', () => jest.requireActual('yjs'));
+import { describe, it, expect } from '@jest/globals';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const webhook = require('../../google-assistant-webhook/index.js');
