@@ -267,8 +267,11 @@ function stripFillers(text: string): string {
  * @returns ParsedItem with name, quantity, unit, and confidence score
  */
 export function parseVoiceText(text: string): ParsedItem {
-  // Normalize whitespace
-  const raw = text.trim();
+  if (typeof text !== 'string') {
+    return { name: '', quantity: 1, unit: PACKAGE_UNIT, confidence: 0 };
+  }
+  // Strip control characters and normalize whitespace
+  const raw = text.replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
 
   if (!raw) {
     return { name: '', quantity: 1, unit: PACKAGE_UNIT, confidence: 0 };
@@ -286,6 +289,15 @@ export function parseVoiceText(text: string): ParsedItem {
 
 /** No unit spoken: a number of packages (pricing/quantity.ts PACKAGE_WORDS). */
 const PACKAGE_UNIT = '';
+const MAX_VOICE_QUANTITY = 10_000;
+
+function hasOwn(obj: object, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(obj, key);
+}
+
+function isValidVoiceQuantity(q: number): boolean {
+  return Number.isFinite(q) && q > 0 && q <= MAX_VOICE_QUANTITY;
+}
 
 interface LeadingQuantity {
   quantity: number;
@@ -301,7 +313,7 @@ const NUMBER_RE = /^(\d+\/\d+|\d+(?:\.\d+)?)/;
 function parseNumber(token: string): number {
   if (token.includes('/')) {
     const [n, d] = token.split('/').map(Number);
-    return d > 0 ? n / d : NaN;
+    return Number.isFinite(n) && Number.isFinite(d) && d > 0 ? n / d : NaN;
   }
   return parseFloat(token);
 }
@@ -310,7 +322,8 @@ function parseNumber(token: string): number {
 function readUnit(text: string): { alias: UnitAlias; rest: string } | null {
   const m = text.match(/^([a-z]+)\b\.?\s*(.*)$/i);
   if (!m) return null;
-  const alias = UNIT_ALIASES[m[1].toLowerCase()];
+  const key = m[1].toLowerCase();
+  const alias = hasOwn(UNIT_ALIASES, key) ? UNIT_ALIASES[key] : undefined;
   return alias ? { alias, rest: m[2] } : null;
 }
 
@@ -328,7 +341,7 @@ function readLeadingQuantity(text: string): LeadingQuantity | null {
     if (after !== '' && !/^(?:\s|x\s)/i.test(after) && !readUnit(after)) return null; // "2%", "7up"
     const { half, rest } = readAndAHalf(after.trim());
     const quantity = parseNumber(num[0]) + half;
-    return Number.isFinite(quantity) && quantity > 0 ? { quantity, rest, word: false, article: false } : null;
+    return isValidVoiceQuantity(quantity) ? { quantity, rest, word: false, article: false } : null;
   }
 
   // "a couple of eggs", "a pair of …"
@@ -343,11 +356,11 @@ function readLeadingQuantity(text: string): LeadingQuantity | null {
   const words = text.match(/^([a-z]+)(?:[\s-]+([a-z]+))?\b\s*(.*)$/i);
   if (words) {
     const first = words[1].toLowerCase();
-    if (first in NUMBER_WORDS) {
+    if (hasOwn(NUMBER_WORDS, first)) {
       let quantity = NUMBER_WORDS[first];
       let rest = `${words[2] ?? ''} ${words[3]}`.trim();
       const second = (words[2] ?? '').toLowerCase();
-      if (TENS.has(first) && second in NUMBER_WORDS && NUMBER_WORDS[second] < 10) {
+      if (TENS.has(first) && hasOwn(NUMBER_WORDS, second) && NUMBER_WORDS[second] < 10) {
         quantity += NUMBER_WORDS[second];
         rest = words[3];
       }
@@ -367,13 +380,15 @@ function readLeadingQuantity(text: string): LeadingQuantity | null {
 function readMultipack(count: number, text: string): ParsedItem | null {
   const m = text.match(/^x\s*(\d+(?:\.\d+)?)\s*([a-z]+)\b\.?\s+(?:of\s+)?(.+)$/i);
   if (!m) return null;
-  const alias = UNIT_ALIASES[m[2].toLowerCase()];
+  const key = m[2].toLowerCase();
+  const alias = hasOwn(UNIT_ALIASES, key) ? UNIT_ALIASES[key] : undefined;
   if (!alias || alias.multiplier != null) return null;
   const size = parseFloat(m[1]);
-  if (!(size > 0)) return null;
+  const total = +(count * size).toFixed(3);
+  if (!isValidVoiceQuantity(size) || !isValidVoiceQuantity(total)) return null;
   return {
     name: titleCase(m[3].trim()),
-    quantity: +(count * size).toFixed(3),
+    quantity: total,
     unit: alias.unit,
     confidence: 0.9,
     notes: `${count} × ${size} ${alias.unit}`,
@@ -386,7 +401,7 @@ function tryParse(text: string): ParsedItem {
   if (xPattern) {
     const name = xPattern[1].trim();
     const quantity = parseFloat(xPattern[2]);
-    if (name && quantity > 0) {
+    if (name && isValidVoiceQuantity(quantity)) {
       return {
         name: titleCase(name),
         quantity,
@@ -413,17 +428,22 @@ function tryParse(text: string): ParsedItem {
       const afterUnit = unitWord.rest.match(/^of\s+(.+)$/i);
       const name = (afterUnit ? afterUnit[1] : unitWord.rest).trim();
       if (name) {
-        quantity = unitWord.alias.multiplier != null ? +(quantity * unitWord.alias.multiplier).toFixed(3) : quantity;
-        unit = unitWord.alias.unit;
-        rest = name;
-        confidence = lead.word ? 0.85 : afterUnit ? 0.9 : 0.85;
+        const scaled = unitWord.alias.multiplier != null
+          ? +(quantity * unitWord.alias.multiplier).toFixed(3)
+          : quantity;
+        if (isValidVoiceQuantity(scaled)) {
+          quantity = scaled;
+          unit = unitWord.alias.unit;
+          rest = name;
+          confidence = lead.word ? 0.85 : afterUnit ? 0.9 : 0.85;
+        }
       }
     } else {
       rest = rest.replace(/^of\s+/i, '');
       if (lead.article) confidence = 0.6;
     }
     rest = rest.trim();
-    if (rest) {
+    if (rest && isValidVoiceQuantity(quantity)) {
       return { name: titleCase(rest), quantity, unit, confidence };
     }
   }

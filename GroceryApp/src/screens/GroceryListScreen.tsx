@@ -40,6 +40,7 @@ import UndoToast from '../components/UndoToast';
 import { usePriceStore } from '../pricing/price-store';
 import { useThemeStore, useActiveTheme } from '../state/useThemeStore';
 import { proposalsFromAnalysis } from '../pricing/stop-optimizer';
+import { selectBestAutoRoute } from '../pricing/trip-plan';
 import { analyzeBasket, planForStores, selectBasketItems, type PlanContext } from '../pricing/basket';
 import { addLocalDays, deviceTimeZone, localDate } from '../pricing/eligibility';
 import type { PlanOptions } from '../components/StopOptimizer';
@@ -197,7 +198,9 @@ export default function GroceryListScreen({ route, navigation }: Props) {
     let initialMaxStops = 2;
     try {
       const saved = getSettings().preferredMaxStops;
-      if (typeof saved === 'number' && saved >= 1 && saved <= 4) initialMaxStops = saved;
+      if (typeof saved === 'number' && Number.isInteger(saved) && saved >= 1 && saved <= 4) {
+        initialMaxStops = saved;
+      }
     } catch {
       // default 2 stops
     }
@@ -254,21 +257,11 @@ export default function GroceryListScreen({ route, navigation }: Props) {
     [analysis, storeNameMap, planOptions.maxStops, planCtx],
   );
 
-  // Best-value route within the user's maxStops cap (cheapest complete route,
-  // or best available if partial) — used when auto-sort by route is active.
+  // Best-value route within the user's maxStops cap (highest coverage first,
+  // then lowest total cost, then fewest stops) — used when auto-sort is active.
   const autoBestRouteNumStops = useMemo(() => {
-    if (!isPlus || !autoSortByRoute || stopProposals.length === 0) return null;
-    let best = stopProposals[0];
-    for (const p of stopProposals) {
-      if (p.plan.fulfillment === 'incomplete' && best.plan.fulfillment !== 'incomplete') continue;
-      if (
-        (best.plan.fulfillment === 'incomplete' && p.plan.fulfillment !== 'incomplete') ||
-        p.totalCost < best.totalCost
-      ) {
-        best = p;
-      }
-    }
-    return best.numStops;
+    if (!isPlus || !autoSortByRoute) return null;
+    return selectBestAutoRoute(stopProposals);
   }, [isPlus, autoSortByRoute, stopProposals]);
 
   // Effective route stops: explicit selection wins, otherwise Plus auto-sort

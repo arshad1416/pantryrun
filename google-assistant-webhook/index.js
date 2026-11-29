@@ -157,15 +157,19 @@ async function callRelay(endpoint, method, payload, accessToken) {
 
 // ─── Yjs List Resolution ─────────────────────────────────────────────────────
 
-async function getActiveList(listData, syncKey) {
+async function getActiveList(listData, syncKey, preferredListName) {
   let activeListId = null;
   let activeDoc = null;
+  const targetName = typeof preferredListName === 'string' && preferredListName.trim()
+    ? preferredListName.trim().toLowerCase()
+    : null;
 
-  if (!listData.updates) {
+  if (!listData || !listData.updates || typeof listData.updates !== 'object') {
     return { activeListId, activeDoc };
   }
 
   for (const [listId, updates] of Object.entries(listData.updates)) {
+    if (!Array.isArray(updates)) continue;
     const doc = new Y.Doc();
     for (const update of updates) {
       try {
@@ -181,31 +185,40 @@ async function getActiveList(listData, syncKey) {
     const isDeleted = meta.get('isDeleted');
 
     if (isActive && !isDeleted) {
-      activeListId = listId;
-      activeDoc = doc;
-      break;
+      const name = typeof meta.get('name') === 'string' ? meta.get('name').trim().toLowerCase() : '';
+      if (targetName && name === targetName) {
+        return { activeListId: listId, activeDoc: doc };
+      }
+      if (!activeListId) {
+        activeListId = listId;
+        activeDoc = doc;
+        if (!targetName) break;
+      }
     }
   }
 
   return { activeListId, activeDoc };
 }
 
-function createNewListDoc(familyId) {
+function createNewListDoc(familyId, listName) {
   const doc = new Y.Doc();
-  const listId = 'list_' + Math.random().toString(36).substring(2, 11);
-  
+  const listId = 'list_' + crypto.randomBytes(6).toString('hex');
+  const cleanName = typeof listName === 'string' && listName.trim()
+    ? listName.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80)
+    : 'Weekly Groceries';
+
   doc.transact(() => {
     const meta = doc.getMap('meta');
     meta.set('id', listId);
     meta.set('familyId', familyId);
-    meta.set('name', 'Groceries');
+    meta.set('name', cleanName);
     meta.set('isActive', true);
     meta.set('isDeleted', false);
     meta.set('version', 1);
     meta.set('createdAt', Date.now());
     meta.set('updatedAt', Date.now());
   });
-  
+
   return { listId, doc };
 }
 
@@ -318,7 +331,8 @@ async function handleGetList(listData, syncKey) {
 }
 
 async function handleCheckOff(parameters, listData, syncKey, accessToken) {
-  const itemName = parameters.ItemName;
+  const rawName = parameters && typeof parameters.ItemName === 'string' ? parameters.ItemName : '';
+  const itemName = stripControlChars(rawName).slice(0, MAX_ITEM_NAME_LEN);
   if (!itemName) {
     return 'Which item would you like to check off?';
   }
@@ -332,8 +346,9 @@ async function handleCheckOff(parameters, listData, syncKey, accessToken) {
   let targetItem = null;
   for (let i = 0; i < itemsArr.length; i++) {
     const yItem = itemsArr.get(i);
+    const existingName = yItem && typeof yItem.get('name') === 'string' ? yItem.get('name') : '';
     if (
-      yItem.get('name')?.toLowerCase() === itemName.toLowerCase() &&
+      existingName.toLowerCase() === itemName.toLowerCase() &&
       !yItem.get('isDeleted') &&
       !yItem.get('isChecked')
     ) {
@@ -369,6 +384,42 @@ async function handleCheckOff(parameters, listData, syncKey, accessToken) {
 
 // ─── Modern Smart-Home / Google Home Routine NLP Helpers ───────────────────
 
+const MAX_ITEMS_PER_REQUEST = 20;
+const MAX_ITEM_NAME_LEN = 120;
+const MAX_LIST_NAME_LEN = 80;
+const MAX_ITEM_QUANTITY = 9999;
+const MAX_RAW_INPUT_LEN = 4096;
+
+const COMPOUND_AND_PLACEHOLDER = '\uE000';
+const COMPOUND_AND_PATTERNS = [
+  /\b(mac(?:aroni)?)\s+and\s+(cheese)\b/gi,
+  /\b(half)\s+and\s+(half)\b/gi,
+  /\b(salt)\s+and\s+(pepper)\b/gi,
+  /\b(peanut\s+butter)\s+and\s+(jelly|jam)\b/gi,
+  /\b(chips)\s+and\s+(salsa|dip)\b/gi,
+  /\b(bread)\s+and\s+(butter)\b/gi,
+  /\b(arm)\s+and\s+(hammer)\b/gi,
+  /\b(franks|pork)\s+and\s+(beans)\b/gi,
+  /\b(surf)\s+and\s+(turf)\b/gi,
+  /\b(sweet)\s+and\s+(sour)\b/gi,
+  /\b(oil)\s+and\s+(vinegar)\b/gi,
+  /\b(cookies|peaches|strawberries)\s+and\s+(cream)\b/gi,
+  /\b(ham)\s+and\s+(cheese)\b/gi,
+  /\b(fish)\s+and\s+(chips)\b/gi,
+  /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+and\s+(a\s+half|one\s+half)\b/gi,
+];
+
+function stripControlChars(text) {
+  if (typeof text !== 'string') return '';
+  return text.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function clampQuantity(q) {
+  const num = Number(q);
+  if (!Number.isFinite(num) || num <= 0) return 1;
+  return Math.min(MAX_ITEM_QUANTITY, +num.toFixed(3));
+}
+
 const CATEGORY_HINTS = [
   ['dairy', /\b(milk|egg|eggs|cheese|butter|yogurt|cream|cheddar|mozzarella)\b/i],
   ['produce', /\b(apple|banana|tomato|lettuce|carrot|potato|onion|avocado|grape|berry|berries|spinach|broccoli)\b/i],
@@ -380,6 +431,7 @@ const CATEGORY_HINTS = [
 ];
 
 function inferItemCategory(name) {
+  if (typeof name !== 'string') return 'other';
   for (const [category, re] of CATEGORY_HINTS) {
     if (re.test(name)) return category;
   }
@@ -387,28 +439,36 @@ function inferItemCategory(name) {
 }
 
 function splitSpokenItems(rawText) {
-  const cleaned = String(rawText || '')
+  if (typeof rawText !== 'string') return [];
+  let cleaned = stripControlChars(rawText)
+    .slice(0, MAX_RAW_INPUT_LEN)
     .replace(/^(?:add|put|buy|get)\s+/i, '')
-    .replace(/\s+(?:to|on)\s+(?:my\s+|the\s+)?(?:grocery|shopping)?\s*list$/i, '')
+    .replace(/\s+(?:to|on|onto|in)\s+(?:my\s+|the\s+|our\s+)?(?:grocery|shopping)?\s*list$/i, '')
     .trim();
   if (!cleaned) return [];
+  for (const pattern of COMPOUND_AND_PATTERNS) {
+    cleaned = cleaned.replace(pattern, `$1 ${COMPOUND_AND_PLACEHOLDER} $2`);
+  }
   return cleaned
     .split(/\s*(?:,|;|\band\b)\s*/i)
-    .map((part) => part.trim())
-    .filter(Boolean);
+    .map((part) => part.replace(new RegExp(COMPOUND_AND_PLACEHOLDER, 'g'), 'and').trim())
+    .filter(Boolean)
+    .slice(0, MAX_ITEMS_PER_REQUEST);
 }
 
 function parseSpokenItem(phrase) {
-  const m = phrase.match(/^(\d+(?:\.\d+)?)\s*(?:(kg|g|lb|lbs|oz|l|ml|pack|packs|pk|carton|cartons|dozen|bottle|bottles|can|cans|bag|bags|box|boxes|loaf|loaves|bunch|bunches)\s+(?:of\s+)?)?(.+)$/i);
+  const cleanPhrase = stripControlChars(typeof phrase === 'string' ? phrase : '').slice(0, MAX_ITEM_NAME_LEN);
+  if (!cleanPhrase) return { name: '', quantity: 1, unit: 'pcs' };
+  const m = cleanPhrase.match(/^(\d+(?:\.\d+)?)\s*(?:(kg|g|lb|lbs|oz|l|ml|pack|packs|pk|carton|cartons|dozen|bottle|bottles|can|cans|bag|bags|box|boxes|loaf|loaves|bunch|bunches)\s+(?:of\s+)?)?(.+)$/i);
   if (m) {
     const qty = parseFloat(m[1]);
     const unit = (m[2] || 'pcs').toLowerCase();
-    const name = m[3].trim();
-    if (name && Number.isFinite(qty) && qty > 0) {
-      return { name, quantity: qty, unit };
+    const name = m[3].trim().slice(0, MAX_ITEM_NAME_LEN);
+    if (name && Number.isFinite(qty) && qty > 0 && qty <= MAX_ITEM_QUANTITY) {
+      return { name, quantity: clampQuantity(qty), unit };
     }
   }
-  return { name: phrase.trim(), quantity: 1, unit: 'pcs' };
+  return { name: cleanPhrase, quantity: 1, unit: 'pcs' };
 }
 
 /**
@@ -421,20 +481,44 @@ async function handleAddSpokenItems(rawItemText, preferredListName, listData, sy
     return { speech: 'What item would you like to add to your grocery list?', items: [] };
   }
 
-  const parsedItems = phrases.map((p) => {
+  // Parse and aggregate intra-batch duplicates ("milk and 2 milk" -> qty 3)
+  const aggregated = new Map();
+  for (const p of phrases) {
     const parsed = parseSpokenItem(p);
-    if (phrases.length === 1 && explicitQty && Number(explicitQty) > 0) {
-      parsed.quantity = Number(explicitQty);
+    if (!parsed.name) continue;
+    if (phrases.length === 1 && explicitQty !== undefined && explicitQty !== null && explicitQty !== '') {
+      const n = Number(explicitQty);
+      if (Number.isFinite(n) && n > 0) parsed.quantity = clampQuantity(n);
     }
-    if (phrases.length === 1 && explicitUnit) {
-      parsed.unit = String(explicitUnit);
+    if (phrases.length === 1 && typeof explicitUnit === 'string' && explicitUnit.trim()) {
+      parsed.unit = stripControlChars(explicitUnit).slice(0, 24) || parsed.unit;
     }
-    return parsed;
-  });
+    const key = parsed.name.toLowerCase();
+    const prev = aggregated.get(key);
+    if (prev) {
+      prev.quantity = clampQuantity(prev.quantity + parsed.quantity);
+    } else {
+      aggregated.set(key, parsed);
+    }
+  }
 
-  const { activeListId, activeDoc } = await getActiveList(listData, syncKey);
-  const listId = activeListId || 'default-list';
-  const doc = activeDoc || new Y.Doc();
+  const parsedItems = [...aggregated.values()];
+  if (parsedItems.length === 0) {
+    return { speech: 'What item would you like to add to your grocery list?', items: [] };
+  }
+
+  const cleanListName = typeof preferredListName === 'string'
+    ? stripControlChars(preferredListName).slice(0, MAX_LIST_NAME_LEN)
+    : undefined;
+
+  const { activeListId, activeDoc } = await getActiveList(listData, syncKey, cleanListName);
+  let listId = activeListId;
+  let doc = activeDoc;
+  if (!listId || !doc) {
+    const created = createNewListDoc(listData.familyId || 'family', cleanListName);
+    listId = created.listId;
+    doc = created.doc;
+  }
 
   doc.transact(() => {
     const itemsArr = doc.getArray('items');
@@ -442,8 +526,9 @@ async function handleAddSpokenItems(rawItemText, preferredListName, listData, sy
       let existingItem = null;
       for (let i = 0; i < itemsArr.length; i++) {
         const yItem = itemsArr.get(i);
+        const existingName = yItem && typeof yItem.get('name') === 'string' ? yItem.get('name') : '';
         if (
-          yItem.get('name')?.toLowerCase() === item.name.toLowerCase() &&
+          existingName.toLowerCase() === item.name.toLowerCase() &&
           !yItem.get('isDeleted') &&
           !yItem.get('isChecked')
         ) {
@@ -453,8 +538,9 @@ async function handleAddSpokenItems(rawItemText, preferredListName, listData, sy
       }
 
       if (existingItem) {
-        const currentQty = existingItem.get('quantity') || 1;
-        existingItem.set('quantity', currentQty + item.quantity);
+        const rawQty = existingItem.get('quantity');
+        const currentQty = Number.isFinite(rawQty) && rawQty > 0 ? rawQty : 1;
+        existingItem.set('quantity', clampQuantity(currentQty + item.quantity));
         existingItem.set('updatedAt', Date.now());
         existingItem.set('version', (existingItem.get('version') || 1) + 1);
       } else {
@@ -479,7 +565,7 @@ async function handleAddSpokenItems(rawItemText, preferredListName, listData, sy
     }
 
     const meta = doc.getMap('meta');
-    if (preferredListName && !meta.get('name')) meta.set('name', preferredListName);
+    if (cleanListName && !meta.get('name')) meta.set('name', cleanListName);
     meta.set('version', (meta.get('version') || 1) + 1);
     meta.set('updatedAt', Date.now());
   });
@@ -510,29 +596,45 @@ async function handleAddSpokenItems(rawItemText, preferredListName, listData, sy
  *   { "action": "check", "item": "milk" }
  */
 function parseIncomingCommand(body) {
-  if (!body || typeof body !== 'object') return null;
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
 
   // 1. Legacy Dialogflow payload
-  const dialogflowIntent = body.queryResult?.intent?.displayName;
+  const dialogflowIntent = body.queryResult && typeof body.queryResult === 'object'
+    && body.queryResult.intent && typeof body.queryResult.intent.displayName === 'string'
+    ? body.queryResult.intent.displayName
+    : null;
   if (dialogflowIntent) {
+    const params = body.queryResult.parameters && typeof body.queryResult.parameters === 'object' && !Array.isArray(body.queryResult.parameters)
+      ? body.queryResult.parameters
+      : {};
     return {
       format: 'dialogflow',
       intent: dialogflowIntent,
-      parameters: body.queryResult.parameters || {},
+      parameters: params,
     };
   }
 
   // 2. Modern Google Home Routine / Smart Home webhook JSON payload
-  const rawAction = String(body.action || (body.item || body.text ? 'add' : '')).toLowerCase().trim();
+  const strField = (v) => (typeof v === 'string' ? v : '');
+  const itemText = strField(body.item) || strField(body.text) || strField(body.name);
+  const rawAction = (
+    typeof body.action === 'string'
+      ? body.action
+      : (itemText ? 'add' : '')
+  ).toLowerCase().trim();
+
   if (rawAction === 'add' || rawAction === 'add_item' || rawAction === 'create_item') {
+    const qtyNum = typeof body.quantity === 'number' || typeof body.quantity === 'string'
+      ? Number(body.quantity)
+      : undefined;
     return {
       format: 'smart-home',
       intent: 'AddItemIntent',
       parameters: {
-        ItemName: body.item || body.text || body.name || '',
-        Quantity: body.quantity,
-        Unit: body.unit,
-        ListName: body.listName || body.list,
+        ItemName: itemText,
+        Quantity: qtyNum !== undefined && Number.isFinite(qtyNum) && qtyNum > 0 ? clampQuantity(qtyNum) : undefined,
+        Unit: strField(body.unit) || undefined,
+        ListName: strField(body.listName) || strField(body.list) || undefined,
       },
     };
   }
@@ -543,7 +645,7 @@ function parseIncomingCommand(body) {
     return {
       format: 'smart-home',
       intent: 'CheckOffIntent',
-      parameters: { ItemName: body.item || body.name || '' },
+      parameters: { ItemName: strField(body.item) || strField(body.name) },
     };
   }
 

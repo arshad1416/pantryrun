@@ -131,23 +131,29 @@ export interface BasketAnalysis {
   contextKey: string;
 }
 
+const BRAND_TOLERANCE_FACTOR = 1 + PREFERRED_BRAND_PRICE_TOLERANCE;
+
+function effectiveCostCents(o: LineOption): number {
+  const pref = o.preferredBrandScore ?? 0;
+  return Number.isFinite(pref) && pref > 0
+    ? o.purchase.costCents / BRAND_TOLERANCE_FACTOR
+    : o.purchase.costCents;
+}
+
 /**
  * Cheaper first; when brand preference learning is active, a learned preferred
  * brand wins ties and close comparisons (within PREFERRED_BRAND_PRICE_TOLERANCE,
- * default 5%) so household habits are respected without hiding major savings.
- * At equal cost without brand differences, verified evidence wins.
+ * default 5%) via a strictly transitive effective-cost ordering so offer order
+ * never affects the winner and chains cannot exceed the 5% tolerance.
+ * At equal effective cost without brand differences, verified evidence wins.
  */
 function betterOption(a: LineOption, b: LineOption): boolean {
-  const aPref = a.preferredBrandScore ?? 0;
-  const bPref = b.preferredBrandScore ?? 0;
-  if (aPref !== bPref) {
-    if (aPref > bPref && a.purchase.costCents <= b.purchase.costCents * (1 + PREFERRED_BRAND_PRICE_TOLERANCE)) {
-      return true;
-    }
-    if (bPref > aPref && b.purchase.costCents <= a.purchase.costCents * (1 + PREFERRED_BRAND_PRICE_TOLERANCE)) {
-      return false;
-    }
-  }
+  const aEff = effectiveCostCents(a);
+  const bEff = effectiveCostCents(b);
+  if (Math.abs(aEff - bEff) > 1e-9) return aEff < bEff;
+  const aPref = Number.isFinite(a.preferredBrandScore) ? (a.preferredBrandScore ?? 0) : 0;
+  const bPref = Number.isFinite(b.preferredBrandScore) ? (b.preferredBrandScore ?? 0) : 0;
+  if (aPref !== bPref) return aPref > bPref;
   if (a.purchase.costCents !== b.purchase.costCents) return a.purchase.costCents < b.purchase.costCents;
   if (a.verified !== b.verified) return a.verified;
   return false;
@@ -409,8 +415,10 @@ export function solvePlan(
   maxStops: number,
   opts: { requireHeldItems?: boolean } = {},
 ): BasketPlan {
-  const k = Math.max(0, Math.floor(maxStops));
   const stores = analysis.storeIds;
+  const k = !Number.isFinite(maxStops)
+    ? (maxStops === Infinity ? stores.length : 0)
+    : Math.max(0, Math.floor(maxStops));
   const base = { maxStops: k, requireHeldItems: opts.requireHeldItems };
   if (k === 0 || stores.length === 0) return planForStores(analysis, [], base);
 
