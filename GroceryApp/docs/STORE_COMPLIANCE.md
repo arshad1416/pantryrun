@@ -382,5 +382,4 @@ that never initializes would be an over-declaration.
 - [ ] Barcode lookup consent prompt shows before first scan
 - [ ] Permission rationale modal shows before OS dialog
 - [ ] Links to privacy policy and ToS work
-- [ ] In-app PrivacyScreen copy no longer says sync is self-hosted only (see the
-      open item in SHIP-READINESS.md)
+- [x] In-app PrivacyScreen and FlyerScanFlow copy updated for the hosted default relay (no longer claims "No Central Servers" or self-hosted-only)

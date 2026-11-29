@@ -146,8 +146,9 @@ export default function FlyerScanFlow({
       </ScrollView>
       <Text style={[styles.privacyNote, { color: theme.secondaryText }]}>
         Privacy: the flyer photo (with location metadata removed) is sent to
-        your relay server for AI extraction, then discarded. Unlike list sync,
-        the relay can see the flyer image contents.
+        your sync relay (PantryRun’s by default, or your own if you self-host)
+        for AI price extraction, then discarded. Unlike list sync, the relay
+        and its vision extractor can see the flyer image contents.
       </Text>
       <TouchableOpacity style={[styles.cancelBtn, { borderColor: theme.border }]} onPress={handleClose}>
         <Text style={[styles.cancelText, { color: theme.secondaryText }]}>Cancel</Text>

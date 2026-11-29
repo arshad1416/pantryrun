@@ -131,9 +131,25 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Privacy'>;
 const PRIVACY_URL = 'https://www.pantryrun.app/privacy';
 const TERMS_URL = 'https://www.pantryrun.app/terms';
 
+function getFallbackAppVersion(): string {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const appConfig = require('../../app.json') as { expo?: { version?: string } };
+    if (typeof appConfig?.expo?.version === 'string' && appConfig.expo.version.length > 0) {
+      return appConfig.expo.version;
+    }
+  } catch {
+    // ignore
+  }
+  return '1.31.0';
+}
+
+const FALLBACK_APP_VERSION = getFallbackAppVersion();
+
 export default function PrivacyScreen({ navigation }: Props) {
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [appVersion, setAppVersion] = useState<string>(FALLBACK_APP_VERSION);
 
   const activeTheme = useActiveTheme();
   const isDark = activeTheme === 'dark';
@@ -143,6 +159,20 @@ export default function PrivacyScreen({ navigation }: Props) {
     const s = getSettings();
     setSettings(s);
     setLoaded(true);
+
+    let active = true;
+    import('expo-application')
+      .then((Application) => {
+        if (active && typeof Application.nativeApplicationVersion === 'string' && Application.nativeApplicationVersion.length > 0) {
+          setAppVersion(Application.nativeApplicationVersion);
+        }
+      })
+      .catch(() => {
+        // Keep app.json fallback version
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleUpdate = async (partial: Partial<AppSettings>) => {
@@ -183,19 +213,19 @@ export default function PrivacyScreen({ navigation }: Props) {
         <InfoRow
           icon="👨‍👩‍👧‍👦"
           label="Family Sync"
-          description="Syncs through the PantryRun relay, or your own if you self-host. List data is end-to-end encrypted — the relay can't read it. The relay briefly stores the encrypted updates (auto-deleted after 30 days) so offline devices can catch up."
+          description="Syncs through the free PantryRun relay by default, or your own if you self-host. List data is end-to-end encrypted — the relay can't read it. Routing IDs and encrypted updates are kept briefly (auto-deleted after 30 days) so offline devices can catch up."
           theme={theme}
         />
         <InfoRow
           icon="🗞️"
           label="Flyer Scanning"
-          description="Optional. Flyer photos you take are sent to your relay for AI price extraction (location metadata removed, image discarded after). Unlike list sync, the relay can see flyer photo contents — self-host your relay to keep them in your own network."
+          description="Optional. Flyer photos you choose to scan are sent (with location metadata removed) to the sync relay (PantryRun's by default, or your own if you self-host) for AI price extraction, then discarded. Unlike list sync, flyer photos are not end-to-end encrypted — self-host your relay to keep them on your own network."
           theme={theme}
         />
         <InfoRow
           icon="🚫"
-          label="No Central Servers"
-          description="PantryRun doesn't collect or store your grocery data on our servers."
+          label="No Accounts, Ads, or Tracking"
+          description="PantryRun requires no account, email, or phone number, and contains no ads or analytics. The PantryRun relay cannot read your encrypted lists — or you can self-host your own relay."
           theme={theme}
         />
         <InfoRow
@@ -211,7 +241,7 @@ export default function PrivacyScreen({ navigation }: Props) {
         <InfoRow
           icon="📷"
           label="Camera"
-          description="Used for barcode scanning, QR pairing, and optional flyer photos. Barcode/QR frames are processed in real-time and discarded; flyer photos are sent to your relay for extraction, then discarded."
+          description="Used for barcode scanning, QR pairing, and optional flyer photos. Barcode/QR frames are processed in real-time and discarded; flyer photos are sent to the sync relay (PantryRun's by default, or your own if you self-host) for extraction, then discarded."
           theme={theme}
         />
         <InfoRow
@@ -249,13 +279,13 @@ export default function PrivacyScreen({ navigation }: Props) {
 
         <ToggleRow
           label="Price Lookups"
-          description="Lets PantryRun match your list against locally stored prices (from flyers you scan and prices you enter). Matching happens on this device."
+          description="Matches your list on-device against local prices (flyers you scan and prices you enter) and optional regional deals. If you set a 3-character postal prefix (FSA), only that region code is sent to fetch deals — your item names never leave this device."
           value={settings.pricingOptedIn ?? false}
           onValueChange={async (v) => {
             if (v) {
               Alert.alert(
                 'Enable Price Lookups?',
-                'Price lookups match your grocery list against locally stored prices — from flyers you scan and prices you enter. In this version, your item names never leave this device. You can disable this anytime.',
+                'Price lookups match your grocery list on this device against local prices (from flyers you scan and prices you enter) and optional regional deals. If you enter a 3-character postal prefix (FSA), only that region code is sent to the sync relay to fetch regional deals — your item names never leave this device. You can disable this anytime.',
                 [
                   { text: 'Cancel', style: 'cancel' },
                   {
@@ -315,7 +345,7 @@ export default function PrivacyScreen({ navigation }: Props) {
       {/* ── Version Info ────────────────────────────────────────────── */}
       <View style={styles.versionContainer}>
         <Text style={[styles.versionText, { color: theme.secondaryText }]}>
-          PantryRun v1.30 · Privacy-first grocery lists
+          PantryRun v{appVersion} · Privacy-first grocery lists
         </Text>
       </View>
 

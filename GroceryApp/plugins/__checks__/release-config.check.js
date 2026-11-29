@@ -516,6 +516,26 @@ check('S7: one marketing version everywhere (package.json, app.json, native tree
   );
 });
 
+check('S8: AndroidManifest explicitly declares POST_NOTIFICATIONS alongside app.json', () => {
+  const manifest = read('android/app/src/main/AndroidManifest.xml');
+  assert.ok(
+    /android\.permission\.POST_NOTIFICATIONS/.test(manifest),
+    'AndroidManifest.xml is missing android.permission.POST_NOTIFICATIONS (committed native tree overrides app.json permissions)'
+  );
+});
+
+check('S9: PrivacyScreen matches hosted-relay posture and uses dynamic app version', () => {
+  const privacy = read('src/screens/PrivacyScreen.tsx');
+  assert.ok(
+    !privacy.includes('No Central Servers'),
+    'PrivacyScreen still claims "No Central Servers", contradicting the hosted default relay and Play Data Safety form'
+  );
+  assert.ok(
+    !privacy.includes('PantryRun v1.30'),
+    'PrivacyScreen still hardcodes stale version "PantryRun v1.30"'
+  );
+});
+
 pending('S5: hosted association files carry real IDs, not placeholders', () => {
   // site/.well-known/* are the ready-to-host copies for the pantryrun-site Worker.
   // Universal / app links cannot verify until the owner fills these in.

@@ -6,6 +6,15 @@ __tests__
 docs
 references
 scripts
+test_screenshots
+alexa-skill
+relay-server
+privacy
+credentials
+current.png
+current.xml
+error.png
+error.xml
 .git
 .gitignore
 *.md
