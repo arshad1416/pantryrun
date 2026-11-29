@@ -5,14 +5,22 @@ here to the **Submit** button on both consoles. Every field below is
 paste-ready; every action that needs a login, a purchase, or a publish is
 yours — the agent never touches a console.
 
-**Basis for every privacy answer below:** the v1 data-flow truth table in
-`GOAL_PROMPT_NOTES.md` (Goal 6). Summary: v1 collects **nothing** — no
+> **IMPORTANT UPDATE (2026-10-11 — Hosted Relay Default):** New installs now sync
+> through the PantryRun-operated relay (`wss://relay.pantryrun.app`) by default.
+> **Do NOT use the "No data collected" privacy answers or `groceryapp.app` URLs in
+> §§0–2 below** — they were written when the app was self-hosted-only. Use
+> `GroceryApp/docs/STORE_COMPLIANCE.md` (and `site/README.md`) as the authoritative
+> source for Play Data Safety, Apple App Privacy, Privacy Policy URL
+> (`https://www.pantryrun.app/privacy`), Support URL (`https://www.pantryrun.app/support`),
+> and `/.well-known/` files. Section 5 (In-App Purchase setup) below remains current.
+
+**Historical basis for §§0–2 below (superseded — see notice above):** the original v1 data-flow truth table in
+`GOAL_PROMPT_NOTES.md` (Goal 6) assumed v1 collected **nothing** — no
 Sentry (no DSN in any build), no Turso (compiled out), all sync/flyer traffic
-goes only to the user's own self-hosted relay, and the only third-party
-endpoint is the opt-in Open Food Facts barcode lookup (barcode digits only,
-ephemeral). If you change ANY of that (add a Sentry DSN, enable the managed
-tier, restore Turso), the privacy answers in this document become false and
-must be redone first.
+going only to the user's own self-hosted relay, and the only third-party
+endpoint being the opt-in Open Food Facts barcode lookup (barcode digits only,
+ephemeral). Because the hosted relay is now the default, follow
+`GroceryApp/docs/STORE_COMPLIANCE.md` for all store privacy declarations.
 
 **Goal 7 update (2026-07-28):** the tree now carries **PantryRun Plus**
 (v1.31.0, versionCode 31) — an auto-renewing subscription via react-native-iap

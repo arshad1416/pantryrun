@@ -49,9 +49,11 @@ every push (`.github/workflows/ci.yml`, "Smoke test — the built image actually
 `GroceryApp/docs/deploy-hosted-relay.md`). Because the developer now operates the relay, the
 store privacy declarations were re-answered (`GroceryApp/docs/STORE_COMPLIANCE.md` §§1–2) and the
 updated privacy policy, a support page and the app-link association files are ready to host in
-`site/` (`site/README.md`). Still open outside this pass: in-app copy that says sync is
-self-hosted (`PrivacyScreen.tsx` sync/flyer rows, the flyer-scan prompt in
-`GroceryListScreen.tsx`).
+`site/` (`site/README.md`). In-app copy (`PrivacyScreen.tsx`, `FlyerScanFlow.tsx`,
+`GroceryListScreen.tsx`) now matches the hosted-relay default. **Note:** the Aug 9 AAB
+(`versionCode 32` below) predates PRs #11–#20 (hosted relay default, live prices, paywall,
+notification encryption fix, item-edit draft protection); cut a fresh production EAS AAB before
+uploading to Play Production.
 
 **Before exposing a self-hosted relay:** terminate TLS in front of it (`docs/self-host-security.md`), and set
 `ASSISTANT_REDIRECT_URIS` if voice-assistant linking is ever enabled — the OAuth allowlist is
