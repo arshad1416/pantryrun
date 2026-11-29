@@ -20,6 +20,7 @@
       "./plugins/withLibcxxPickFirst.js",
       "./plugins/withNetworkSecurityConfig.js",
       "./plugins/withAndroidBackupRules.js",
+      "./plugins/withAssistantShortcuts.js",
       [
         "expo-notifications",
         {
@@ -139,6 +140,14 @@
             {
               "scheme": "pantryrun",
               "host": "invite"
+            },
+            {
+              "scheme": "groceryapp",
+              "host": "add"
+            },
+            {
+              "scheme": "pantryrun",
+              "host": "add"
             }
           ],
           "category": [

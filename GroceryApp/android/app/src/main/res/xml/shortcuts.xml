@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <capability android:name="actions.intent.CREATE_ITEM">
+    <intent
+      android:action="android.intent.action.VIEW"
+      android:targetPackage="com.shiftlogichq.pantryrun"
+      android:targetClass="com.shiftlogichq.pantryrun.MainActivity">
+      <url-template android:value="pantryrun://add{?item,list}" />
+      <parameter
+        android:name="item.name"
+        android:key="item" />
+      <parameter
+        android:name="itemList.name"
+        android:key="list" />
+    </intent>
+  </capability>
+
+  <capability android:name="actions.intent.OPEN_APP_FEATURE">
+    <intent
+      android:action="android.intent.action.VIEW"
+      android:targetPackage="com.shiftlogichq.pantryrun"
+      android:targetClass="com.shiftlogichq.pantryrun.MainActivity">
+      <url-template android:value="pantryrun://add{?item}" />
+      <parameter
+        android:name="feature"
+        android:key="item" />
+    </intent>
+  </capability>
+</shortcuts>

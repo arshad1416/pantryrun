@@ -55,6 +55,11 @@ import {
   PLUS_PAYWALL_COPY,
 } from '../config/entitlements';
 import PlusPaywall, { usePlusPriceLabel, openManageSubscriptions } from '../components/PlusPaywall';
+import {
+  useBrandPreferenceStore,
+  summarizeLearnedBrands,
+  clearBrandPreferences,
+} from '../pricing/brand-preferences';
 
 import { themeColors } from '../components/groceryTheme';
 
@@ -71,18 +76,14 @@ import { themeColors } from '../components/groceryTheme';
 const MANAGED_TIER_ENABLED = true;
 
 /**
- * Cloud voice-assistant linking (Alexa / Google Assistant) is disabled in v1.
+ * Google Home / Smart-Home voice linking.
  *
- * The relay-custody flaw is fixed: the relay no longer holds the assistant
- * private key, so it can't decrypt the sealed family key (see
- * assistant-keygen.js / ARCHITECTURE-VOICE-ASSISTANTS.md). But linking still
- * sends list contents to a webhook that decrypts them to answer voice
- * requests — inherent to cloud voice. Before flipping this on: deploy the
- * webhook, add an explicit in-app disclosure, update the privacy labels/data-
- * safety forms, and set ASSISTANT_INTEGRATION=true on the relay. See
- * docs/MONETIZATION.md. Siri stays fully on-device and is unaffected.
+ * The relay never holds the assistant private key (sealed RSA-OAEP custody;
+ * see assistant-keygen.js). Linking shows an explicit in-app privacy
+ * disclosure and requires user confirmation before sealing the family key
+ * for the voice assistant webhook.
  */
-const VOICE_ASSISTANT_LINKING_ENABLED = false;
+const VOICE_ASSISTANT_LINKING_ENABLED = true;
 
 // ─── Segmented Control ───────────────────────────────────────────────────────
 
@@ -245,12 +246,10 @@ export default function SettingsScreen({ navigation }: Props) {
     return getRelayHttpBaseUrl() ?? '';
   }, [settings]);
 
-  const handleLinkVoice = useCallback(async () => {
-    if (!voicePairingCode || voicePairingCode.length !== 6) {
-      Alert.alert('Error', 'Please enter a valid 6-digit code.');
-      return;
-    }
+  const brandPreferences = useBrandPreferenceStore((s) => s.preferences);
+  const learnedBrands = summarizeLearnedBrands(brandPreferences, 12);
 
+  const performVoiceLink = useCallback(async () => {
     setLinkingVoice(true);
 
     try {
@@ -305,8 +304,8 @@ export default function SettingsScreen({ navigation }: Props) {
       }
 
       Alert.alert(
-        'Linking Successful',
-        'Your voice assistant has been securely linked! You can now use Alexa or Google Assistant to manage your grocery list.',
+        'Google Home Linked',
+        'Your smart-home voice assistant is securely linked. Items you add by voice will automatically sync to every connected family device.',
         [{ text: 'OK', onPress: () => setVoicePairingCode('') }]
       );
     } catch (err) {
@@ -315,7 +314,28 @@ export default function SettingsScreen({ navigation }: Props) {
     } finally {
       setLinkingVoice(false);
     }
-  }, [settings, voicePairingCode, getRelayHttpUrl]);
+  }, [voicePairingCode, getRelayHttpUrl]);
+
+  const handleLinkVoice = useCallback(() => {
+    if (!voicePairingCode || voicePairingCode.length !== 6) {
+      Alert.alert('Error', 'Please enter a valid 6-digit code.');
+      return;
+    }
+
+    Alert.alert(
+      'Link Google Home / Voice Assistant?',
+      'Privacy notice: linking a cloud voice assistant seals a copy of your family encryption key for the voice assistant webhook so it can decrypt and add items to your shared list. The relay still cannot decrypt your lists, and you can unlink anytime.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'I Understand, Link',
+          onPress: () => {
+            void performVoiceLink();
+          },
+        },
+      ],
+    );
+  }, [voicePairingCode, performVoiceLink]);
 
   // Theme support
   const themeMode = useThemeStore((s) => s.themeMode);
@@ -667,14 +687,17 @@ export default function SettingsScreen({ navigation }: Props) {
         )}
       </View>
 
-      {/* ── Voice Assistant Linking (disabled in v1 — see flag at top) ── */}
+      {/* ── Google Home & Voice Assistant Linking ── */}
       {VOICE_ASSISTANT_LINKING_ENABLED && (
       <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>Voice Assistant Link</Text>
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>Google Home & Voice Assistant</Text>
         <Text style={[styles.sectionDescription, { color: theme.secondaryText }]}>
-          Link Amazon Alexa or Google Assistant to add/check-off items on your list using your voice.
+          On Android, say “Hey Google, add milk to PantryRun” right away via Google Assistant App Actions. To add items from a Google Home / Nest speaker, link your smart-home webhook below — items added by voice automatically sync to every connected family device.
         </Text>
-        
+        <Text style={[styles.privacyNote, { color: theme.secondaryText, marginBottom: 10 }]}>
+          Privacy: cloud voice linking seals a copy of your family key for the voice assistant webhook so it can decrypt and append items. Your relay still cannot read your lists.
+        </Text>
+
         <SettingsRow
           label="6-Digit Code"
           value={voicePairingCode}
@@ -697,11 +720,91 @@ export default function SettingsScreen({ navigation }: Props) {
           {linkingVoice ? (
             <ActivityIndicator size="small" color="#fff" />
           ) : (
-            <Text style={styles.voiceLinkButtonText}>Link Assistant</Text>
+            <Text style={styles.voiceLinkButtonText}>Link Google Home</Text>
           )}
         </TouchableOpacity>
       </View>
       )}
+
+      {/* ── Smart Brand Learning (PantryRun Plus) ────────────────────────── */}
+      <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>Smart Brand Learning</Text>
+        <Text style={[styles.sectionDescription, { color: theme.secondaryText }]}>
+          Learns the brands your family prefers from barcode scans and checked-off items (stored encrypted and synced only within your family), then prioritizes them in flyer matching and route planning.
+        </Text>
+        {isPlus ? (
+          <>
+            <ToggleRow
+              label="Learn preferred brands"
+              value={settings.brandLearningEnabled !== false}
+              onValueChange={(v) => handleUpdate({ brandLearningEnabled: v })}
+              theme={theme}
+            />
+            {learnedBrands.length > 0 ? (
+              <View style={{ marginTop: 8, marginBottom: 10, gap: 6 }}>
+                <Text style={{ fontSize: 12, fontWeight: '600', color: theme.secondaryText }}>
+                  Learned preferences ({learnedBrands.length}):
+                </Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  {learnedBrands.map((b) => (
+                    <View
+                      key={`${b.itemKey}-${b.brand}`}
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 4,
+                        borderRadius: 12,
+                        borderWidth: 1,
+                        borderColor: theme.border,
+                        backgroundColor: isDark ? '#0B0F19' : '#F1F5F9',
+                      }}
+                    >
+                      <Text style={{ fontSize: 12, color: theme.text }}>
+                        {b.itemKey} → <Text style={{ fontWeight: '700', color: theme.primary }}>{b.brand}</Text>
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+                <TouchableOpacity
+                  style={[styles.securityButton, styles.securityButtonSecondary, { marginTop: 6 }]}
+                  onPress={() => {
+                    Alert.alert(
+                      'Reset Learned Brands?',
+                      'Clears all learned brand preferences for your family.',
+                      [
+                        { text: 'Cancel', style: 'cancel' },
+                        {
+                          text: 'Reset',
+                          style: 'destructive',
+                          onPress: () => {
+                            void clearBrandPreferences();
+                          },
+                        },
+                      ],
+                    );
+                  }}
+                >
+                  <Text style={[styles.securityButtonTextSecondary, { color: '#f44336' }]}>
+                    Reset Learned Brands
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <Text style={[styles.privacyNote, { color: theme.secondaryText }]}>
+                Scan a barcode or check off matched grocery items to start learning your preferred brands.
+              </Text>
+            )}
+          </>
+        ) : (
+          <TouchableOpacity
+            style={[styles.securityButton, { backgroundColor: theme.primary }]}
+            onPress={() => setShowPlusPaywall(true)}
+          >
+            <Text style={styles.securityButtonText}>
+              🔒 Unlock Brand Learning with Plus ({plusPriceLabel})
+            </Text>
+          </TouchableOpacity>
+        )}
+      </View>
 
       {/* ── PantryRun Plus ────────────────────────────────────────────────── */}
       {/* PantryRun Plus. Entitlement state is computed ONLY in
@@ -714,8 +817,9 @@ export default function SettingsScreen({ navigation }: Props) {
         {isPlus ? (
           <>
             <Text style={[styles.sectionDescription, { color: theme.secondaryText }]}>
-              ✨ Plus is active for your family. Trip Optimizer is unlocked on
-              every family device.
+              ✨ Plus is active for your family. Multi-stop Trip Optimizer & auto-sort,
+              Smart Brand Learning, full multi-store weekly flyer deals, and AI Flyer
+              Scanning are unlocked on every family device.
             </Text>
             <TouchableOpacity
               style={[styles.securityButton, styles.securityButtonSecondary]}

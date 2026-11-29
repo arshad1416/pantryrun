@@ -12,7 +12,7 @@ if (!__DEV__) {
 }
 
 import React, { useEffect, useState, useCallback, Suspense, lazy } from 'react';
-import { StyleSheet, View, Text, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { StyleSheet, View, Text, ActivityIndicator, TouchableOpacity, Linking, Alert } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -134,6 +134,15 @@ function App() {
           console.warn('[init] Entitlement resolution failed:', e);
         }
 
+        // Hydrate Smart Brand Preference Learning (encrypted local settings +
+        // E2EE family Yjs document).
+        try {
+          const { initBrandPreferences } = await import('./src/pricing/brand-preferences');
+          await initBrandPreferences();
+        } catch (e) {
+          console.warn('[init] Brand preferences init failed:', e);
+        }
+
         // Store branding comes from the static fallback maps in
         // src/pricing/store-branding.ts; the remote (Turso-backed) branding
         // fetch is gated off in v1 along with the rest of the Turso surface.
@@ -164,6 +173,42 @@ function App() {
   useEffect(() => {
     runInit();
   }, [runInit]);
+
+  // Handle Google Assistant App Actions (`actions.intent.CREATE_ITEM` ->
+  // `pantryrun://add?item=...`) and smart-home deep links once initialized.
+  useEffect(() => {
+    if (!ready) return;
+    const handleIncomingAddUrl = async (url: string | null) => {
+      if (!url) return;
+      try {
+        const { parseAddDeepLink, executeVoiceQuickAdd } = await import('./src/voice/quickAddHandler');
+        const req = parseAddDeepLink(url);
+        if (!req) return;
+        const result = await executeVoiceQuickAdd(req);
+        if (!result) return;
+        const allAdded = [...result.addedItems, ...result.mergedItems];
+        if (navigationRef.isReady()) {
+          (navigationRef as any).navigate('GroceryList', { listId: result.listId });
+        }
+        if (allAdded.length > 0) {
+          Alert.alert(
+            'Added via Google Assistant',
+            `Added ${allAdded.join(', ')} to ${result.listName} and synced with your family.`,
+          );
+        }
+      } catch (err) {
+        console.warn('[voice-quick-add] Failed to process add deep link:', err);
+      }
+    };
+
+    Linking.getInitialURL().then(handleIncomingAddUrl).catch(() => {});
+    const sub = Linking.addEventListener('url', ({ url }) => {
+      void handleIncomingAddUrl(url);
+    });
+    return () => {
+      sub.remove();
+    };
+  }, [ready]);
 
   if (error) {
     return (

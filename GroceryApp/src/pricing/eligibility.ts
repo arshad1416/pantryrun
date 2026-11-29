@@ -64,6 +64,12 @@ export interface PlanContext {
   branchIds?: Record<string, string>;
   /** Treat "sale only" holds as needed now (fulfilment incomplete without them). */
   requireHeldItems?: boolean;
+  /**
+   * Optional household brand preferences (PantryRun Plus). When supplied,
+   * eligible offers matching a preferred brand are prioritized within a small
+   * tolerance (unless the item explicitly allows any brand / substitutes).
+   */
+  brandPreferences?: Record<string, Record<string, { brand: string; score: number; count: number; lastSeenAt: number }>>;
 }
 
 export type IneligibleReason =

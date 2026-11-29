@@ -224,8 +224,10 @@ describe('no other paid or cloud surface is reachable', () => {
     expect(settingsScreen).toMatch(/^const MANAGED_TIER_ENABLED = true;$/m);
   });
 
-  it('VOICE_ASSISTANT_LINKING_ENABLED is false', () => {
-    expect(settingsScreen).toMatch(/^const VOICE_ASSISTANT_LINKING_ENABLED = false;$/m);
+  it('VOICE_ASSISTANT_LINKING_ENABLED is true and requires explicit privacy consent before linking', () => {
+    expect(settingsScreen).toMatch(/^const VOICE_ASSISTANT_LINKING_ENABLED = true;$/m);
+    expect(settingsScreen).toContain('Link Google Home / Voice Assistant?');
+    expect(settingsScreen).toContain('seals a copy of your family encryption key');
   });
 
   it('the stored tier decides isSelfHosted while the flag is on', () => {

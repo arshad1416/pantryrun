@@ -33,6 +33,8 @@ export interface PriceResult {
   validTo?: number;
   /** Product name the adapter actually matched — checked against variant constraints. */
   matchedName?: string;
+  /** Optional brand name reported by the price source (e.g. "Lactantia"). */
+  brand?: string;
   /** Amount of `unit` the price buys (e.g. 4 with unit 'L' for a 4 L jug). */
   packageSize?: number;
   /** Seeded demo data, not an observed price. */

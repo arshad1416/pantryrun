@@ -85,6 +85,10 @@ const DEFAULT_SETTINGS: AppSettings = {
   recoveryPhraseWordlistReprompt: true,
   poolUrl: '',
   theme: 'system',
+  brandLearningEnabled: true,
+  brandPreferences: {},
+  autoSortByRoute: true,
+  preferredMaxStops: 2,
 };
 
 // ─── Cache ───────────────────────────────────────────────────────────────────

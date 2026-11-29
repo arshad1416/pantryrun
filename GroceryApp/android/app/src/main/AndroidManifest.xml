@@ -39,9 +39,12 @@
         <action android:name="android.intent.action.VIEW"/>
         <data android:scheme="groceryapp" android:host="invite" android:pathPrefix="/"/>
         <data android:scheme="pantryrun" android:host="invite" android:pathPrefix="/"/>
+        <data android:scheme="groceryapp" android:host="add"/>
+        <data android:scheme="pantryrun" android:host="add"/>
         <category android:name="android.intent.category.BROWSABLE"/>
         <category android:name="android.intent.category.DEFAULT"/>
       </intent-filter>
+      <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/>
     </activity>
   </application>
 </manifest>

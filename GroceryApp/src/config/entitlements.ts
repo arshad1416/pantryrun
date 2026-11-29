@@ -48,15 +48,22 @@ export const PLUS_FALLBACK_PRICE = '$14.99';
 export const PLUS_PRICE_DISPLAY = `${PLUS_FALLBACK_PRICE}/year`;
 
 /**
- * Paywall copy. States precisely what the savings figure compares against:
- * trip-plan.ts computes savings as the best single-store trip minus the
- * optimized multi-stop total (one-stop baseline, floored at 0).
+ * Paywall copy. States precisely what PantryRun Plus unlocks (and keeps the
+ * savings comparison honest: vs. doing the whole trip at the cheapest single
+ * store, floored at 0).
  */
 export const PLUS_PAYWALL_COPY =
-  'PantryRun Plus unlocks the Trip Optimizer: the cheapest way to split ' +
-  'your list across nearby stores, with savings shown against doing the ' +
-  'whole trip at the cheapest single store. One purchase unlocks your ' +
-  'whole family.';
+  'Unlock the Multi-Stop Trip Optimizer (auto-sorted by cheapest stores, with ' +
+  'savings shown vs. the cheapest single store), Smart Brand Preference ' +
+  'Learning, Live Multi-Store Weekly Flyer Deals, and AI Flyer Scanning. ' +
+  'One purchase unlocks your whole family.';
+
+export const PLUS_FEATURES: readonly string[] = [
+  'Multi-stop Trip Optimizer & auto-sort list by cheapest stores',
+  'Smart Brand Preference Learning from your family’s habits',
+  'Full live multi-store weekly flyer deal comparison',
+  'AI Flyer Photo Scanning into your local price list',
+];
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
