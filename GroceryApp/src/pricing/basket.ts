@@ -36,6 +36,10 @@ import {
   type Purchase,
   type PurchaseFailure,
 } from './quantity';
+import {
+  matchPreferredBrand,
+  PREFERRED_BRAND_PRICE_TOLERANCE,
+} from './brand-preferences';
 
 export { STOP_WORDS, extractKeywords, matchScore } from './intent';
 export type { PlanContext } from './eligibility';
@@ -91,6 +95,10 @@ export interface LineOption {
   purchase: Purchase;
   verified: boolean;
   caveats: EvidenceCaveat[];
+  /** Learned household preferred brand matched by this offer, if any. */
+  preferredBrand?: string;
+  /** Affinity score of the matched preferred brand (used for tie-breaking). */
+  preferredBrandScore?: number;
 }
 
 export interface OfferRejection {
@@ -123,8 +131,23 @@ export interface BasketAnalysis {
   contextKey: string;
 }
 
-/** Cheaper first; at equal cost verified evidence first. */
+/**
+ * Cheaper first; when brand preference learning is active, a learned preferred
+ * brand wins ties and close comparisons (within PREFERRED_BRAND_PRICE_TOLERANCE,
+ * default 5%) so household habits are respected without hiding major savings.
+ * At equal cost without brand differences, verified evidence wins.
+ */
 function betterOption(a: LineOption, b: LineOption): boolean {
+  const aPref = a.preferredBrandScore ?? 0;
+  const bPref = b.preferredBrandScore ?? 0;
+  if (aPref !== bPref) {
+    if (aPref > bPref && a.purchase.costCents <= b.purchase.costCents * (1 + PREFERRED_BRAND_PRICE_TOLERANCE)) {
+      return true;
+    }
+    if (bPref > aPref && b.purchase.costCents <= a.purchase.costCents * (1 + PREFERRED_BRAND_PRICE_TOLERANCE)) {
+      return false;
+    }
+  }
   if (a.purchase.costCents !== b.purchase.costCents) return a.purchase.costCents < b.purchase.costCents;
   if (a.verified !== b.verified) return a.verified;
   return false;
@@ -179,8 +202,18 @@ export function analyzeBasket(
           rejections.push({ storeId, offer, reasons: [p.reason] });
           continue;
         }
+        // Honor learned brand preferences unless user explicitly wrote "any brand" / "subs ok"
+        const brandMatch =
+          ctx.brandPreferences && intent.substitution !== 'substitutes_ok'
+            ? matchPreferredBrand(ctx.brandPreferences, item.name, offer, ctx.now)
+            : null;
         const option: LineOption = {
-          storeId, offer, purchase: p.purchase, verified: a.verified, caveats: a.caveats,
+          storeId,
+          offer,
+          purchase: p.purchase,
+          verified: a.verified,
+          caveats: a.caveats,
+          ...(brandMatch ? { preferredBrand: brandMatch.brand, preferredBrandScore: brandMatch.score } : {}),
         };
         if (!best || betterOption(option, best)) best = option;
       }
@@ -200,7 +233,13 @@ export function analyzeBasket(
       !!ctx.includeDemo, [...(ctx.memberships ?? [])].sort(), ctx.channel ?? '', ctx.city ?? '',
       ctx.branchIds ?? {}, !!ctx.requireHeldItems,
     ],
-    offers: analyses.map((a) => a.options.map((o) => [o.storeId, o.purchase.costCents, o.verified])),
+    offers: analyses.map((a) =>
+      a.options.map((o) =>
+        o.preferredBrand
+          ? [o.storeId, o.purchase.costCents, o.verified, o.preferredBrand]
+          : [o.storeId, o.purchase.costCents, o.verified],
+      ),
+    ),
   });
 
   return { items: analyses, storeIds: [...usableStores].sort(), contextKey: fingerprint(key) };

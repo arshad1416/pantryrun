@@ -218,6 +218,14 @@ export interface AppSettings {
   /** Whether Sentry crash reporting is enabled (default: true) */
   sentryEnabled?: boolean;
   navigationApp?: 'google' | 'apple';
+  /** Smart Brand Preference Learning (Plus): learn preferred brands from shopping habits */
+  brandLearningEnabled?: boolean;
+  /** Learned household brand affinities (encrypted locally + E2EE family-synced) */
+  brandPreferences?: Record<string, Record<string, { brand: string; score: number; count: number; lastSeenAt: number }>>;
+  /** Auto-sort active shopping list into cheapest store stops (Plus) */
+  autoSortByRoute?: boolean;
+  /** User's preferred maximum number of store stops (1..4) */
+  preferredMaxStops?: number;
 }
 
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error';

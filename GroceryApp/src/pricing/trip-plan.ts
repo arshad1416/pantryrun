@@ -48,6 +48,8 @@ export interface TripPlanItem {
   breakdown?: string;
   /** Why the line isn't costed (uncosted lines) */
   reasons?: string[];
+  /** Learned household preferred brand matched by this line, if any */
+  preferredBrand?: string;
 }
 
 export interface TripPlanStop {
@@ -102,6 +104,7 @@ function itemRow(item: PlanItem, line: PlanLine, now: number): TripPlanItem {
     verified: o.verified,
     purchased: o.purchase.purchasedLabel,
     breakdown: o.purchase.breakdown,
+    ...(o.preferredBrand ? { preferredBrand: o.preferredBrand } : {}),
   };
 }
 

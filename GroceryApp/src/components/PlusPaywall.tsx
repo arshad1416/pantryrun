@@ -39,6 +39,7 @@ import {
   restorePlus,
   loadPlusProduct,
   PLUS_PAYWALL_COPY,
+  PLUS_FEATURES,
 } from '../config/entitlements';
 import {
   paywallPricing,
@@ -119,6 +120,14 @@ export default function PlusPaywall({ visible, onClose }: PlusPaywallProps) {
               PantryRun Plus
             </Text>
             <Text style={[styles.body, { color: theme.secondaryText }]}>{PLUS_PAYWALL_COPY}</Text>
+
+            <View style={styles.featureList}>
+              {PLUS_FEATURES.map((feat) => (
+                <Text key={feat} style={[styles.featureItem, { color: theme.text }]}>
+                  ✓  {feat}
+                </Text>
+              ))}
+            </View>
 
             {/* Plan: name, localized price and period */}
             <View
@@ -263,7 +272,18 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     textAlign: 'center',
+    marginBottom: 12,
+  },
+  featureList: {
+    width: '100%',
     marginBottom: 16,
+    paddingHorizontal: 6,
+    gap: 6,
+  },
+  featureItem: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '500',
   },
   plan: {
     width: '100%',

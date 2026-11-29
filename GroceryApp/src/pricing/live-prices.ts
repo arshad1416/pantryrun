@@ -36,6 +36,7 @@ export interface FlyerDealRow {
   name: string;
   price: string;
   price_real: number | null;
+  brand?: string | null;
   image_url: string | null;
   valid_from?: string | null;
   valid_to: string;
@@ -365,6 +366,7 @@ export function flyerDealToPriceResult(row: FlyerDealRow, snap: Snapshot<FlyerDe
     timestamp: snap.fetchedAt,
     confidence: 'recent',
     ...(row.image_url ? { imageUrl: row.image_url } : {}),
+    ...(row.brand ? { brand: row.brand } : {}),
     matchedName: row.name,
     offerType: 'sale',
     pricingBasis: measure ? 'measure' : 'package',
@@ -426,6 +428,7 @@ export function shelfPriceToPriceResult(
     timestamp: scrapedAt,
     confidence,
     ...(row.image_url ? { imageUrl: row.image_url } : {}),
+    ...(row.brand ? { brand: row.brand } : {}),
     matchedName: row.name,
     offerType: onSale ? 'sale' : 'regular',
     pricingBasis: weighed ? 'measure' : 'package',

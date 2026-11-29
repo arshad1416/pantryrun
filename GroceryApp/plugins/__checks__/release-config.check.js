@@ -536,6 +536,25 @@ check('S9: PrivacyScreen matches hosted-relay posture and uses dynamic app versi
   );
 });
 
+check('S10: Android App Actions shortcuts.xml is registered and matches its config plugin', () => {
+  const manifest = read('android/app/src/main/AndroidManifest.xml');
+  assert.ok(
+    /android:name="android\.app\.shortcuts"[^>]*android:resource="@xml\/shortcuts"/.test(manifest),
+    'AndroidManifest.xml is missing android.app.shortcuts metadata'
+  );
+  const plugin = require(path.join(root, 'plugins/withAssistantShortcuts.js'));
+  assert.strictEqual(
+    read(path.join('android', plugin.RES_PATH)),
+    plugin.SHORTCUTS_XML,
+    'committed shortcuts.xml drifted from plugins/withAssistantShortcuts.js'
+  );
+  const plugins = readJson('app.json').expo.plugins.map((p) => (Array.isArray(p) ? p[0] : p));
+  assert.ok(
+    plugins.includes('./plugins/withAssistantShortcuts.js'),
+    'withAssistantShortcuts plugin is not registered in app.json'
+  );
+});
+
 pending('S5: hosted association files carry real IDs, not placeholders', () => {
   // site/.well-known/* are the ready-to-host copies for the pantryrun-site Worker.
   // Universal / app links cannot verify until the owner fills these in.

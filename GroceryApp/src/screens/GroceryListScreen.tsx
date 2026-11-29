@@ -57,6 +57,7 @@ import type { StoreTotal } from '../components/StoreTotalBar';
 import { themeColors } from '../components/groceryTheme';
 import { useEntitlementStore } from '../config/entitlements';
 import PlusPaywall, { usePlusPriceLabel } from '../components/PlusPaywall';
+import { useBrandPreferenceStore, learnBrandPreference } from '../pricing/brand-preferences';
 
 // New Antigravity components
 import SearchBar from '../components/SearchBar';
@@ -182,12 +183,44 @@ export default function GroceryListScreen({ route, navigation }: Props) {
     if (isFocused) setClock(Date.now());
   }, [isFocused]);
 
-  const [planOptions, setPlanOptions] = useState<PlanOptions>({
-    maxStops: 3,
-    shoppingDay: 'today',
-    memberships: [],
-    requireHeld: false,
+  const brandPreferences = useBrandPreferenceStore((s) => s.preferences);
+
+  const [autoSortByRoute, setAutoSortByRoute] = useState<boolean>(() => {
+    try {
+      return getSettings().autoSortByRoute ?? true;
+    } catch {
+      return true;
+    }
   });
+
+  const [planOptions, setPlanOptions] = useState<PlanOptions>(() => {
+    let initialMaxStops = 2;
+    try {
+      const saved = getSettings().preferredMaxStops;
+      if (typeof saved === 'number' && saved >= 1 && saved <= 4) initialMaxStops = saved;
+    } catch {
+      // default 2 stops
+    }
+    return {
+      maxStops: initialMaxStops,
+      shoppingDay: 'today',
+      memberships: [],
+      requireHeld: false,
+    };
+  });
+
+  const handlePlanOptionsChange = useCallback((next: PlanOptions) => {
+    setPlanOptions(next);
+    updateSettings({ preferredMaxStops: next.maxStops }).catch(() => {});
+  }, []);
+
+  const brandLearningOn = useMemo(() => {
+    try {
+      return getSettings().brandLearningEnabled !== false;
+    } catch {
+      return true;
+    }
+  }, [isFocused]);
 
   const planCtx = useMemo<PlanContext>(() => {
     const timeZone = deviceTimeZone();
@@ -202,8 +235,11 @@ export default function GroceryListScreen({ route, navigation }: Props) {
       includeDemo: __DEV__,
       memberships: planOptions.memberships,
       requireHeldItems: planOptions.requireHeld,
+      ...(isPlus && brandLearningOn && Object.keys(brandPreferences).length > 0
+        ? { brandPreferences }
+        : {}),
     };
-  }, [clock, planOptions.shoppingDay, planOptions.memberships, planOptions.requireHeld]);
+  }, [clock, planOptions.shoppingDay, planOptions.memberships, planOptions.requireHeld, isPlus, brandLearningOn, brandPreferences]);
 
   // One analysis of the whole basket: eligibility on the shopping date,
   // variant / sale-only rules, and purchase math. Store cards, route cards,
@@ -218,13 +254,35 @@ export default function GroceryListScreen({ route, navigation }: Props) {
     [analysis, storeNameMap, planOptions.maxStops, planCtx],
   );
 
+  // Best-value route within the user's maxStops cap (cheapest complete route,
+  // or best available if partial) — used when auto-sort by route is active.
+  const autoBestRouteNumStops = useMemo(() => {
+    if (!isPlus || !autoSortByRoute || stopProposals.length === 0) return null;
+    let best = stopProposals[0];
+    for (const p of stopProposals) {
+      if (p.plan.fulfillment === 'incomplete' && best.plan.fulfillment !== 'incomplete') continue;
+      if (
+        (best.plan.fulfillment === 'incomplete' && p.plan.fulfillment !== 'incomplete') ||
+        p.totalCost < best.totalCost
+      ) {
+        best = p;
+      }
+    }
+    return best.numStops;
+  }, [isPlus, autoSortByRoute, stopProposals]);
+
+  // Effective route stops: explicit selection wins, otherwise Plus auto-sort
+  const effectiveRouteNumStops = isPlus
+    ? (selectedRouteNumStops ?? (selectedStoreId ? null : autoBestRouteNumStops))
+    : null;
+
   // Where each basket item is cheapest across every store, and across the
   // selected route — the same assignment the totals were computed from.
   const bestLines = useMemo(() => planForStores(analysis, analysis.storeIds), [analysis]);
   const selectedRoute = useMemo(() => {
-    if (!selectedRouteNumStops) return null;
-    return stopProposals.find((p) => p.numStops === selectedRouteNumStops) ?? null;
-  }, [selectedRouteNumStops, stopProposals]);
+    if (!effectiveRouteNumStops) return null;
+    return stopProposals.find((p) => p.numStops === effectiveRouteNumStops) ?? null;
+  }, [effectiveRouteNumStops, stopProposals]);
 
   const getItemPrice = useCallback(
     (itemId: string): PriceResult | null => {
@@ -517,10 +575,13 @@ export default function GroceryListScreen({ route, navigation }: Props) {
     return sections;
   }, [items, listId, searchQuery, gotItExpanded, selectedRoute]);
 
-  // Flyer scan needs price lookups on. Rather than hide the icon (making the
-  // feature undiscoverable), show it always and present the price opt-in
-  // disclosure inline when a not-yet-opted-in user taps it.
+  // AI Flyer Photo Scanning is a PantryRun Plus feature. Free users see the
+  // paywall; Plus users who haven't opted into pricing yet see the disclosure.
   const handleFlyerScanPress = useCallback(() => {
+    if (!isPlus) {
+      setShowPlusPaywall(true);
+      return;
+    }
     if (getSettings().pricingOptedIn ?? false) {
       setShowFlyerScan(true);
       return;
@@ -543,7 +604,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
         },
       ],
     );
-  }, []);
+  }, [isPlus]);
 
   // Single tap opens the editor directly (the old double-tap — first tap shows
   // a price panel, second tap edits — was undiscoverable). Price details moved
@@ -567,6 +628,11 @@ export default function GroceryListScreen({ route, navigation }: Props) {
 
       if (!item.isChecked) {
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+        // Passively learn household brand preference from checked-off matched offers
+        const matchedOffer = getItemPrice(item.id);
+        if (matchedOffer?.brand) {
+          void learnBrandPreference(item.name, matchedOffer.brand, 2);
+        }
       }
 
       toggleChecked(id)
@@ -589,7 +655,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
         });
       }
     },
-    [items, toggleChecked, togglingItems],
+    [items, toggleChecked, togglingItems, getItemPrice],
   );
 
   const handleUndo = useCallback(() => {
@@ -871,16 +937,35 @@ export default function GroceryListScreen({ route, navigation }: Props) {
       );
     }
 
+    const visibleDealsFor = (matches: DealMatch[]) => (isPlus ? matches : matches.slice(0, 1));
+
     return (
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
         <View style={{ paddingHorizontal: 20, paddingVertical: 12 }}>
           <Text style={{ fontSize: 13, color: theme.secondaryText }}>
             Matched flyer deals for your shopping list items (FSA: <Text style={{ color: theme.primary, fontWeight: 'bold' }}>{fsa}</Text>)
           </Text>
+          {!isPlus && (
+            <TouchableOpacity
+              style={[
+                styles.findPricesBtn,
+                { marginHorizontal: 0, marginTop: 10, backgroundColor: isDark ? 'rgba(255, 193, 7, 0.12)' : 'rgba(255, 179, 0, 0.14)' },
+              ]}
+              onPress={handlePlusUpsell}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="lock-closed" size={14} color={isDark ? '#FFC107' : '#B28704'} />
+              <Text style={[styles.findPricesText, { color: isDark ? '#FFC107' : '#B28704' }]}>
+                Showing 1 store free · Unlock all weekly flyers with Plus ({plusPriceLabel})
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         {itemsWithMatches.map((item) => {
-          const matches = matchedDealsMap.get(item.id) || [];
+          const allMatches = matchedDealsMap.get(item.id) || [];
+          const matches = visibleDealsFor(allMatches);
+          const hiddenCount = allMatches.length - matches.length;
           return (
             <View key={item.id} style={{ marginHorizontal: 16, marginVertical: 8 }}>
               <Text style={{ fontSize: 16, fontWeight: 'bold', color: theme.text, marginBottom: 8, marginLeft: 4 }}>
@@ -924,6 +1009,30 @@ export default function GroceryListScreen({ route, navigation }: Props) {
                     </View>
                   </View>
                 ))}
+                {!isPlus && hiddenCount > 0 && (
+                  <TouchableOpacity
+                    style={[
+                      styles.matchedDealCard,
+                      {
+                        backgroundColor: isDark ? 'rgba(255, 193, 7, 0.10)' : 'rgba(255, 179, 0, 0.12)',
+                        borderColor: isDark ? '#FFC107' : '#B28704',
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        paddingHorizontal: 14,
+                      },
+                    ]}
+                    onPress={handlePlusUpsell}
+                    activeOpacity={0.75}
+                  >
+                    <Ionicons name="lock-closed" size={18} color={isDark ? '#FFC107' : '#B28704'} />
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: isDark ? '#FFC107' : '#B28704', marginTop: 6, textAlign: 'center' }}>
+                      +{hiddenCount} more store{hiddenCount === 1 ? '' : 's'}
+                    </Text>
+                    <Text style={{ fontSize: 10, color: theme.secondaryText, marginTop: 2 }}>
+                      PantryRun Plus
+                    </Text>
+                  </TouchableOpacity>
+                )}
               </ScrollView>
             </View>
           );
@@ -981,54 +1090,87 @@ export default function GroceryListScreen({ route, navigation }: Props) {
           {/* Search bar */}
           <SearchBar value={searchQuery} onChangeText={setSearchQuery} placeholder="Search groceries..." />
 
-          {/* Store card row — horizontal scroll */}
-          {(storeTotals.length > 0 || availableStores.length > 0) && (
-            <View style={styles.storeCardRow}>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.storeCardScroll}
-              >
-                {storeTotals.length > 0 ? storeTotals.map((st) => (
-                  <StoreCard
-                    key={st.storeId}
-                    storeName={st.storeName}
-                    storeId={st.storeId}
-                    total={st.total}
-                    coveredCount={st.coveredCount}
-                    totalCount={st.totalCount}
-                    isSelected={selectedStoreId === st.storeId}
-                    onPress={() => {
-                      if (selectedStoreId === st.storeId) {
-                        setSelectedStoreId(null);
-                      } else {
-                        setSelectedStoreId(st.storeId);
-                        setSelectedRouteNumStops(null);
-                      }
-                    }}
-                  />
-                )) : availableStores.map((s) => (
-                  <StoreCard
-                    key={s.storeId}
-                    storeName={s.storeName}
-                    storeId={s.storeId}
-                    total={0}
-                    coveredCount={0}
-                    totalCount={basketItems.length}
-                    isSelected={selectedStoreId === s.storeId}
-                    onPress={() => {
-                      if (selectedStoreId === s.storeId) {
-                        setSelectedStoreId(null);
-                      } else {
-                        setSelectedStoreId(s.storeId);
-                        setSelectedRouteNumStops(null);
-                      }
-                    }}
-                  />
-                ))}
-              </ScrollView>
-            </View>
-          )}
+          {/* Store card row — horizontal scroll (1 store free, multi-store comparison behind Plus) */}
+          {(storeTotals.length > 0 || availableStores.length > 0) && (() => {
+            const visibleStoreTotals = isPlus ? storeTotals : storeTotals.slice(0, 1);
+            const visibleAvailable = isPlus ? availableStores : availableStores.slice(0, 1);
+            const extraStoresCount = storeTotals.length > 0
+              ? Math.max(0, storeTotals.length - visibleStoreTotals.length)
+              : Math.max(0, availableStores.length - visibleAvailable.length);
+
+            return (
+              <View style={styles.storeCardRow}>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.storeCardScroll}
+                >
+                  {storeTotals.length > 0 ? visibleStoreTotals.map((st) => (
+                    <StoreCard
+                      key={st.storeId}
+                      storeName={st.storeName}
+                      storeId={st.storeId}
+                      total={st.total}
+                      coveredCount={st.coveredCount}
+                      totalCount={st.totalCount}
+                      isSelected={selectedStoreId === st.storeId}
+                      onPress={() => {
+                        if (selectedStoreId === st.storeId) {
+                          setSelectedStoreId(null);
+                        } else {
+                          setSelectedStoreId(st.storeId);
+                          setSelectedRouteNumStops(null);
+                        }
+                      }}
+                    />
+                  )) : visibleAvailable.map((s) => (
+                    <StoreCard
+                      key={s.storeId}
+                      storeName={s.storeName}
+                      storeId={s.storeId}
+                      total={0}
+                      coveredCount={0}
+                      totalCount={basketItems.length}
+                      isSelected={selectedStoreId === s.storeId}
+                      onPress={() => {
+                        if (selectedStoreId === s.storeId) {
+                          setSelectedStoreId(null);
+                        } else {
+                          setSelectedStoreId(s.storeId);
+                          setSelectedRouteNumStops(null);
+                        }
+                      }}
+                    />
+                  ))}
+                  {!isPlus && extraStoresCount > 0 && (
+                    <TouchableOpacity
+                      style={[
+                        styles.findPricesBtn,
+                        {
+                          marginHorizontal: 0,
+                          marginVertical: 0,
+                          paddingHorizontal: 14,
+                          minWidth: 132,
+                          justifyContent: 'center',
+                          borderRadius: 16,
+                          borderWidth: 1,
+                          borderColor: isDark ? '#FFC107' : '#B28704',
+                          backgroundColor: isDark ? 'rgba(255, 193, 7, 0.10)' : 'rgba(255, 179, 0, 0.12)',
+                        },
+                      ]}
+                      onPress={handlePlusUpsell}
+                      activeOpacity={0.75}
+                    >
+                      <Ionicons name="lock-closed" size={14} color={isDark ? '#FFC107' : '#B28704'} />
+                      <Text style={[styles.findPricesText, { color: isDark ? '#FFC107' : '#B28704' }]}>
+                        +{extraStoresCount} stores (Plus)
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </ScrollView>
+              </View>
+            );
+          })()}
 
           {/* Category pills */}
           <View style={styles.categoryPillContainer}>
@@ -1061,14 +1203,50 @@ export default function GroceryListScreen({ route, navigation }: Props) {
               proposals={stopProposals}
               storeNameMap={storeNameMap}
               options={planOptions}
-              onChangeOptions={setPlanOptions}
+              onChangeOptions={handlePlanOptionsChange}
               now={clock}
-              selectedRouteNumStops={selectedRouteNumStops}
+              selectedRouteNumStops={effectiveRouteNumStops}
               onSelectRouteNumStops={(numStops) => {
                 setSelectedRouteNumStops(numStops);
                 setSelectedStoreId(null);
+                if (numStops === null) {
+                  setAutoSortByRoute(false);
+                  updateSettings({ autoSortByRoute: false }).catch(() => {});
+                }
               }}
             />
+          )}
+
+          {/* Auto-sort by best store route pill (Plus) */}
+          {TRIP_OPTIMIZER_ENABLED && isPlus && stopProposals.length > 0 && !selectedStoreId && (
+            <TouchableOpacity
+              style={[
+                styles.findPricesBtn,
+                {
+                  backgroundColor: autoSortByRoute
+                    ? (isDark ? 'rgba(16, 185, 129, 0.16)' : 'rgba(16, 185, 129, 0.12)')
+                    : (isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.05)'),
+                },
+              ]}
+              onPress={() => {
+                const next = !autoSortByRoute;
+                setAutoSortByRoute(next);
+                if (!next) setSelectedRouteNumStops(null);
+                updateSettings({ autoSortByRoute: next }).catch(() => {});
+              }}
+              activeOpacity={0.75}
+            >
+              <Ionicons
+                name={autoSortByRoute ? 'swap-vertical' : 'list-outline'}
+                size={14}
+                color={autoSortByRoute ? theme.primary : theme.secondaryText}
+              />
+              <Text style={[styles.findPricesText, { color: autoSortByRoute ? theme.primary : theme.secondaryText }]}>
+                {autoSortByRoute && selectedRoute
+                  ? `Auto-sorted by ${selectedRoute.numStops} stop${selectedRoute.numStops === 1 ? '' : 's'} (max ${planOptions.maxStops}) · Tap for categories`
+                  : `Auto-sort list by cheapest ${planOptions.maxStops}-stop route`}
+              </Text>
+            </TouchableOpacity>
           )}
 
           {/* PantryRun Plus upsell — shown where the Trip Optimizer would be */}
@@ -1080,7 +1258,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
             >
               <Ionicons name="lock-closed" size={14} color={isDark ? '#FFC107' : '#B28704'} />
               <Text style={[styles.findPricesText, { color: isDark ? '#FFC107' : '#B28704' }]}>
-                Trip Optimizer — unlock with PantryRun Plus ({plusPriceLabel})
+                Auto-sort by cheapest stores & brand learning — PantryRun Plus ({plusPriceLabel})
               </Text>
             </TouchableOpacity>
           )}
@@ -1156,10 +1334,10 @@ export default function GroceryListScreen({ route, navigation }: Props) {
           {(() => {
             const activeSections = selectedStoreId && storePlanSections
               ? storePlanSections
-              : selectedRouteNumStops && routePlanSections
+              : effectiveRouteNumStops && routePlanSections
               ? routePlanSections
               : groupedSections;
-            const isStorePlan = selectedStoreId !== null || selectedRouteNumStops !== null;
+            const isStorePlan = selectedStoreId !== null || effectiveRouteNumStops !== null;
 
             if (activeSections.length === 0) {
               return (

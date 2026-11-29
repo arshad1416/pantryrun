@@ -367,6 +367,189 @@ async function handleCheckOff(parameters, listData, syncKey, accessToken) {
   return `Marked ${itemName} as done.`;
 }
 
+// ─── Modern Smart-Home / Google Home Routine NLP Helpers ───────────────────
+
+const CATEGORY_HINTS = [
+  ['dairy', /\b(milk|egg|eggs|cheese|butter|yogurt|cream|cheddar|mozzarella)\b/i],
+  ['produce', /\b(apple|banana|tomato|lettuce|carrot|potato|onion|avocado|grape|berry|berries|spinach|broccoli)\b/i],
+  ['meat', /\b(chicken|beef|pork|bacon|salmon|turkey|steak|sausage|fish|shrimp)\b/i],
+  ['bakery', /\b(bread|bagel|croissant|tortilla|bun|muffin|roll|baguette)\b/i],
+  ['frozen', /\b(frozen|ice cream|pizza|fries|nuggets)\b/i],
+  ['beverages', /\b(water|juice|coffee|tea|soda|pop|cola|sparkling)\b/i],
+  ['pantry', /\b(rice|pasta|oil|salt|pepper|flour|sugar|cereal|beans|soup|sauce|oats)\b/i],
+];
+
+function inferItemCategory(name) {
+  for (const [category, re] of CATEGORY_HINTS) {
+    if (re.test(name)) return category;
+  }
+  return 'other';
+}
+
+function splitSpokenItems(rawText) {
+  const cleaned = String(rawText || '')
+    .replace(/^(?:add|put|buy|get)\s+/i, '')
+    .replace(/\s+(?:to|on)\s+(?:my\s+|the\s+)?(?:grocery|shopping)?\s*list$/i, '')
+    .trim();
+  if (!cleaned) return [];
+  return cleaned
+    .split(/\s*(?:,|;|\band\b)\s*/i)
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+function parseSpokenItem(phrase) {
+  const m = phrase.match(/^(\d+(?:\.\d+)?)\s*(?:(kg|g|lb|lbs|oz|l|ml|pack|packs|pk|carton|cartons|dozen|bottle|bottles|can|cans|bag|bags|box|boxes|loaf|loaves|bunch|bunches)\s+(?:of\s+)?)?(.+)$/i);
+  if (m) {
+    const qty = parseFloat(m[1]);
+    const unit = (m[2] || 'pcs').toLowerCase();
+    const name = m[3].trim();
+    if (name && Number.isFinite(qty) && qty > 0) {
+      return { name, quantity: qty, unit };
+    }
+  }
+  return { name: phrase.trim(), quantity: 1, unit: 'pcs' };
+}
+
+/**
+ * Add one or more spoken items ("milk and 2 cartons of organic eggs") in a
+ * single E2EE Yjs CRDT transaction so every connected family device syncs at once.
+ */
+async function handleAddSpokenItems(rawItemText, preferredListName, listData, syncKey, accessToken, explicitQty, explicitUnit) {
+  const phrases = splitSpokenItems(rawItemText);
+  if (phrases.length === 0) {
+    return { speech: 'What item would you like to add to your grocery list?', items: [] };
+  }
+
+  const parsedItems = phrases.map((p) => {
+    const parsed = parseSpokenItem(p);
+    if (phrases.length === 1 && explicitQty && Number(explicitQty) > 0) {
+      parsed.quantity = Number(explicitQty);
+    }
+    if (phrases.length === 1 && explicitUnit) {
+      parsed.unit = String(explicitUnit);
+    }
+    return parsed;
+  });
+
+  const { activeListId, activeDoc } = await getActiveList(listData, syncKey);
+  const listId = activeListId || 'default-list';
+  const doc = activeDoc || new Y.Doc();
+
+  doc.transact(() => {
+    const itemsArr = doc.getArray('items');
+    for (const item of parsedItems) {
+      let existingItem = null;
+      for (let i = 0; i < itemsArr.length; i++) {
+        const yItem = itemsArr.get(i);
+        if (
+          yItem.get('name')?.toLowerCase() === item.name.toLowerCase() &&
+          !yItem.get('isDeleted') &&
+          !yItem.get('isChecked')
+        ) {
+          existingItem = yItem;
+          break;
+        }
+      }
+
+      if (existingItem) {
+        const currentQty = existingItem.get('quantity') || 1;
+        existingItem.set('quantity', currentQty + item.quantity);
+        existingItem.set('updatedAt', Date.now());
+        existingItem.set('version', (existingItem.get('version') || 1) + 1);
+      } else {
+        const yItem = new Y.Map();
+        const itemId = 'item_' + crypto.randomBytes(6).toString('hex');
+        yItem.set('id', itemId);
+        yItem.set('listId', listId);
+        yItem.set('familyId', listData.familyId || 'family');
+        yItem.set('name', item.name);
+        yItem.set('quantity', item.quantity);
+        yItem.set('unit', item.unit);
+        yItem.set('category', inferItemCategory(item.name));
+        yItem.set('isChecked', false);
+        yItem.set('isDeleted', false);
+        yItem.set('addedBy', 'google-home');
+        yItem.set('version', 1);
+        yItem.set('createdAt', Date.now());
+        yItem.set('updatedAt', Date.now());
+        yItem.set('sortOrder', itemsArr.length);
+        itemsArr.push([yItem]);
+      }
+    }
+
+    const meta = doc.getMap('meta');
+    if (preferredListName && !meta.get('name')) meta.set('name', preferredListName);
+    meta.set('version', (meta.get('version') || 1) + 1);
+    meta.set('updatedAt', Date.now());
+  });
+
+  const stateUpdate = Y.encodeStateAsUpdate(doc);
+  const encrypted = await encryptUpdate(stateUpdate, listId, syncKey);
+
+  await callRelay('/api/assistant/submit-update', 'POST', {
+    listId,
+    payload: encrypted
+  }, accessToken);
+
+  const summary = parsedItems
+    .map((i) => (i.quantity > 1 ? `${i.quantity} ${i.unit} of ${i.name}` : i.name))
+    .join(', ');
+  return {
+    speech: `Added ${summary} to your PantryRun list and synced to your family devices.`,
+    items: parsedItems,
+    listId,
+  };
+}
+
+/**
+ * Normalize either a legacy Dialogflow payload OR a modern Google Home Routine /
+ * Smart Home JSON webhook payload:
+ *   { "action": "add", "item": "milk and organic eggs", "listName": "Weekly Groceries" }
+ *   { "action": "list" }
+ *   { "action": "check", "item": "milk" }
+ */
+function parseIncomingCommand(body) {
+  if (!body || typeof body !== 'object') return null;
+
+  // 1. Legacy Dialogflow payload
+  const dialogflowIntent = body.queryResult?.intent?.displayName;
+  if (dialogflowIntent) {
+    return {
+      format: 'dialogflow',
+      intent: dialogflowIntent,
+      parameters: body.queryResult.parameters || {},
+    };
+  }
+
+  // 2. Modern Google Home Routine / Smart Home webhook JSON payload
+  const rawAction = String(body.action || (body.item || body.text ? 'add' : '')).toLowerCase().trim();
+  if (rawAction === 'add' || rawAction === 'add_item' || rawAction === 'create_item') {
+    return {
+      format: 'smart-home',
+      intent: 'AddItemIntent',
+      parameters: {
+        ItemName: body.item || body.text || body.name || '',
+        Quantity: body.quantity,
+        Unit: body.unit,
+        ListName: body.listName || body.list,
+      },
+    };
+  }
+  if (rawAction === 'list' || rawAction === 'get_list' || rawAction === 'read') {
+    return { format: 'smart-home', intent: 'GetListIntent', parameters: {} };
+  }
+  if (rawAction === 'check' || rawAction === 'check_off' || rawAction === 'complete') {
+    return {
+      format: 'smart-home',
+      intent: 'CheckOffIntent',
+      parameters: { ItemName: body.item || body.name || '' },
+    };
+  }
+
+  return null;
+}
+
 // ─── Main Express/Cloud Function Entry Point ───────────────────────────────
 
 exports.fulfillment = async (req, res) => {
@@ -378,20 +561,20 @@ exports.fulfillment = async (req, res) => {
     }
     const accessToken = authHeader.slice('Bearer '.length).trim();
 
-    // 2. Extract Dialogflow intent and parameters
-    const body = req.body;
-    const intentName = body.queryResult && body.queryResult.intent && body.queryResult.intent.displayName;
-    const parameters = (body.queryResult && body.queryResult.parameters) || {};
-
-    if (!intentName) {
-      return res.status(400).json({ error: 'Malformed request body: no intentName found' });
+    // 2. Parse either Dialogflow or modern Google Home Routine / Smart Home webhook JSON
+    const command = parseIncomingCommand(req.body);
+    if (!command) {
+      return res.status(400).json({
+        error: 'Malformed request body: provide { "action": "add", "item": "milk" } or a Dialogflow queryResult',
+      });
     }
 
     // 3. Fetch E2EE list data from relay
     const listData = await callRelay('/api/assistant/list-data', 'GET', null, accessToken);
     if (listData.error || !listData.encryptedMasterKey) {
       console.error('[GoogleAssistant] Config error:', listData.error);
-      return res.json({
+      return res.status(command.format === 'smart-home' ? 409 : 200).json({
+        ok: false,
         fulfillmentText: 'Sorry, your family account is not correctly configured.'
       });
     }
@@ -402,18 +585,32 @@ exports.fulfillment = async (req, res) => {
 
     // 5. Route to handler
     let speechResponse = '';
-    if (intentName === 'AddItemIntent') {
-      speechResponse = await handleAddItem(parameters, listData, syncKey, accessToken);
-    } else if (intentName === 'GetListIntent') {
+    let extra = {};
+    if (command.intent === 'AddItemIntent') {
+      const result = await handleAddSpokenItems(
+        command.parameters.ItemName,
+        command.parameters.ListName,
+        listData,
+        syncKey,
+        accessToken,
+        command.parameters.Quantity,
+        command.parameters.Unit,
+      );
+      speechResponse = result.speech;
+      extra = { synced: true, listId: result.listId, items: result.items };
+    } else if (command.intent === 'GetListIntent') {
       speechResponse = await handleGetList(listData, syncKey);
-    } else if (intentName === 'CheckOffIntent') {
-      speechResponse = await handleCheckOff(parameters, listData, syncKey, accessToken);
+    } else if (command.intent === 'CheckOffIntent') {
+      speechResponse = await handleCheckOff(command.parameters, listData, syncKey, accessToken);
     } else {
       speechResponse = "Sorry, I don't know how to handle that intent.";
     }
 
-    // 6. Return response to Dialogflow
+    // 6. Return response (compatible with both Dialogflow & Google Home Routine webhooks)
     return res.json({
+      ok: true,
+      ...extra,
+      speech: speechResponse,
       fulfillmentText: speechResponse,
       fulfillmentMessages: [
         {
@@ -425,8 +622,14 @@ exports.fulfillment = async (req, res) => {
     });
   } catch (err) {
     console.error('[GoogleAssistant] Error in fulfillment webhook:', err);
-    return res.json({
+    return res.status(500).json({
+      ok: false,
       fulfillmentText: 'Sorry, I encountered an error. Please try again.'
     });
   }
 };
+
+exports.parseIncomingCommand = parseIncomingCommand;
+exports.splitSpokenItems = splitSpokenItems;
+exports.parseSpokenItem = parseSpokenItem;
+exports.inferItemCategory = inferItemCategory;

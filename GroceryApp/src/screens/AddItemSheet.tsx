@@ -220,6 +220,15 @@ export default function AddItemSheet({
           sortOrder: maxSort + 1,
         });
 
+        // Learn brand preference when this item came from a branded barcode scan
+        if (scanResult?.product?.brand) {
+          import('../pricing/brand-preferences')
+            .then(({ learnBrandPreference }) =>
+              learnBrandPreference(name, scanResult.product?.brand, 3),
+            )
+            .catch(() => {});
+        }
+
         resetForm();
         onItemAdded?.();
       } catch (err) {
@@ -229,7 +238,7 @@ export default function AddItemSheet({
         setAdding(false);
       }
     },
-    [addItem, items, listId, activeMemberId, familyMembers, resetForm, onItemAdded],
+    [addItem, items, listId, activeMemberId, familyMembers, scanResult, resetForm, onItemAdded],
   );
 
   // Handle custom item add
