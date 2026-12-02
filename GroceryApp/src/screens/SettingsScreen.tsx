@@ -23,6 +23,8 @@ import {
   StyleSheet,
   Alert,
   ActivityIndicator,
+  Linking,
+  Platform,
 } from 'react-native';
 
 import {
@@ -336,6 +338,27 @@ export default function SettingsScreen({ navigation }: Props) {
       ],
     );
   }, [voicePairingCode, performVoiceLink]);
+
+  const handleOpenGoogleHome = useCallback(async () => {
+    const primaryUrl = 'googlehome://';
+    const fallbackUrl =
+      Platform.OS === 'android'
+        ? 'https://play.google.com/store/apps/details?id=com.google.android.apps.chromecast.app'
+        : 'https://home.google.com/';
+    try {
+      const canOpen = await Linking.canOpenURL(primaryUrl);
+      await Linking.openURL(canOpen ? primaryUrl : fallbackUrl);
+    } catch {
+      try {
+        await Linking.openURL('https://home.google.com/');
+      } catch {
+        Alert.alert(
+          'Open Google Home',
+          'Open the Google Home app on your phone, tap + Add → Works with Google → PantryRun to get your 6-digit code.',
+        );
+      }
+    }
+  }, []);
 
   // Theme support
   const themeMode = useThemeStore((s) => s.themeMode);
@@ -692,7 +715,28 @@ export default function SettingsScreen({ navigation }: Props) {
       <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
         <Text style={[styles.sectionTitle, { color: theme.text }]}>Google Home & Voice Assistant</Text>
         <Text style={[styles.sectionDescription, { color: theme.secondaryText }]}>
-          On Android, say “Hey Google, add milk to PantryRun” right away via Google Assistant App Actions. To add items from a Google Home / Nest speaker, link your smart-home webhook below — items added by voice automatically sync to every connected family device.
+          On Android, say “Hey Google, add milk to PantryRun” anytime — it works right away with zero setup. To add items from a Google Home / Nest speaker, follow the 2 steps below:
+        </Text>
+
+        <Text style={{ fontSize: 13, fontWeight: '700', color: theme.text, marginBottom: 6 }}>
+          Step 1 · Get your 6-digit code in Google Home
+        </Text>
+        <Text style={[styles.privacyNote, { color: theme.secondaryText, marginBottom: 10 }]}>
+          Open Google Home → + Add → Works with Google → PantryRun to generate a temporary 6-digit linking code.
+        </Text>
+        <TouchableOpacity
+          style={[styles.securityButton, styles.securityButtonSecondary, { marginBottom: 14 }]}
+          onPress={() => {
+            void handleOpenGoogleHome();
+          }}
+        >
+          <Text style={[styles.securityButtonTextSecondary, { color: theme.primary }]}>
+            Open Google Home App
+          </Text>
+        </TouchableOpacity>
+
+        <Text style={{ fontSize: 13, fontWeight: '700', color: theme.text, marginBottom: 6 }}>
+          Step 2 · Link your encrypted family list
         </Text>
         <Text style={[styles.privacyNote, { color: theme.secondaryText, marginBottom: 10 }]}>
           Privacy: cloud voice linking seals a copy of your family key for the voice assistant webhook so it can decrypt and append items. Your relay still cannot read your lists.
