@@ -49,6 +49,7 @@ export interface LearnedBrandSummary {
 export const BRAND_HALF_LIFE_MS = 90 * 24 * 60 * 60 * 1000;
 const MAX_BRANDS_PER_ITEM = 6;
 const MAX_TRACKED_ITEMS = 200;
+const MAX_AFFINITY_SCORE = 10_000;
 /** Minimum decayed score before a brand is considered a meaningful preference. */
 export const MIN_PREFERENCE_SCORE = 1.0;
 
@@ -58,6 +59,38 @@ export const MIN_PREFERENCE_SCORE = 1.0;
  * Keeps savings honest while honoring clear household brand preferences.
  */
 export const PREFERRED_BRAND_PRICE_TOLERANCE = 0.05;
+
+const FORBIDDEN_KEYS = new Set(
+  [
+    '__proto__',
+    'proto',
+    'prototype',
+    'constructor',
+    ...Object.getOwnPropertyNames(Object.prototype),
+  ].flatMap((k) => {
+    const lower = k.toLowerCase();
+    const stripped = lower.replace(/^_+|_+$/g, '');
+    return stripped ? [k, lower, stripped] : [k, lower];
+  }),
+);
+
+function hasOwn(obj: object, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(obj, key);
+}
+
+function isSafeKey(key: string): boolean {
+  return (
+    typeof key === 'string' &&
+    key.length > 0 &&
+    key.length <= 64 &&
+    !FORBIDDEN_KEYS.has(key) &&
+    !FORBIDDEN_KEYS.has(key.toLowerCase())
+  );
+}
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
 
 const IGNORED_BRANDS = new Set([
   'generic',
@@ -75,14 +108,20 @@ const IGNORED_BRANDS = new Set([
 
 // ─── Pure helpers ───────────────────────────────────────────────────────────
 
-/** Clean a brand string for storage, or null if blank / generic. */
+/** Clean a brand string for storage, or null if blank / generic / unsafe key. */
 export function normalizeBrandName(raw: string | null | undefined): { key: string; display: string } | null {
   if (!raw || typeof raw !== 'string') return null;
-  // Open Food Facts sometimes returns comma-separated brand lists ("Lactantia, Parmalat")
-  const first = raw.split(',')[0].trim().replace(/\s+/g, ' ');
+  // Strip ASCII control chars (including null bytes) and split comma lists
+  // ("Lactantia, Parmalat" from Open Food Facts).
+  const first = raw
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .split(',')[0]
+    .trim()
+    .replace(/\s+/g, ' ');
   const cleaned = first.replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g, '').trim();
   if (cleaned.length < 2 || cleaned.length > 48) return null;
   const key = cleaned.toLowerCase();
+  if (!isSafeKey(key)) return null;
   if (IGNORED_BRANDS.has(key)) return null;
   if (/^\d+$/.test(key)) return null;
   return { key, display: cleaned };
@@ -93,17 +132,79 @@ export function normalizeBrandName(raw: string | null | undefined): { key: strin
  * (e.g. "2% Lactose-Free Milk" -> "milk", "Organic Brown Eggs" -> "egg").
  */
 export function extractItemHeadNoun(itemName: string): string | null {
+  if (typeof itemName !== 'string') return null;
   const tokens = extractKeywords(itemName);
   if (tokens.length === 0) return null;
   const head = [...tokens].reverse().find((t) => !HARD_ATTRIBUTES.has(t) && !/^\d+$/.test(t));
-  return head ?? tokens[tokens.length - 1] ?? null;
+  const candidate = head ?? tokens[tokens.length - 1] ?? null;
+  return candidate && isSafeKey(candidate) ? candidate : null;
 }
 
 /** Exponential time decay factor for an affinity recorded at `lastSeenAt`. */
 export function decayedScore(affinity: Pick<BrandAffinity, 'score' | 'lastSeenAt'>, now: number = Date.now()): number {
-  const elapsed = Math.max(0, now - affinity.lastSeenAt);
-  if (elapsed === 0) return affinity.score;
-  return affinity.score * Math.pow(0.5, elapsed / BRAND_HALF_LIFE_MS);
+  if (!affinity || typeof affinity !== 'object') return 0;
+  const { score, lastSeenAt } = affinity;
+  if (!Number.isFinite(score) || score <= 0) return 0;
+  if (!Number.isFinite(lastSeenAt) || !Number.isFinite(now)) return 0;
+  const clampedScore = Math.min(score, MAX_AFFINITY_SCORE);
+  const elapsed = Math.max(0, now - lastSeenAt);
+  if (elapsed === 0) return clampedScore;
+  const decayed = clampedScore * Math.pow(0.5, elapsed / BRAND_HALF_LIFE_MS);
+  return Number.isFinite(decayed) && decayed > 0 ? decayed : 0;
+}
+
+/** Sanitize a single untrusted BrandAffinity record (e.g., from remote Yjs sync). */
+function sanitizeAffinity(raw: unknown): BrandAffinity | null {
+  if (!isPlainObject(raw)) return null;
+  const norm = normalizeBrandName(raw.brand as string);
+  if (!norm) return null;
+  const score = typeof raw.score === 'number' && Number.isFinite(raw.score) && raw.score > 0
+    ? Math.min(raw.score, MAX_AFFINITY_SCORE)
+    : 0;
+  const count = typeof raw.count === 'number' && Number.isFinite(raw.count) && raw.count >= 1
+    ? Math.min(Math.floor(raw.count), Number.MAX_SAFE_INTEGER)
+    : 1;
+  const lastSeenAt = typeof raw.lastSeenAt === 'number' && Number.isFinite(raw.lastSeenAt) && raw.lastSeenAt >= 0
+    ? raw.lastSeenAt
+    : 0;
+  if (score <= 0) return null;
+  return { brand: norm.display, score: +score.toFixed(4), count, lastSeenAt };
+}
+
+/** Cap a BrandPreferenceMap to MAX_TRACKED_ITEMS by most recent signal. */
+function capTrackedItems(map: BrandPreferenceMap): BrandPreferenceMap {
+  const keys = Object.keys(map);
+  if (keys.length <= MAX_TRACKED_ITEMS) return map;
+  const newestOf = (k: string) =>
+    Math.max(0, ...Object.values(map[k]).map((a) => (Number.isFinite(a.lastSeenAt) ? a.lastSeenAt : 0)));
+  keys.sort((a, b) => newestOf(b) - newestOf(a));
+  const capped: BrandPreferenceMap = {};
+  for (const k of keys.slice(0, MAX_TRACKED_ITEMS)) {
+    capped[k] = map[k];
+  }
+  return capped;
+}
+
+/** Validate and sanitize an untrusted BrandPreferenceMap from storage or family sync. */
+export function sanitizeBrandPreferenceMap(raw: unknown, now: number = Date.now()): BrandPreferenceMap {
+  if (!isPlainObject(raw)) return {};
+  const safeNow = Number.isFinite(now) ? now : Date.now();
+  const out: BrandPreferenceMap = {};
+  for (const itemKey of Object.keys(raw)) {
+    if (!isSafeKey(itemKey)) continue;
+    const rawBrands = raw[itemKey];
+    if (!isPlainObject(rawBrands)) continue;
+    const validEntries: [string, BrandAffinity][] = [];
+    for (const bKey of Object.keys(rawBrands)) {
+      if (!isSafeKey(bKey)) continue;
+      const clean = sanitizeAffinity(rawBrands[bKey]);
+      if (clean) validEntries.push([bKey, clean]);
+    }
+    if (validEntries.length === 0) continue;
+    validEntries.sort((a, b) => decayedScore(b[1], safeNow) - decayedScore(a[1], safeNow));
+    out[itemKey] = Object.fromEntries(validEntries.slice(0, MAX_BRANDS_PER_ITEM));
+  }
+  return capTrackedItems(out);
 }
 
 /**
@@ -122,44 +223,46 @@ export function recordBrandAffinity(
   now: number = Date.now(),
 ): BrandPreferenceMap {
   if (!(weight > 0) || !Number.isFinite(weight)) return prefs;
+  const safeNow = Number.isFinite(now) && now >= 0 ? now : Date.now();
   const itemKey = extractItemHeadNoun(itemName);
   const norm = normalizeBrandName(rawBrand);
   if (!itemKey || !norm) return prefs;
-  // Don't learn the item name itself as a brand ("milk" -> "Milk")
-  if (norm.key === itemKey || extractKeywords(norm.display).every((t) => t === itemKey)) {
+  // Don't learn the item name itself as a brand ("milk" -> "Milk"),
+  // while still allowing real brands whose words overlap STOP_WORDS (e.g. "Best Value", "All").
+  const brandKeywords = extractKeywords(norm.display);
+  if (norm.key === itemKey || (brandKeywords.length > 0 && brandKeywords.every((t) => t === itemKey))) {
     return prefs;
   }
 
-  const next: BrandPreferenceMap = { ...prefs };
-  const existingItemMap = { ...(next[itemKey] ?? {}) };
-  const prev = existingItemMap[norm.key];
+  const base = isPlainObject(prefs) ? prefs : {};
+  const next: BrandPreferenceMap = { ...base };
+  const rawExisting = hasOwn(next, itemKey) && isPlainObject(next[itemKey]) ? next[itemKey] : {};
+  const existingItemMap: Record<string, BrandAffinity> = {};
+  for (const k of Object.keys(rawExisting)) {
+    if (isSafeKey(k)) {
+      const clean = sanitizeAffinity(rawExisting[k]);
+      if (clean) existingItemMap[k] = clean;
+    }
+  }
+  const prev = hasOwn(existingItemMap, norm.key) ? existingItemMap[norm.key] : undefined;
 
-  const prevDecayed = prev ? decayedScore(prev, now) : 0;
+  const prevDecayed = prev ? decayedScore(prev, safeNow) : 0;
+  const nextScore = Math.min(MAX_AFFINITY_SCORE, prevDecayed + weight);
+  const nextCount = Math.min(Number.MAX_SAFE_INTEGER, (prev?.count ?? 0) + 1);
   existingItemMap[norm.key] = {
     brand: prev?.brand ?? norm.display,
-    score: +(prevDecayed + weight).toFixed(4),
-    count: (prev?.count ?? 0) + 1,
-    lastSeenAt: Math.max(prev?.lastSeenAt ?? 0, now),
+    score: +nextScore.toFixed(4),
+    count: nextCount,
+    lastSeenAt: Math.max(prev?.lastSeenAt ?? 0, safeNow),
   };
 
   // Cap brands per item to the strongest N
   const entries = Object.entries(existingItemMap)
-    .sort((a, b) => decayedScore(b[1], now) - decayedScore(a[1], now))
+    .sort((a, b) => decayedScore(b[1], safeNow) - decayedScore(a[1], safeNow))
     .slice(0, MAX_BRANDS_PER_ITEM);
   next[itemKey] = Object.fromEntries(entries);
 
-  // Cap total tracked item keys by recency
-  const keys = Object.keys(next);
-  if (keys.length > MAX_TRACKED_ITEMS) {
-    const newestOf = (k: string) =>
-      Math.max(0, ...Object.values(next[k]).map((a) => a.lastSeenAt));
-    keys.sort((a, b) => newestOf(b) - newestOf(a));
-    for (const drop of keys.slice(MAX_TRACKED_ITEMS)) {
-      delete next[drop];
-    }
-  }
-
-  return next;
+  return capTrackedItems(next);
 }
 
 /** Merge two BrandPreferenceMaps (e.g., local + synced family document). */
@@ -168,21 +271,26 @@ export function mergeBrandPreferences(
   remote: BrandPreferenceMap,
   now: number = Date.now(),
 ): BrandPreferenceMap {
+  const safeNow = Number.isFinite(now) ? now : Date.now();
+  const safeLocal = sanitizeBrandPreferenceMap(local, safeNow);
+  const safeRemote = sanitizeBrandPreferenceMap(remote, safeNow);
   const merged: BrandPreferenceMap = {};
-  const allItemKeys = new Set([...Object.keys(local), ...Object.keys(remote)]);
+  const allItemKeys = new Set([...Object.keys(safeLocal), ...Object.keys(safeRemote)]);
   for (const itemKey of allItemKeys) {
-    const lMap = local[itemKey] ?? {};
-    const rMap = remote[itemKey] ?? {};
+    if (!isSafeKey(itemKey)) continue;
+    const lMap = hasOwn(safeLocal, itemKey) ? safeLocal[itemKey] : {};
+    const rMap = hasOwn(safeRemote, itemKey) ? safeRemote[itemKey] : {};
     const combined: Record<string, BrandAffinity> = {};
     const brandKeys = new Set([...Object.keys(lMap), ...Object.keys(rMap)]);
     for (const bKey of brandKeys) {
-      const l = lMap[bKey];
-      const r = rMap[bKey];
+      if (!isSafeKey(bKey)) continue;
+      const l = hasOwn(lMap, bKey) ? lMap[bKey] : undefined;
+      const r = hasOwn(rMap, bKey) ? rMap[bKey] : undefined;
       if (l && r) {
         // Take the higher count / newer timestamp to keep CRDT merges idempotent
         combined[bKey] = {
           brand: l.lastSeenAt >= r.lastSeenAt ? l.brand : r.brand,
-          score: Math.max(decayedScore(l, now), decayedScore(r, now)),
+          score: +Math.min(MAX_AFFINITY_SCORE, Math.max(decayedScore(l, safeNow), decayedScore(r, safeNow))).toFixed(4),
           count: Math.max(l.count, r.count),
           lastSeenAt: Math.max(l.lastSeenAt, r.lastSeenAt),
         };
@@ -193,11 +301,11 @@ export function mergeBrandPreferences(
       }
     }
     const entries = Object.entries(combined)
-      .sort((a, b) => decayedScore(b[1], now) - decayedScore(a[1], now))
+      .sort((a, b) => decayedScore(b[1], safeNow) - decayedScore(a[1], safeNow))
       .slice(0, MAX_BRANDS_PER_ITEM);
     if (entries.length > 0) merged[itemKey] = Object.fromEntries(entries);
   }
-  return merged;
+  return capTrackedItems(merged);
 }
 
 /** Ranked preferred brands for `itemName` above MIN_PREFERENCE_SCORE. */
@@ -206,11 +314,13 @@ export function getPreferredBrands(
   itemName: string,
   now: number = Date.now(),
 ): BrandAffinity[] {
-  if (!prefs) return [];
+  if (!isPlainObject(prefs)) return [];
+  const safeNow = Number.isFinite(now) ? now : Date.now();
   const itemKey = extractItemHeadNoun(itemName);
-  if (!itemKey || !prefs[itemKey]) return [];
+  if (!itemKey || !hasOwn(prefs, itemKey) || !isPlainObject(prefs[itemKey])) return [];
   return Object.values(prefs[itemKey])
-    .map((a) => ({ ...a, score: decayedScore(a, now) }))
+    .filter((a): a is BrandAffinity => isPlainObject(a) && typeof a.brand === 'string')
+    .map((a) => ({ ...a, score: decayedScore(a, safeNow) }))
     .filter((a) => a.score >= MIN_PREFERENCE_SCORE)
     .sort((a, b) => b.score - a.score || b.count - a.count);
 }
@@ -222,11 +332,13 @@ export function matchPreferredBrand(
   offer: { brand?: string | null; matchedName?: string | null },
   now: number = Date.now(),
 ): { brand: string; score: number } | null {
+  if (!offer || typeof offer !== 'object') return null;
   const preferred = getPreferredBrands(prefs, itemName, now);
   if (preferred.length === 0) return null;
 
   const offerBrandNorm = normalizeBrandName(offer.brand);
-  const titleLower = ` ${(offer.matchedName ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ')} `;
+  const rawTitle = typeof offer.matchedName === 'string' ? offer.matchedName : '';
+  const titleLower = ` ${rawTitle.toLowerCase().replace(/[^a-z0-9]+/g, ' ')} `;
 
   for (const pref of preferred) {
     const prefNorm = normalizeBrandName(pref.brand);
@@ -248,11 +360,17 @@ export function summarizeLearnedBrands(
   limit: number = 12,
   now: number = Date.now(),
 ): LearnedBrandSummary[] {
-  if (!prefs) return [];
+  if (!isPlainObject(prefs)) return [];
+  if (!Number.isFinite(limit) || limit <= 0) return [];
+  const safeNow = Number.isFinite(now) ? now : Date.now();
   const rows: LearnedBrandSummary[] = [];
-  for (const [itemKey, brandMap] of Object.entries(prefs)) {
+  for (const itemKey of Object.keys(prefs)) {
+    if (!isSafeKey(itemKey)) continue;
+    const brandMap = prefs[itemKey];
+    if (!isPlainObject(brandMap)) continue;
     const ranked = Object.values(brandMap)
-      .map((a) => ({ ...a, score: decayedScore(a, now) }))
+      .filter((a): a is BrandAffinity => isPlainObject(a) && typeof a.brand === 'string')
+      .map((a) => ({ ...a, score: decayedScore(a, safeNow) }))
       .filter((a) => a.score >= MIN_PREFERENCE_SCORE)
       .sort((a, b) => b.score - a.score);
     if (ranked[0]) {
@@ -267,7 +385,7 @@ export function summarizeLearnedBrands(
   }
   return rows
     .sort((a, b) => b.score - a.score || b.lastSeenAt - a.lastSeenAt)
-    .slice(0, limit);
+    .slice(0, Math.floor(limit));
 }
 
 // ─── Zustand store + encrypted persistence + family Yjs sync ────────────────
@@ -312,7 +430,7 @@ export async function initBrandPreferences(): Promise<BrandPreferenceMap> {
   try {
     const { getSettings } = await import('../config/settings');
     const stored = getSettings().brandPreferences;
-    if (stored && typeof stored === 'object') local = stored;
+    if (stored) local = sanitizeBrandPreferenceMap(stored);
   } catch {
     // Settings not ready
   }
@@ -324,10 +442,10 @@ export async function initBrandPreferences(): Promise<BrandPreferenceMap> {
       const { getDoc } = await import('../sync/yjs-adapter');
       const map = getDoc(FAMILY_DOC_ID).getMap(FAMILY_BRAND_MAP_KEY);
       const syncFromDoc = () => {
-        const remote = map.get('v1') as BrandPreferenceMap | undefined;
-        if (!remote || typeof remote !== 'object') return;
+        const remote = map.get('v1');
+        if (!isPlainObject(remote)) return;
         const current = useBrandPreferenceStore.getState().preferences;
-        const merged = mergeBrandPreferences(current, remote);
+        const merged = mergeBrandPreferences(current, remote as BrandPreferenceMap);
         useBrandPreferenceStore.setState({ preferences: merged, loaded: true });
       };
       map.observe(syncFromDoc);

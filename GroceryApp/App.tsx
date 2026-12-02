@@ -177,13 +177,17 @@ function App() {
   // Handle Google Assistant App Actions (`actions.intent.CREATE_ITEM` ->
   // `pantryrun://add?item=...`) and smart-home deep links once initialized.
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || startRoute !== 'Home') return;
     const handleIncomingAddUrl = async (url: string | null) => {
       if (!url) return;
       try {
-        const { parseAddDeepLink, executeVoiceQuickAdd } = await import('./src/voice/quickAddHandler');
+        const {
+          parseAddDeepLink,
+          shouldProcessAddDeepLink,
+          executeVoiceQuickAdd,
+        } = await import('./src/voice/quickAddHandler');
         const req = parseAddDeepLink(url);
-        if (!req) return;
+        if (!req || !shouldProcessAddDeepLink(url)) return;
         const result = await executeVoiceQuickAdd(req);
         if (!result) return;
         const allAdded = [...result.addedItems, ...result.mergedItems];
@@ -208,7 +212,7 @@ function App() {
     return () => {
       sub.remove();
     };
-  }, [ready]);
+  }, [ready, startRoute]);
 
   if (error) {
     return (
