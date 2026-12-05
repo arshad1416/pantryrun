@@ -421,31 +421,44 @@ export async function setBarcodeScanningEnabled(
  * Test connection to the relay server's /health endpoint.
  * Returns true if the server responds with 200.
  */
+/**
+ * Build the HTTP(S) `/health` URL for a relay WebSocket URL and port.
+ *
+ * Note: Per the WHATWG URL spec, `new URL('https://host:443').port` is `""`
+ * (empty string) for default scheme ports (443 for https, 80 for http).
+ * Checking only `parsed.port` previously appended `:443` or `:8080` onto an
+ * already-ported string (`https://relay.pantryrun.app:443:443/health`),
+ * causing every HTTPS :443 health check to fail.
+ */
+export function buildRelayHealthUrl(url: string, port: number): string {
+  const httpUrl = url
+    .trim()
+    .replace(/\/+$/, '')
+    .replace(/^ws:/i, 'http:')
+    .replace(/^wss:/i, 'https:');
+  const parsed = new URL(httpUrl);
+  const hasExplicitPort = /^https?:\/\/[^/]+:\d+(\/|$)/i.test(httpUrl);
+  if (
+    !hasExplicitPort &&
+    !parsed.port &&
+    Number.isInteger(port) &&
+    port > 0 &&
+    port <= 65535
+  ) {
+    parsed.port = String(port);
+  }
+  parsed.pathname = '/health';
+  parsed.search = '';
+  parsed.hash = '';
+  return parsed.toString();
+}
+
 export async function testRelayConnection(
   url: string,
   port: number,
 ): Promise<boolean> {
   try {
-    // Parse the URL properly — if URL already has a port, don't append another one
-    let httpUrl = url
-      .replace(/^ws:/, 'http:')
-      .replace(/^wss:/, 'https:');
-    
-    // If URL doesn't already have a port, append the provided port
-    let fullUrl: string;
-    try {
-      const parsed = new URL(httpUrl);
-      if (parsed.port) {
-        // URL already has a port, use it as-is
-        fullUrl = `${httpUrl}/health`;
-      } else {
-        fullUrl = `${httpUrl}:${port}/health`;
-      }
-    } catch {
-      // If URL parsing fails, fall back to simple append
-      fullUrl = `${httpUrl}:${port}/health`;
-    }
-    
+    const fullUrl = buildRelayHealthUrl(url, port);
     const response = await fetch(fullUrl, {
       method: 'GET',
       headers: { Accept: 'application/json' },
