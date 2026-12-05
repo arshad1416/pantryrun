@@ -500,17 +500,14 @@ export default function SettingsScreen({ navigation }: Props) {
         </TouchableOpacity>
       </View>
 
-      {/* ── Pairing Code / family invite — needed on either tier ────────── */}
+      {/* ── Family Sharing & Invite — needed on either tier ────────────── */}
       {(isSelfHosted || MANAGED_TIER_ENABLED) && (
         <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Pairing Code</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Family Sharing & Invite</Text>
           <Text style={[styles.sectionDescription, { color: theme.secondaryText }]}>
             {isSelfHosted
-              ? 'Share this code with other family members to pair with your self-hosted relay.'
-              : 'Share this code with other family members so their devices join your family on the PantryRun relay.'}
-          </Text>
-          <Text style={[styles.pairingCodeBox, { backgroundColor: isDark ? '#0B0F19' : '#f0f0f0', color: theme.text }]}>
-            {settings.pairingCode || 'Generate pairing code from setup screen'}
+              ? 'Generate an invite QR or link so family members can join your self-hosted relay, or join an existing family.'
+              : 'Generate an invite QR or link so family members can join your shared grocery lists, or join an existing family.'}
           </Text>
           <TouchableOpacity
             style={[styles.generateQrBtn, { backgroundColor: theme.primary }]}
@@ -539,31 +536,48 @@ export default function SettingsScreen({ navigation }: Props) {
               }
             }}
           >
-            <Text style={styles.generateQrBtnText}>Generate QR Code</Text>
+            <Text style={styles.generateQrBtnText}>
+              {settings.pairingCode ? 'Regenerate Family Invite QR' : 'Generate Family Invite QR'}
+            </Text>
           </TouchableOpacity>
           {settings.pairingCode && (
             <View style={styles.qrCodeContainer}>
-              <Text style={[styles.qrCodeLabel, { color: theme.secondaryText }]}>Scan to join your family list</Text>
+              <Text style={[styles.qrCodeLabel, { color: theme.secondaryText }]}>
+                Scan in PantryRun → Settings → Join a Family
+              </Text>
               <QRCode
-                data={`groceryapp://invite?token=${encodeURIComponent(settings.pairingCode)}`}
-                size={180}
+                data={`pantryrun://invite?token=${encodeURIComponent(settings.pairingCode)}`}
+                size={220}
                 testID="pairing-qr-code"
               />
-              <Text style={[styles.qrCodeData, { color: theme.secondaryText }]} selectable numberOfLines={3}>
-                {settings.pairingCode}
-              </Text>
               <TouchableOpacity
                 style={styles.shareInviteBtn}
                 onPress={() =>
                   shareInvite(
-                    `groceryapp://invite?token=${encodeURIComponent(settings.pairingCode)}`,
+                    `pantryrun://invite?token=${encodeURIComponent(settings.pairingCode)}`,
                   )
                 }
               >
-                <Text style={styles.shareInviteBtnText}>Share Invite</Text>
+                <Text style={styles.shareInviteBtnText}>Share Invite Link</Text>
               </TouchableOpacity>
             </View>
           )}
+          <TouchableOpacity
+            style={[
+              styles.generateQrBtn,
+              {
+                backgroundColor: 'transparent',
+                borderWidth: 1.5,
+                borderColor: theme.primary,
+                marginTop: 12,
+              },
+            ]}
+            onPress={() => navigation.navigate('Pairing')}
+          >
+            <Text style={[styles.generateQrBtnText, { color: theme.primary }]}>
+              Join a Family (Scan QR or Paste Invite)
+            </Text>
+          </TouchableOpacity>
         </View>
       )}
 
