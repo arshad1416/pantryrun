@@ -607,6 +607,24 @@ async function handleAddSpokenItems(rawItemText, preferredListName, listData, sy
 function parseIncomingCommand(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
 
+  // 0. Google Home Cloud-to-cloud Smart Home intents (SYNC, QUERY, EXECUTE, DISCONNECT)
+  if (
+    typeof body.requestId === 'string' &&
+    Array.isArray(body.inputs) &&
+    body.inputs.length > 0 &&
+    body.inputs[0] &&
+    typeof body.inputs[0].intent === 'string' &&
+    body.inputs[0].intent.startsWith('action.devices.')
+  ) {
+    return {
+      format: 'google-smart-home',
+      requestId: body.requestId,
+      intent: body.inputs[0].intent,
+      payload: body.inputs[0].payload || {},
+      parameters: {},
+    };
+  }
+
   // 1. Legacy Dialogflow payload
   const dialogflowIntent = body.queryResult && typeof body.queryResult === 'object'
     && body.queryResult.intent && typeof body.queryResult.intent.displayName === 'string'
@@ -661,6 +679,39 @@ function parseIncomingCommand(body) {
   return null;
 }
 
+const PANTRYRUN_VIRTUAL_DEVICE_ID = 'pantryrun-shopping-list';
+
+function buildSmartHomeSyncResponse(requestId, agentUserId) {
+  return {
+    requestId,
+    payload: {
+      agentUserId: String(agentUserId || 'pantryrun-family'),
+      devices: [
+        {
+          id: PANTRYRUN_VIRTUAL_DEVICE_ID,
+          type: 'action.devices.types.SCENE',
+          traits: ['action.devices.traits.Scene'],
+          name: {
+            defaultNames: ['PantryRun Shopping List'],
+            name: 'PantryRun Shopping List',
+            nicknames: ['PantryRun', 'Grocery List'],
+          },
+          willReportState: false,
+          attributes: {
+            sceneReversible: false,
+          },
+          deviceInfo: {
+            manufacturer: 'PantryRun',
+            model: 'E2EE Family Sync',
+            hwVersion: '1.0',
+            swVersion: '1.31.0',
+          },
+        },
+      ],
+    },
+  };
+}
+
 // ─── Main Express/Cloud Function Entry Point ───────────────────────────────
 
 exports.fulfillment = async (req, res) => {
@@ -672,11 +723,58 @@ exports.fulfillment = async (req, res) => {
     }
     const accessToken = authHeader.slice('Bearer '.length).trim();
 
-    // 2. Parse either Dialogflow or modern Google Home Routine / Smart Home webhook JSON
+    // 2. Parse Google Home Cloud-to-cloud, Dialogflow, or Smart Home webhook JSON
     const command = parseIncomingCommand(req.body);
     if (!command) {
       return res.status(400).json({
-        error: 'Malformed request body: provide { "action": "add", "item": "milk" } or a Dialogflow queryResult',
+        error: 'Malformed request body: provide { "action": "add", "item": "milk" }, a Dialogflow queryResult, or a Google Home Smart Home intent',
+      });
+    }
+
+    // 2b. Handle Google Home Cloud-to-cloud Smart Home handshake intents
+    if (command.format === 'google-smart-home') {
+      if (command.intent === 'action.devices.DISCONNECT') {
+        return res.status(200).json({});
+      }
+      if (command.intent === 'action.devices.SYNC') {
+        const listData = await callRelay('/api/assistant/list-data', 'GET', null, accessToken);
+        if (listData.error) {
+          return res.status(200).json({
+            requestId: command.requestId,
+            payload: { errorCode: 'authFailure' },
+          });
+        }
+        return res.status(200).json(
+          buildSmartHomeSyncResponse(command.requestId, listData.familyId || 'pantryrun-family'),
+        );
+      }
+      if (command.intent === 'action.devices.QUERY') {
+        return res.status(200).json({
+          requestId: command.requestId,
+          payload: {
+            devices: {
+              [PANTRYRUN_VIRTUAL_DEVICE_ID]: { online: true, status: 'SUCCESS' },
+            },
+          },
+        });
+      }
+      if (command.intent === 'action.devices.EXECUTE') {
+        return res.status(200).json({
+          requestId: command.requestId,
+          payload: {
+            commands: [
+              {
+                ids: [PANTRYRUN_VIRTUAL_DEVICE_ID],
+                status: 'SUCCESS',
+                states: { online: true },
+              },
+            ],
+          },
+        });
+      }
+      return res.status(200).json({
+        requestId: command.requestId,
+        payload: { errorCode: 'notSupported' },
       });
     }
 
@@ -741,6 +839,7 @@ exports.fulfillment = async (req, res) => {
 };
 
 exports.parseIncomingCommand = parseIncomingCommand;
+exports.buildSmartHomeSyncResponse = buildSmartHomeSyncResponse;
 exports.splitSpokenItems = splitSpokenItems;
 exports.parseSpokenItem = parseSpokenItem;
 exports.inferItemCategory = inferItemCategory;
