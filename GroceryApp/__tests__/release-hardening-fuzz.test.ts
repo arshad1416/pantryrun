@@ -255,3 +255,35 @@ describe('parseInviteUrl adversarial fuzz suite', () => {
     }
   });
 });
+
+describe('buildRelayHealthUrl regression suite', () => {
+  // Lazy require so settings module loads after Jest mocks
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { buildRelayHealthUrl } = require('../src/config/settings') as {
+    buildRelayHealthUrl: (url: string, port: number) => string;
+  };
+
+  it('never double-appends default HTTPS port :443 or HTTP port :80', () => {
+    expect(buildRelayHealthUrl('wss://relay.pantryrun.app:443', 443)).toBe(
+      'https://relay.pantryrun.app/health',
+    );
+    expect(buildRelayHealthUrl('wss://relay.pantryrun.app:443', 8080)).toBe(
+      'https://relay.pantryrun.app/health',
+    );
+    expect(buildRelayHealthUrl('wss://relay.pantryrun.app', 443)).toBe(
+      'https://relay.pantryrun.app/health',
+    );
+    expect(buildRelayHealthUrl('ws://192.168.1.100:80/', 8080)).toBe(
+      'http://192.168.1.100/health',
+    );
+  });
+
+  it('preserves explicit non-default ports and appends port when omitted', () => {
+    expect(buildRelayHealthUrl('ws://192.168.1.100', 8080)).toBe(
+      'http://192.168.1.100:8080/health',
+    );
+    expect(buildRelayHealthUrl('ws://192.168.1.100:9090', 8080)).toBe(
+      'http://192.168.1.100:9090/health',
+    );
+  });
+});

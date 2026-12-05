@@ -87,10 +87,14 @@ export default function PairingScreen({ navigation, route }: Props) {
         const code = await parsePairingCode(codeInput);
         setParsedCode(code);
         setManualUrl(code.relayUrl);
-        setStatusMessage('Invite looks good — connecting…');
-
         const portMatch = code.relayUrl.match(/:(\d+)$/);
-        const port = portMatch ? parseInt(portMatch[1], 10) : 8080;
+        const port = portMatch
+          ? parseInt(portMatch[1], 10)
+          : code.relayUrl.startsWith('wss:')
+            ? 443
+            : 8080;
+        setManualPort(String(port));
+        setStatusMessage('Invite looks good — connecting…');
 
         setConnectionStatus('connecting');
         const ok = await testRelayConnection(code.relayUrl, port);

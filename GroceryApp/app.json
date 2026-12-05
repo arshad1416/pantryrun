@@ -175,9 +175,7 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "runtimeVersion": {
-      "policy": "appVersion"
-    },
+    "runtimeVersion": "1.31.0",
     "updates": {
       "url": "https://u.expo.dev/65df9ed1-7d5e-4145-937f-7f27b405d669",
       "checkAutomatically": "NEVER",
