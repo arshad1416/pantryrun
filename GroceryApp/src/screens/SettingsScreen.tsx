@@ -274,8 +274,8 @@ export default function SettingsScreen({ navigation }: Props) {
   }, [voicePairingCode, getRelayHttpUrl]);
 
   const handleLinkVoice = useCallback(() => {
-    if (!voicePairingCode || voicePairingCode.length !== 6) {
-      Alert.alert('Error', 'Please enter a valid 6-digit code.');
+    if (!voicePairingCode || voicePairingCode.length < 6) {
+      Alert.alert('Error', 'Please enter a valid pairing code.');
       return;
     }
 
@@ -698,11 +698,10 @@ export default function SettingsScreen({ navigation }: Props) {
         </Text>
 
         <SettingsRow
-          label="6-Digit Code"
+          label="Pairing Code"
           value={voicePairingCode}
-          onChangeText={(v) => setVoicePairingCode(v.replace(/[^0-9]/g, '').slice(0, 6))}
+          onChangeText={(v) => setVoicePairingCode(v.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 16))}
           placeholder="Enter pairing code"
-          keyboardType="numeric"
           theme={theme}
           isDark={isDark}
         />
@@ -711,10 +710,10 @@ export default function SettingsScreen({ navigation }: Props) {
           style={[
             styles.voiceLinkButton,
             { backgroundColor: theme.primary },
-            (voicePairingCode.length !== 6 || linkingVoice) && styles.voiceLinkButtonDisabled
+            (voicePairingCode.length < 6 || linkingVoice) && styles.voiceLinkButtonDisabled
           ]}
           onPress={handleLinkVoice}
-          disabled={voicePairingCode.length !== 6 || linkingVoice}
+          disabled={voicePairingCode.length < 6 || linkingVoice}
         >
           {linkingVoice ? (
             <ActivityIndicator size="small" color="#fff" />

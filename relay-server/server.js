@@ -2354,8 +2354,8 @@ if (POOL_PORT !== RELAY_PORT) {
 }
 
 function getAuthorizeHtml(pairingCode) {
-  const safeCode = String(pairingCode).replace(/[^0-9]/g, '').slice(0, 6);
-  const deepLink = `pantryrun://link-voice?code=${safeCode}`;
+  const safeCode = String(pairingCode).replace(/[^A-Za-z0-9]/g, '');
+  const deepLink = `pantryrun://link-voice?code=${encodeURIComponent(safeCode)}`;
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -2518,7 +2518,7 @@ function getAuthorizeHtml(pairingCode) {
       </a>
 
       <div class="fallback-label">
-        On another device? Enter this 6-digit code in PantryRun &rarr; Settings &rarr; Google Home:
+        On another device? Enter this pairing code in PantryRun &rarr; Settings &rarr; Google Home:
       </div>
       <div class="code-container">
         <div class="code">${safeCode}</div>

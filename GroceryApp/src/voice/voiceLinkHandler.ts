@@ -21,12 +21,13 @@ export type VoiceLinkResult =
 
 const MAX_LINK_URL_LEN = 1024;
 const DEDUPE_WINDOW_MS = 5000;
+const PAIRING_CODE_RE = /^[A-Za-z0-9]{6,32}$/;
 const ALLOWED_CUSTOM_SCHEMES = new Set(['pantryrun:', 'groceryapp:']);
 const ALLOWED_HTTPS_HOSTS = new Set(['pantryrun.app', 'www.pantryrun.app']);
 
 /**
- * Parse a `pantryrun://link-voice?code=XXXXXX` deep link.
- * Only accepts trusted PantryRun schemes/hosts and strictly 6 ASCII digits.
+ * Parse a `pantryrun://link-voice?code=XXXXXXXX` deep link.
+ * Only accepts trusted PantryRun schemes/hosts and valid 6–32 char alphanumeric codes.
  */
 export function parseVoiceLinkDeepLink(url: string): VoiceLinkRequest | null {
   if (typeof url !== 'string' || url.length === 0 || url.length > MAX_LINK_URL_LEN) {
@@ -50,8 +51,8 @@ export function parseVoiceLinkDeepLink(url: string): VoiceLinkRequest | null {
     }
     if (!isAllowed) return null;
 
-    const code = (parsed.searchParams.get('code') ?? '').trim();
-    if (!/^\d{6}$/.test(code)) return null;
+    const code = (parsed.searchParams.get('code') ?? '').trim().toUpperCase();
+    if (!PAIRING_CODE_RE.test(code)) return null;
 
     return { code };
   } catch {
@@ -87,9 +88,9 @@ export async function linkGoogleHomeWithCode(
   code: string,
   relayHttpUrl?: string,
 ): Promise<VoiceLinkResult> {
-  const cleanCode = typeof code === 'string' ? code.trim() : '';
-  if (!/^\d{6}$/.test(cleanCode)) {
-    return { ok: false, error: 'Please enter a valid 6-digit code.' };
+  const cleanCode = typeof code === 'string' ? code.trim().toUpperCase() : '';
+  if (!PAIRING_CODE_RE.test(cleanCode)) {
+    return { ok: false, error: 'Please enter a valid pairing code.' };
   }
 
   try {

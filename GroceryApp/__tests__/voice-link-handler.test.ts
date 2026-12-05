@@ -10,30 +10,31 @@ import {
 } from '../src/voice/voiceLinkHandler';
 
 describe('parseVoiceLinkDeepLink', () => {
-  it('accepts valid 6-digit pantryrun://, groceryapp://, and https://pantryrun.app/link-voice links', () => {
-    expect(parseVoiceLinkDeepLink('pantryrun://link-voice?code=123456')).toEqual({ code: '123456' });
+  it('accepts valid 8-char alphanumeric and 6-digit pantryrun://, groceryapp://, and https://pantryrun.app/link-voice links', () => {
+    expect(parseVoiceLinkDeepLink('pantryrun://link-voice?code=K7M9P2X4')).toEqual({ code: 'K7M9P2X4' });
+    expect(parseVoiceLinkDeepLink('pantryrun://link-voice?code=k7m9p2x4')).toEqual({ code: 'K7M9P2X4' });
     expect(parseVoiceLinkDeepLink('groceryapp://link-voice?code=000999')).toEqual({ code: '000999' });
-    expect(parseVoiceLinkDeepLink('https://pantryrun.app/link-voice?code=654321')).toEqual({ code: '654321' });
+    expect(parseVoiceLinkDeepLink('https://pantryrun.app/link-voice?code=ABCD2345')).toEqual({ code: 'ABCD2345' });
     expect(parseVoiceLinkDeepLink('https://www.pantryrun.app/link-voice?code=112233')).toEqual({ code: '112233' });
   });
 
-  it('rejects non-6-digit codes, untrusted schemes/hosts, and oversized URLs', () => {
+  it('rejects too-short, too-long, non-alphanumeric codes, untrusted schemes/hosts, and oversized URLs', () => {
     const rejected = [
       '',
       'not a url',
       'pantryrun://link-voice',
       'pantryrun://link-voice?code=',
       'pantryrun://link-voice?code=12345',
-      'pantryrun://link-voice?code=1234567',
-      'pantryrun://link-voice?code=12345a',
-      'pantryrun://link-voice?code=abcdef',
-      'pantryrun://add?item=milk&code=123456',
-      'pantryrun://invite?token=abc&code=123456',
-      'http://pantryrun.app/link-voice?code=123456',
-      'https://evil.example/link-voice?code=123456',
-      'https://pantryrun.app.evil.com/link-voice?code=123456',
+      `pantryrun://link-voice?code=${'A'.repeat(33)}`,
+      'pantryrun://link-voice?code=K7M9-P2X4',
+      'pantryrun://link-voice?code=K7M9%20P2X4',
+      'pantryrun://add?item=milk&code=K7M9P2X4',
+      'pantryrun://invite?token=abc&code=K7M9P2X4',
+      'http://pantryrun.app/link-voice?code=K7M9P2X4',
+      'https://evil.example/link-voice?code=K7M9P2X4',
+      'https://pantryrun.app.evil.com/link-voice?code=K7M9P2X4',
       'javascript:alert(1)',
-      `pantryrun://link-voice?code=123456&pad=${'x'.repeat(1200)}`,
+      `pantryrun://link-voice?code=K7M9P2X4&pad=${'x'.repeat(1200)}`,
       null as unknown as string,
     ];
     for (const url of rejected) {
