@@ -149,6 +149,21 @@ export async function bootstrapSync(): Promise<'no-key' | 'local-only' | 'connec
       onDecryptRecovered: (listId: string) => {
         useSyncStore.getState().noteDecryptOk(listId);
       },
+      onRemoteItemAdded: (listId, listName, item, meta) => {
+        import('../notifications/NotificationManager')
+          .then(({ notifyRemoteItemAdded }) =>
+            notifyRemoteItemAdded({
+              listId,
+              listName,
+              itemId: item.id,
+              itemName: item.name,
+              itemCategory: item.category,
+              createdAt: item.createdAt,
+              fromHistory: meta.isStoredHistory,
+            }),
+          )
+          .catch(() => {});
+      },
       onRemoteItemsUpdate: (listId, items) => {
         // Refresh discovery and metadata as well as an already-open list.
         useListStore.getState().loadLists().catch(() => {});

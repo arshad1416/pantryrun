@@ -109,6 +109,25 @@ function App() {
           // Non-fatal
         }
 
+        // Configure foreground alert behavior, Android channel (with badge support),
+        // and restore persisted unread badge count before sync connects.
+        try {
+          const [
+            { configureForegroundNotificationBehavior },
+            { ensureNotificationChannel },
+            { useNotificationStore },
+          ] = await Promise.all([
+            import('./src/notifications/notificationHandler'),
+            import('./src/notifications/NotificationManager'),
+            import('./src/state/useNotificationStore'),
+          ]);
+          configureForegroundNotificationBehavior();
+          await ensureNotificationChannel();
+          await useNotificationStore.getState().init();
+        } catch (e) {
+          console.warn('[init] Notification setup failed:', e);
+        }
+
         // Turso is NOT initialized in v1. A read-write JWT was previously
         // committed in this file, and the later env-var fallback shipped the
         // same credential inside every release bundle. Any client-held Turso
@@ -285,6 +304,14 @@ function App() {
       sub.remove();
     };
   }, [ready]);
+
+  // Prompt for OS notification permission once the main UI is visible.
+  useEffect(() => {
+    if (!ready || showSplash) return;
+    import('./src/notifications/NotificationManager')
+      .then(({ requestNotificationPermissions }) => requestNotificationPermissions())
+      .catch(() => {});
+  }, [ready, showSplash]);
 
   if (error) {
     return (

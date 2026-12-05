@@ -26,6 +26,9 @@ export function registerNotificationNavigation(navigation: Navigator): () => voi
     const data = notification?.request?.content?.data as { listId?: string } | undefined;
     if (data?.listId && (navigation.isReady?.() ?? true)) {
       navigation.navigate('GroceryList', { listId: data.listId });
+      import('../state/useNotificationStore')
+        .then(({ useNotificationStore }) => useNotificationStore.getState().markListRead(data.listId!))
+        .catch(() => {});
     }
   };
 

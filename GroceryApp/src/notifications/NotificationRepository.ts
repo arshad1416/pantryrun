@@ -96,3 +96,42 @@ export async function pruneOldNotifications(): Promise<void> {
     });
   }
 }
+
+/**
+ * Mark all unread notifications for a specific list as read, returning the
+ * remaining unread notification count across all lists.
+ */
+export async function markListAsRead(listId: string): Promise<number> {
+  const database = getDatabase();
+  const collection = database.get('notifications');
+  const matching = await collection
+    .query(Q.where('is_read', false), Q.where('list_id', listId))
+    .fetch();
+  if (matching.length > 0) {
+    await database.write(async () => {
+      for (const n of matching) {
+        await n.update((record: any) => {
+          record.isRead = true;
+        });
+      }
+    });
+  }
+  const remaining = await collection.query(Q.where('is_read', false)).fetch();
+  return remaining.length;
+}
+
+/**
+ * Check whether a notification for the given eventType and itemId has already
+ * been persisted locally (prevents replay/duplicate notifications across restarts).
+ */
+export async function hasNotificationForItem(
+  eventType: string,
+  itemId: string,
+): Promise<boolean> {
+  const database = getDatabase();
+  const collection = database.get('notifications');
+  const existing = await collection
+    .query(Q.where('event_type', eventType), Q.where('item_id', itemId))
+    .fetch();
+  return existing.length > 0;
+}
