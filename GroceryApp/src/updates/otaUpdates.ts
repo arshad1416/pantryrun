@@ -46,6 +46,7 @@ export type UpdateCheckOutcome =
   | 'disabled'
   | 'throttled'
   | 'in_flight'
+  | 'dismissed'
   | 'up_to_date'
   | 'prompted'
   | 'error';
@@ -53,12 +54,16 @@ export type UpdateCheckOutcome =
 const AUTO_CHECK_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
 
 let inFlight = false;
+let hasAutoChecked = false;
 let lastAutoCheckAt = 0;
+let dismissedInSession = false;
 
 /** Reset internal throttle/in-flight state (for tests). */
 export function _resetUpdateCheckStateForTests(): void {
   inFlight = false;
+  hasAutoChecked = false;
   lastAutoCheckAt = 0;
+  dismissedInSession = false;
 }
 
 function loadExpoUpdates(): ExpoUpdatesLike | null {
@@ -106,7 +111,17 @@ export async function checkAndPromptForUpdate(options?: {
     return 'in_flight';
   }
 
-  if (silent && now() - lastAutoCheckAt < AUTO_CHECK_INTERVAL_MS) {
+  if (silent && dismissedInSession) {
+    return 'dismissed';
+  }
+
+  const currentTs = now();
+  if (
+    silent &&
+    hasAutoChecked &&
+    currentTs >= lastAutoCheckAt &&
+    currentTs - lastAutoCheckAt < AUTO_CHECK_INTERVAL_MS
+  ) {
     return 'throttled';
   }
 
@@ -125,25 +140,38 @@ export async function checkAndPromptForUpdate(options?: {
 
   inFlight = true;
   if (silent) {
-    lastAutoCheckAt = now();
+    hasAutoChecked = true;
+    lastAutoCheckAt = currentTs;
   }
 
   try {
     const check = await updates.checkForUpdateAsync();
-    if (!check.isAvailable) {
+    if (!check || !check.isAvailable) {
       if (!silent) {
         alertFn('Up to Date', 'You are already running the latest version of PantryRun.');
       }
       return 'up_to_date';
     }
 
-    await updates.fetchUpdateAsync();
+    const fetched = await updates.fetchUpdateAsync();
+    if (fetched && fetched.isNew === false) {
+      if (!silent) {
+        alertFn('Up to Date', 'You are already running the latest version of PantryRun.');
+      }
+      return 'up_to_date';
+    }
 
     alertFn(
       'Update Ready',
       'A new PantryRun update has been downloaded. Restart now to apply it?',
       [
-        { text: 'Later', style: 'cancel' },
+        {
+          text: 'Later',
+          style: 'cancel',
+          onPress: () => {
+            dismissedInSession = true;
+          },
+        },
         {
           text: 'Restart Now',
           onPress: () => {
