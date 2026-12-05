@@ -37,9 +37,20 @@ export interface ExpoUpdatesLike {
   channel?: string | null;
   runtimeVersion?: string | null;
   updateId?: string | null;
-  checkForUpdateAsync: () => Promise<{ isAvailable: boolean }>;
+  isEmbeddedLaunch?: boolean;
+  createdAt?: Date | string | null;
+  checkForUpdateAsync: () => Promise<{ isAvailable: boolean; reason?: string }>;
   fetchUpdateAsync: () => Promise<{ isNew?: boolean }>;
   reloadAsync: () => Promise<void>;
+}
+
+export interface UpdateChannelInfo {
+  enabled: boolean;
+  channel: string | null;
+  runtimeVersion: string | null;
+  updateId: string | null;
+  isEmbeddedLaunch: boolean;
+  createdAt: string | null;
 }
 
 export type UpdateCheckOutcome =
@@ -77,16 +88,52 @@ function loadExpoUpdates(): ExpoUpdatesLike | null {
 
 export function getUpdateChannelInfo(
   updatesModule?: ExpoUpdatesLike | null,
-): { enabled: boolean; channel: string | null; runtimeVersion: string | null } {
+): UpdateChannelInfo {
   const mod = updatesModule === undefined ? loadExpoUpdates() : updatesModule;
   if (!mod || !mod.isEnabled) {
-    return { enabled: false, channel: null, runtimeVersion: null };
+    return {
+      enabled: false,
+      channel: null,
+      runtimeVersion: null,
+      updateId: null,
+      isEmbeddedLaunch: true,
+      createdAt: null,
+    };
   }
+  const createdAt =
+    mod.createdAt instanceof Date
+      ? mod.createdAt.toISOString()
+      : typeof mod.createdAt === 'string'
+        ? mod.createdAt
+        : null;
   return {
     enabled: true,
     channel: mod.channel ?? null,
     runtimeVersion: mod.runtimeVersion ?? null,
+    updateId: mod.updateId ?? null,
+    isEmbeddedLaunch: Boolean(mod.isEmbeddedLaunch),
+    createdAt,
   };
+}
+
+export function formatVersionFooter(
+  appVersion: string,
+  buildVersion: string | null,
+  info: UpdateChannelInfo,
+): { primary: string; detail: string } {
+  const primary = buildVersion
+    ? `PantryRun v${appVersion} (${buildVersion})`
+    : `PantryRun v${appVersion}`;
+  if (!info.enabled) {
+    return { primary, detail: 'OTA updates: off' };
+  }
+  const ch = info.channel || 'default';
+  const tag =
+    info.updateId && !info.isEmbeddedLaunch
+      ? `#${info.updateId.slice(0, 8)}`
+      : 'embedded';
+  const rt = info.runtimeVersion ? ` · rt ${info.runtimeVersion}` : '';
+  return { primary, detail: `OTA: ${ch} · ${tag}${rt}` };
 }
 
 /**
@@ -148,7 +195,28 @@ export async function checkAndPromptForUpdate(options?: {
     const check = await updates.checkForUpdateAsync();
     if (!check || !check.isAvailable) {
       if (!silent) {
-        alertFn('Up to Date', 'You are already running the latest version of PantryRun.');
+        const info = getUpdateChannelInfo(updates);
+        const tag =
+          info.updateId && !info.isEmbeddedLaunch
+            ? `#${info.updateId.slice(0, 8)}`
+            : 'embedded';
+        const summary = `${info.channel || 'default'} · ${tag}`;
+        if (check?.reason === 'updatePreviouslyFailed') {
+          alertFn(
+            'Update Rolled Back',
+            `A newer update was found, but it previously failed to launch and was rolled back (${summary}).`,
+          );
+        } else if (check?.reason === 'updateRejectedBySelectionPolicy') {
+          alertFn(
+            'Up to Date',
+            `No newer compatible update was selected (${summary}).`,
+          );
+        } else {
+          alertFn(
+            'Up to Date',
+            `You are already running the latest version of PantryRun (${summary}).`,
+          );
+        }
       }
       return 'up_to_date';
     }
