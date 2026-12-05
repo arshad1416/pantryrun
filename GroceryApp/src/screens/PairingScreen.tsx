@@ -148,8 +148,12 @@ export default function PairingScreen({ navigation, route }: Props) {
         const inPersonKey = extractInPersonFamilyKey(payload);
         if (inPersonKey) {
           await setMasterKey(inPersonKey);
+          const { useSyncStore } = await import('../state/useSyncStore');
+          useSyncStore.setState({ undecryptableLists: [], error: null });
           const { bootstrapSync } = await import('../sync/bootstrap');
-          bootstrapSync().catch(() => {});
+          await bootstrapSync();
+          const { useListStore } = await import('../state/useListStore');
+          await useListStore.getState().loadLists().catch(() => {});
           setStatusMessage('Joined family — sync is starting.');
           Alert.alert(
             'Joined Family',

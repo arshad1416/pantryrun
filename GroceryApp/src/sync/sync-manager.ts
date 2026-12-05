@@ -600,7 +600,9 @@ export class SyncManager {
     this.encryptionKey = new Uint8Array(encryptionKey);
     destroyAllDocs();
     const clearing = import('../state/useSyncStore').then(({ useSyncStore }) => {
-      if (generation === this.generation) useSyncStore.setState({ storageRecoveryError: null });
+      if (generation === this.generation) {
+        useSyncStore.setState({ storageRecoveryError: null, undecryptableLists: [] });
+      }
     }).catch(() => {});
     await clearing;
     if (generation !== this.generation) return;

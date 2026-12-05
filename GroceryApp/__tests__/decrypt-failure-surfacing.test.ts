@@ -37,6 +37,7 @@ import { YjsWebSocketClient } from '../src/sync/y-websocket';
 import { useSyncStore, syncIndicatorStatus } from '../src/state/useSyncStore';
 import { DecryptFailureError, encrypt, initCrypto } from '../src/crypto';
 import { decryptField } from '../src/storage/hydrate';
+import { SyncManager } from '../src/sync/sync-manager';
 
 const KEY_A = new Uint8Array(32).fill(1);
 const KEY_B = new Uint8Array(32).fill(2);
@@ -347,6 +348,17 @@ describe('the warning is retracted when the key starts working', () => {
     useSyncStore.getState().noteDecryptOk('list-1');
     expect(useSyncStore.getState().undecryptableLists).toEqual(['list-2']);
     expect(rendered().label).toMatch(/can't read/i);
+  });
+
+  it('clears stale undecryptableLists when re-hydrating with a new family key', async () => {
+    useSyncStore.getState().noteDecryptFailure('list-old');
+    expect(rendered().label).toMatch(/can't read/i);
+
+    const mgr = new SyncManager();
+    await mgr.hydrateFromDB(KEY_B);
+
+    expect(useSyncStore.getState().undecryptableLists).toEqual([]);
+    expect(rendered().label).not.toMatch(/can't read/i);
   });
 
   it('the socket retracts it end to end once decryption succeeds', async () => {
