@@ -207,7 +207,7 @@ describe('Test Relay Connection', () => {
 
     await testRelayConnection('wss://relay.example.com', 443);
     expect(global.fetch).toHaveBeenCalledWith(
-      'https://relay.example.com:443/health',
+      'https://relay.example.com/health',
       expect.anything(),
     );
   });
