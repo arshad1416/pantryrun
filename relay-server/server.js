@@ -2354,191 +2354,185 @@ if (POOL_PORT !== RELAY_PORT) {
 }
 
 function getAuthorizeHtml(pairingCode) {
+  const safeCode = String(pairingCode).replace(/[^A-Za-z0-9]/g, '');
+  const deepLink = `pantryrun://link-voice?code=${encodeURIComponent(safeCode)}`;
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Link Voice Assistant | GroceryApp</title>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+  <title>Connect Google Home | PantryRun</title>
   <style>
     :root {
-      --primary: #8a2be2;
-      --secondary: #4b0082;
-      --glow: #00ffff;
-      --bg: #0b0813;
-      --card-bg: rgba(255, 255, 255, 0.03);
-      --card-border: rgba(255, 255, 255, 0.08);
-      --text: #f3f0ff;
+      --primary: #7cb342;
+      --primary-hover: #8bc34a;
+      --emerald: #10b981;
+      --bg: #0b0f19;
+      --card-bg: #131a2a;
+      --card-border: #25324d;
+      --text: #f8fafc;
+      --muted: #94a3b8;
     }
-    
+
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
     }
-    
+
     body {
-      font-family: 'Outfit', sans-serif;
-      background-color: var(--bg);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: radial-gradient(circle at top, #152538 0%, var(--bg) 60%);
       color: var(--text);
       min-height: 100vh;
       display: flex;
       align-items: center;
       justify-content: center;
-      overflow: hidden;
-      position: relative;
-    }
-    
-    /* Background animated blobs */
-    .blob {
-      position: absolute;
-      border-radius: 50%;
-      filter: blur(80px);
-      z-index: 1;
-      opacity: 0.15;
-      animation: float 20s infinite alternate ease-in-out;
-    }
-    .blob-1 {
-      width: 400px;
-      height: 400px;
-      background: var(--primary);
-      top: -10%;
-      left: -10%;
-    }
-    .blob-2 {
-      width: 500px;
-      height: 500px;
-      background: var(--glow);
-      bottom: -10%;
-      right: -10%;
-      animation-delay: -10s;
-    }
-    
-    @keyframes float {
-      0% { transform: translate(0, 0) scale(1); }
-      100% { transform: translate(50px, 50px) scale(1.1); }
-    }
-    
-    .container {
-      z-index: 10;
-      width: 100%;
-      max-width: 480px;
       padding: 20px;
     }
-    
+
+    .container {
+      width: 100%;
+      max-width: 440px;
+    }
+
     .card {
       background: var(--card-bg);
       border: 1px solid var(--card-border);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
       border-radius: 24px;
-      padding: 40px 30px;
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      padding: 36px 26px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.5);
       text-align: center;
-      transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+      transition: border-color 0.3s ease, box-shadow 0.3s ease;
     }
-    
+
     .logo {
       font-weight: 800;
       font-size: 28px;
       letter-spacing: -0.5px;
-      background: linear-gradient(135deg, #fff 0%, #a855f7 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      margin-bottom: 24px;
+      color: #a3e635;
+      margin-bottom: 10px;
     }
-    
+
     .title {
-      font-size: 22px;
-      font-weight: 600;
-      margin-bottom: 12px;
+      font-size: 21px;
+      font-weight: 700;
+      margin-bottom: 10px;
     }
-    
+
     .description {
       font-size: 14px;
-      color: #9ca3af;
-      line-height: 1.6;
-      margin-bottom: 32px;
+      color: var(--muted);
+      line-height: 1.55;
+      margin-bottom: 24px;
     }
-    
+
+    .cta-btn {
+      display: block;
+      width: 100%;
+      padding: 16px 20px;
+      border-radius: 14px;
+      background: var(--primary);
+      color: #0b0f19;
+      font-size: 16px;
+      font-weight: 800;
+      text-decoration: none;
+      margin-bottom: 18px;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    .cta-btn:hover {
+      background: var(--primary-hover);
+    }
+
+    .cta-btn:active {
+      transform: scale(0.99);
+    }
+
+    .fallback-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
     .code-container {
-      background: rgba(0, 0, 0, 0.25);
-      border: 1px solid rgba(255, 255, 255, 0.05);
-      border-radius: 16px;
-      padding: 20px;
-      margin-bottom: 32px;
-      position: relative;
-      overflow: hidden;
+      background: rgba(11, 15, 25, 0.7);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 22px;
     }
-    
+
     .code {
-      font-family: monospace;
-      font-size: 48px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 34px;
       font-weight: 800;
       letter-spacing: 8px;
       color: #fff;
-      text-shadow: 0 0 20px rgba(168, 85, 247, 0.4);
     }
-    
+
     .status-container {
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 12px;
+      gap: 10px;
       font-size: 14px;
-      color: #a78bfa;
+      color: #a3e635;
     }
-    
+
     .spinner {
-      width: 18px;
-      height: 18px;
-      border: 2px solid rgba(167, 139, 250, 0.2);
-      border-top-color: #a78bfa;
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(163, 230, 53, 0.25);
+      border-top-color: #a3e635;
       border-radius: 50%;
       animation: spin 1s infinite linear;
     }
-    
+
     @keyframes spin {
       to { transform: rotate(360deg); }
     }
-    
-    /* Success states */
+
     .success-card {
-      border-color: rgba(34, 197, 94, 0.3);
-      box-shadow: 0 20px 40px rgba(34, 197, 94, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      border-color: rgba(16, 185, 129, 0.5);
+      box-shadow: 0 20px 45px rgba(16, 185, 129, 0.18);
     }
-    
+
     .success {
-      color: #22c55e !important;
+      color: #34d399 !important;
+      font-weight: 700;
     }
   </style>
 </head>
 <body>
-  <div class="blob blob-1"></div>
-  <div class="blob blob-2"></div>
-  
   <div class="container">
     <div class="card" id="card">
-      <div class="logo">GroceryApp</div>
-      <h1 class="title">Link Voice Assistant</h1>
+      <div class="logo">PantryRun</div>
+      <h1 class="title">Connect Google Home</h1>
       <p class="description">
-        Open the GroceryApp on your phone, go to <strong>Settings</strong> &rarr; <strong>Link Voice Assistant</strong>, and enter the 6-digit code below to securely link your account.
+        Tap below to open PantryRun and link your encrypted family shopping list automatically — no code typing needed.
       </p>
-      
-      <div class="code-container">
-        <div class="code">${pairingCode}</div>
+
+      <a class="cta-btn" href="${deepLink}">
+        Connect PantryRun Automatically
+      </a>
+
+      <div class="fallback-label">
+        On another device? Enter this pairing code in PantryRun &rarr; Settings &rarr; Google Home:
       </div>
-      
+      <div class="code-container">
+        <div class="code">${safeCode}</div>
+      </div>
+
       <div class="status-container" id="status-box">
         <div class="spinner" id="status-icon"></div>
-        <span id="status">Waiting for connection...</span>
+        <span id="status">Waiting for approval in PantryRun...</span>
       </div>
     </div>
   </div>
-  
+
   <script>
-    const pairingCode = "${pairingCode}";
+    const pairingCode = "${safeCode}";
     const poll = setInterval(async () => {
       try {
         const res = await fetch(\`/oauth/status?pairingCode=\` + pairingCode);
@@ -2546,13 +2540,13 @@ function getAuthorizeHtml(pairingCode) {
           const data = await res.json();
           if (data.linked && data.redirectUri) {
             clearInterval(poll);
-            document.getElementById('status').innerText = 'Successfully Linked! Redirecting...';
+            document.getElementById('status').innerText = 'Connected! Returning to Google Home...';
             document.getElementById('status').classList.add('success');
             document.getElementById('status-icon').style.display = 'none';
             document.getElementById('card').classList.add('success-card');
             setTimeout(() => {
               window.location.href = data.redirectUri;
-            }, 1500);
+            }, 900);
           }
         }
       } catch (e) {
