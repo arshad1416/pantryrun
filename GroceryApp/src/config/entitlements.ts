@@ -344,11 +344,33 @@ function installFamilyDocObserver(): void {
 // ─── Resolution (app start / after purchase) ─────────────────────────────────
 
 /**
+ * Family Beta / QA builds use the `.qa` applicationId suffix
+ * (`com.shiftlogichq.pantryrun.qa`), which has Play Billing removed and can
+ * never be uploaded to Google Play (production is `com.shiftlogichq.pantryrun`).
+ * Grant Plus automatically on `.qa` builds so OTA updates on the `preview`
+ * channel keep Plus unlocked for family beta testers without touching
+ * production Play Store gating.
+ */
+function isQaBetaBuild(): boolean {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const Application = require('expo-application') as { applicationId?: string | null };
+    return Application?.applicationId === 'com.shiftlogichq.pantryrun.qa';
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Resolve entitlement from the local table, then keep listening on the
  * family document for grants made by other family devices.
  * Call once during app init, after the database is available.
  */
 export async function resolveEntitlement(): Promise<boolean> {
+  if (isQaBetaBuild()) {
+    useEntitlementStore.setState({ isPlus: true, resolution: 'resolved' });
+    return true;
+  }
   gatingFamilyId = await currentFamilyId();
   let record: PlusEntitlement | null = null;
   try {
@@ -1132,6 +1154,10 @@ let lifecycleStarted = false;
  *     returns from the background.
  */
 export async function startEntitlementLifecycle(): Promise<void> {
+  if (isQaBetaBuild()) {
+    useEntitlementStore.setState({ isPlus: true, resolution: 'resolved' });
+    return;
+  }
   if (lifecycleStarted) return;
   lifecycleStarted = true;
   try {
