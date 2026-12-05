@@ -174,13 +174,48 @@ function App() {
     runInit();
   }, [runInit]);
 
-  // Handle Google Assistant App Actions (`actions.intent.CREATE_ITEM` ->
-  // `pantryrun://add?item=...`) and smart-home deep links once initialized.
+  // Handle Google Assistant App Actions (`pantryrun://add?item=...`) and
+  // 1-tap Google Home OAuth linking (`pantryrun://link-voice?code=XXXXXX`).
   useEffect(() => {
     if (!ready || startRoute !== 'Home') return;
-    const handleIncomingAddUrl = async (url: string | null) => {
+    const handleIncomingUrl = async (url: string | null) => {
       if (!url) return;
       try {
+        // 1. Check 1-tap Google Home linking deep link first
+        const {
+          parseVoiceLinkDeepLink,
+          shouldProcessVoiceLinkUrl,
+          linkGoogleHomeWithCode,
+        } = await import('./src/voice/voiceLinkHandler');
+        const linkReq = parseVoiceLinkDeepLink(url);
+        if (linkReq) {
+          if (!shouldProcessVoiceLinkUrl(url)) return;
+          Alert.alert(
+            'Connect Google Home to PantryRun?',
+            'Tap Allow to securely link your Google Home speakers to your family’s shopping list. Items you ask Google to add will automatically sync to all connected devices.\n\nPrivacy: this seals a copy of your family key for the Google Home webhook so it can add items. The relay still cannot read your lists.',
+            [
+              { text: 'Cancel', style: 'cancel' },
+              {
+                text: 'Allow & Connect',
+                onPress: () => {
+                  void linkGoogleHomeWithCode(linkReq.code).then((res) => {
+                    if (res.ok) {
+                      Alert.alert(
+                        'Google Home Connected',
+                        'Return to the Google Home app to finish — you can now say “Hey Google, add milk to PantryRun.”',
+                      );
+                    } else {
+                      Alert.alert('Could Not Link Google Home', res.error);
+                    }
+                  });
+                },
+              },
+            ],
+          );
+          return;
+        }
+
+        // 2. Otherwise check Google Assistant App Actions quick-add deep link
         const {
           parseAddDeepLink,
           shouldProcessAddDeepLink,
@@ -201,13 +236,13 @@ function App() {
           );
         }
       } catch (err) {
-        console.warn('[voice-quick-add] Failed to process add deep link:', err);
+        console.warn('[voice-deep-link] Failed to process incoming URL:', err);
       }
     };
 
-    Linking.getInitialURL().then(handleIncomingAddUrl).catch(() => {});
+    Linking.getInitialURL().then(handleIncomingUrl).catch(() => {});
     const sub = Linking.addEventListener('url', ({ url }) => {
-      void handleIncomingAddUrl(url);
+      void handleIncomingUrl(url);
     });
     return () => {
       sub.remove();

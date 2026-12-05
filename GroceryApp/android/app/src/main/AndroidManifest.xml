@@ -41,6 +41,8 @@
         <data android:scheme="pantryrun" android:host="invite" android:pathPrefix="/"/>
         <data android:scheme="groceryapp" android:host="add"/>
         <data android:scheme="pantryrun" android:host="add"/>
+        <data android:scheme="groceryapp" android:host="link-voice"/>
+        <data android:scheme="pantryrun" android:host="link-voice"/>
         <category android:name="android.intent.category.BROWSABLE"/>
         <category android:name="android.intent.category.DEFAULT"/>
       </intent-filter>

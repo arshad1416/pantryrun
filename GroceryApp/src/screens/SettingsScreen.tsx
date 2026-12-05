@@ -253,62 +253,17 @@ export default function SettingsScreen({ navigation }: Props) {
 
   const performVoiceLink = useCallback(async () => {
     setLinkingVoice(true);
-
     try {
-      // 1. Get family ID and master key
-      const { getFamilyId } = await import('../identity/family');
-      const familyId = await getFamilyId();
-      if (!familyId) {
-        Alert.alert('Error', 'You must be in a family to link a voice assistant.');
-        setLinkingVoice(false);
+      const { linkGoogleHomeWithCode } = await import('../voice/voiceLinkHandler');
+      const result = await linkGoogleHomeWithCode(voicePairingCode, getRelayHttpUrl());
+      if (!result.ok) {
+        Alert.alert('Error Linking Assistant', result.error);
         return;
       }
-
-      const { getMasterKey, encryptMasterKeyWithAssistantPublicKey } = await import('../crypto');
-      const masterKey = await getMasterKey();
-      if (!masterKey) {
-        Alert.alert('Error', 'Master key is not available. Please unlock your app first.');
-        setLinkingVoice(false);
-        return;
-      }
-
-      // 2. Fetch assistant public key from relay
-      const httpUrl = getRelayHttpUrl();
-      const pubKeyRes = await fetch(`${httpUrl}/api/assistant/public-key`, {
-        signal: AbortSignal.timeout(10_000)
-      });
-      if (!pubKeyRes.ok) {
-        throw new Error(`Failed to fetch assistant public key (${pubKeyRes.status})`);
-      }
-      const publicKeyPem = await pubKeyRes.text();
-
-      // 3. Encrypt the family master key with the assistant's public key
-      const encryptedMasterKey = await encryptMasterKeyWithAssistantPublicKey(
-        masterKey,
-        publicKeyPem
-      );
-
-      // 4. Submit pairing to relay server
-      const pairRes = await fetch(`${httpUrl}/api/oauth/pair`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          pairingCode: voicePairingCode,
-          familyId,
-          encryptedMasterKey
-        }),
-        signal: AbortSignal.timeout(10_000)
-      });
-
-      if (!pairRes.ok) {
-        const errText = await pairRes.text().catch(() => '');
-        throw new Error(`Pairing failed: ${errText || pairRes.status}`);
-      }
-
       Alert.alert(
         'Google Home Linked',
         'Your smart-home voice assistant is securely linked. Items you add by voice will automatically sync to every connected family device.',
-        [{ text: 'OK', onPress: () => setVoicePairingCode('') }]
+        [{ text: 'OK', onPress: () => setVoicePairingCode('') }],
       );
     } catch (err) {
       console.error('[SettingsScreen:LinkVoice]', err);

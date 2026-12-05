@@ -148,6 +148,14 @@
             {
               "scheme": "pantryrun",
               "host": "add"
+            },
+            {
+              "scheme": "groceryapp",
+              "host": "link-voice"
+            },
+            {
+              "scheme": "pantryrun",
+              "host": "link-voice"
             }
           ],
           "category": [
