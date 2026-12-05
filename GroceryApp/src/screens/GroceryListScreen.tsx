@@ -90,6 +90,10 @@ interface ListSection {
   data: GroceryItem[];
   subtotal?: number;
 }
+type ToastUndoAction =
+  | { kind: 'setChecked'; itemId: string; targetChecked: boolean }
+  | { kind: 'restoreDeleted'; itemId: string }
+  | { kind: 'deleteImported'; itemIds: string[] };
 
 export default function GroceryListScreen({ route, navigation }: Props) {
   const { listId } = route.params;
@@ -138,14 +142,12 @@ export default function GroceryListScreen({ route, navigation }: Props) {
   const [showFlyerScan, setShowFlyerScan] = useState(false);
   const [listName, setListName] = useState('Grocery List');
   const [gotItExpanded, setGotItExpanded] = useState(false);
+  const toastCounterRef = useRef(0);
   const [toastState, setToastState] = useState<{
     visible: boolean;
     message: string;
-    itemId: string;
     toastKey: number;
-    deletedItemId?: string;
-    /** Set for an import toast: Undo removes these items instead of unchecking */
-    importedIds?: string[];
+    undoAction: ToastUndoAction;
   } | null>(null);
   const [selectedStoreId, setSelectedStoreId] = useState<string | null>(null);
   const [selectedRouteNumStops, setSelectedRouteNumStops] = useState<number | null>(null);
@@ -630,8 +632,9 @@ export default function GroceryListScreen({ route, navigation }: Props) {
       if (togglingItems.has(id)) return;
       setTogglingItems((prev) => new Set(prev).add(id));
 
+      const wasChecked = item.isChecked;
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-      if (!item.isChecked) {
+      if (!wasChecked) {
         // Passively learn household brand preference from checked-off matched offers
         const matchedOffer = getItemPrice(item.id);
         if (matchedOffer?.brand) {
@@ -653,11 +656,15 @@ export default function GroceryListScreen({ route, navigation }: Props) {
 
       setToastState({
         visible: true,
-        message: item.isChecked
+        message: wasChecked
           ? `${item.name} moved back to list`
           : `${item.name} ✓ checked off`,
-        itemId: item.id,
-        toastKey: Date.now(),
+        toastKey: ++toastCounterRef.current,
+        undoAction: {
+          kind: 'setChecked',
+          itemId: item.id,
+          targetChecked: wasChecked,
+        },
       });
     },
     [items, toggleChecked, togglingItems, getItemPrice],
@@ -672,9 +679,8 @@ export default function GroceryListScreen({ route, navigation }: Props) {
       setToastState({
         visible: true,
         message: `Deleted ${name}`,
-        itemId: id,
-        deletedItemId: id,
-        toastKey: Date.now(),
+        toastKey: ++toastCounterRef.current,
+        undoAction: { kind: 'restoreDeleted', itemId: id },
       });
     },
     [deleteItem],
@@ -682,16 +688,24 @@ export default function GroceryListScreen({ route, navigation }: Props) {
 
   const handleUndo = useCallback(() => {
     if (!toastState) return;
+    const action = toastState.undoAction;
+    setToastState(null);
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    const undo = toastState.importedIds
-      ? Promise.all(toastState.importedIds.map((id) => deleteItem(id)))
-      : toastState.deletedItemId
-        ? restoreItem(toastState.deletedItemId)
-        : toggleChecked(toastState.itemId);
+    let undo: Promise<unknown>;
+    if (action.kind === 'deleteImported') {
+      undo = Promise.all(action.itemIds.map((id) => deleteItem(id)));
+    } else if (action.kind === 'restoreDeleted') {
+      undo = restoreItem(action.itemId);
+    } else {
+      const current = useGroceryStore.getState().items[action.itemId];
+      undo =
+        current && current.isChecked !== action.targetChecked
+          ? toggleChecked(action.itemId)
+          : Promise.resolve();
+    }
     undo.catch((err: Error) => {
       Alert.alert('Something went wrong', friendlyError(err));
     });
-    setToastState(null);
   }, [toastState, toggleChecked, deleteItem, restoreItem]);
 
   const handleDismissToast = useCallback(() => {
@@ -1453,17 +1467,6 @@ export default function GroceryListScreen({ route, navigation }: Props) {
         renderMatchedDealsView()
       )}
 
-      {/* Undo Toast */}
-      {toastState?.visible && (
-        <UndoToast
-          key={toastState.toastKey}
-          message={toastState.message}
-          onUndo={handleUndo}
-          duration={5000}
-          onDismiss={handleDismissToast}
-        />
-      )}
-
       {/* Bottom Tab Bar */}
       <BottomTabBar activeTab={activeTab} onTabPress={handleTabPress} />
 
@@ -1482,6 +1485,17 @@ export default function GroceryListScreen({ route, navigation }: Props) {
           <Ionicons name="add" size={28} color={isDark ? '#0B0F12' : '#FFFFFF'} />
         </TouchableOpacity>
       </View>
+
+      {/* Undo Toast — rendered after FAB overlay so it sits topmost in z-order */}
+      {toastState?.visible && (
+        <UndoToast
+          key={toastState.toastKey}
+          message={toastState.message}
+          onUndo={handleUndo}
+          duration={5000}
+          onDismiss={handleDismissToast}
+        />
+      )}
 
       {/* Add Item Sheet */}
       <AddItemSheet
@@ -1515,9 +1529,8 @@ export default function GroceryListScreen({ route, navigation }: Props) {
           setToastState({
             visible: true,
             message: `Imported ${ids.length} item${ids.length === 1 ? '' : 's'} from Keep`,
-            itemId: '',
-            importedIds: ids,
-            toastKey: Date.now(),
+            toastKey: ++toastCounterRef.current,
+            undoAction: { kind: 'deleteImported', itemIds: ids },
           });
         }}
       />

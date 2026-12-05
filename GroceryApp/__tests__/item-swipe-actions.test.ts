@@ -17,9 +17,11 @@ import {
   SWIPE_MAX_LEFT,
   SWIPE_MAX_RIGHT,
   SWIPE_RESISTANCE_START,
+  TOAST_SWIPE_ACTIVATE_DY,
   clampSwipeTranslation,
   resolveSwipeOutcome,
   shouldClaimHorizontalSwipe,
+  shouldClaimToastVerticalSwipe,
 } from '../src/components/swipeGesture';
 import { destroyAllDocs, extractItems, getListMeta } from '../src/sync/yjs-adapter';
 
@@ -229,9 +231,31 @@ describe('useGroceryStore swipe toggle, delete, and undo restore round-trip', ()
   });
 });
 
-describe('ItemRow and GroceryListScreen swipe wiring', () => {
+describe('shouldClaimToastVerticalSwipe', () => {
+  it('rejects taps, thumb jitters, horizontal drags, and non-finite inputs', () => {
+    expect(shouldClaimToastVerticalSwipe(0, 0)).toBe(false);
+    expect(shouldClaimToastVerticalSwipe(2, 3)).toBe(false);
+    expect(shouldClaimToastVerticalSwipe(4, -6)).toBe(false);
+    expect(shouldClaimToastVerticalSwipe(0, TOAST_SWIPE_ACTIVATE_DY - 1)).toBe(false);
+    expect(shouldClaimToastVerticalSwipe(30, 5)).toBe(false);
+    expect(shouldClaimToastVerticalSwipe(Number.NaN, -20)).toBe(false);
+    expect(shouldClaimToastVerticalSwipe(0, Number.POSITIVE_INFINITY)).toBe(false);
+  });
+
+  it('claims deliberate vertical swipes to dismiss UndoToast', () => {
+    expect(shouldClaimToastVerticalSwipe(0, -20)).toBe(true);
+    expect(shouldClaimToastVerticalSwipe(4, 24)).toBe(true);
+    expect(shouldClaimToastVerticalSwipe(3, -15)).toBe(true);
+  });
+});
+
+describe('ItemRow, UndoToast, and GroceryListScreen swipe/undo wiring', () => {
   const itemRowSrc = fs.readFileSync(
     path.join(__dirname, '../src/components/ItemRow.tsx'),
+    'utf8',
+  );
+  const undoToastSrc = fs.readFileSync(
+    path.join(__dirname, '../src/components/UndoToast.tsx'),
     'utf8',
   );
   const screenSrc = fs.readFileSync(
@@ -250,10 +274,29 @@ describe('ItemRow and GroceryListScreen swipe wiring', () => {
     expect(itemRowSrc).toContain('>Delete<');
   });
 
-  it('GroceryListScreen passes onDelete={handleSwipeDelete} to both checked and unchecked ItemRows and restores deleted items on Undo', () => {
+  it('UndoToast avoids stealing Undo taps, nests no TouchableOpacity, guards settle/mount, and sits above the FAB', () => {
+    expect(undoToastSrc).toContain('shouldClaimToastVerticalSwipe');
+    expect(undoToastSrc).not.toMatch(/onMoveShouldSetPanResponder:\s*\(\)\s*=>\s*true/);
+    expect(undoToastSrc).toContain('settledRef');
+    expect(undoToastSrc).toContain('mountedRef');
+    expect(undoToastSrc).toContain('<View style={styles.toastBar}>');
+    expect(undoToastSrc).toContain('styles.messageTouch');
+    expect(undoToastSrc).not.toContain('styles.toastTouchable');
+    expect(undoToastSrc).toMatch(/bottom:\s*156/);
+    expect(undoToastSrc).toMatch(/elevation:\s*16/);
+  });
+
+  it('GroceryListScreen passes onDelete={handleSwipeDelete}, renders UndoToast above FAB, and applies idempotent undoAction', () => {
     const matches = screenSrc.match(/onDelete=\{handleSwipeDelete\}/g) ?? [];
     expect(matches.length).toBe(2);
-    expect(screenSrc).toContain('restoreItem(toastState.deletedItemId)');
+    expect(screenSrc).toContain('restoreItem(action.itemId)');
+    expect(screenSrc).toContain("action.kind === 'restoreDeleted'");
+    expect(screenSrc).toContain('current.isChecked !== action.targetChecked');
     expect(screenSrc).toContain('key={toastState.toastKey}');
+
+    const fabIdx = screenSrc.indexOf('styles.fab');
+    const undoToastIdx = screenSrc.indexOf('<UndoToast');
+    expect(fabIdx).toBeGreaterThan(-1);
+    expect(undoToastIdx).toBeGreaterThan(fabIdx);
   });
 });
