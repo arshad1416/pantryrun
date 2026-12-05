@@ -1,0 +1,259 @@
+/**
+ * Regression & unit tests for bidirectional item swipe actions:
+ *   - Swipe right → Check / Uncheck ('toggle')
+ *   - Swipe left  → Delete ('delete') + Undo restore
+ *
+ * Run: npx jest __tests__/item-swipe-actions.test.ts
+ */
+
+import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
+import * as fs from 'fs';
+import * as path from 'path';
+import {
+  SWIPE_ACTIVATE_DX,
+  SWIPE_ACTION_THRESHOLD,
+  SWIPE_FLICK_MIN_DX,
+  SWIPE_FLICK_VELOCITY,
+  SWIPE_MAX_LEFT,
+  SWIPE_MAX_RIGHT,
+  SWIPE_RESISTANCE_START,
+  clampSwipeTranslation,
+  resolveSwipeOutcome,
+  shouldClaimHorizontalSwipe,
+} from '../src/components/swipeGesture';
+import { destroyAllDocs, extractItems, getListMeta } from '../src/sync/yjs-adapter';
+
+const mockSendFamilyNotification = jest.fn(async () => {});
+jest.mock('../src/notifications/NotificationManager', () => ({
+  sendFamilyNotification: mockSendFamilyNotification,
+}));
+jest.mock('../src/sync/sync-manager', () => ({
+  syncManager: {
+    getEncryptionKey: () => new Uint8Array(32),
+    registerList: jest.fn(),
+  },
+}));
+jest.mock('../src/identity/device', () => ({
+  getDeviceId: () => 'device-test-1',
+}));
+jest.mock('../src/crypto', () => {
+  let seq = 0;
+  return {
+    generateUUID: async () => `item-uuid-${++seq}`,
+  };
+});
+
+describe('swipeGesture helpers', () => {
+  const bothEnabled = { canSwipeLeft: true, canSwipeRight: true };
+
+  describe('shouldClaimHorizontalSwipe', () => {
+    it('rejects vertical scroll gestures and tiny horizontal jitters', () => {
+      expect(shouldClaimHorizontalSwipe(8, 40, bothEnabled)).toBe(false);
+      expect(shouldClaimHorizontalSwipe(20, 25, bothEnabled)).toBe(false);
+      expect(shouldClaimHorizontalSwipe(5, 0, bothEnabled)).toBe(false);
+      expect(shouldClaimHorizontalSwipe(-5, 0, bothEnabled)).toBe(false);
+      expect(shouldClaimHorizontalSwipe(SWIPE_ACTIVATE_DX - 1, 0, bothEnabled)).toBe(false);
+      expect(shouldClaimHorizontalSwipe(Number.NaN, 0, bothEnabled)).toBe(false);
+      expect(shouldClaimHorizontalSwipe(20, Number.POSITIVE_INFINITY, bothEnabled)).toBe(false);
+    });
+
+    it('claims clear right and left swipes when respective capabilities are enabled', () => {
+      expect(shouldClaimHorizontalSwipe(20, 4, bothEnabled)).toBe(true);
+      expect(shouldClaimHorizontalSwipe(-20, 4, bothEnabled)).toBe(true);
+      expect(
+        shouldClaimHorizontalSwipe(20, 4, { canSwipeLeft: true, canSwipeRight: false }),
+      ).toBe(false);
+      expect(
+        shouldClaimHorizontalSwipe(-20, 4, { canSwipeLeft: false, canSwipeRight: true }),
+      ).toBe(false);
+    });
+  });
+
+  describe('clampSwipeTranslation', () => {
+    it('clamps disabled swipe directions to 0', () => {
+      expect(
+        clampSwipeTranslation(40, { canSwipeLeft: true, canSwipeRight: false }),
+      ).toBe(0);
+      expect(
+        clampSwipeTranslation(-40, { canSwipeLeft: false, canSwipeRight: true }),
+      ).toBe(0);
+      expect(clampSwipeTranslation(0, bothEnabled)).toBe(0);
+      expect(clampSwipeTranslation(Number.NaN, bothEnabled)).toBe(0);
+    });
+
+    it('tracks linearly up to resistance start, then applies rubber-band cap', () => {
+      expect(clampSwipeTranslation(60, bothEnabled)).toBe(60);
+      expect(clampSwipeTranslation(-60, bothEnabled)).toBe(-60);
+      expect(clampSwipeTranslation(SWIPE_RESISTANCE_START, bothEnabled)).toBe(
+        SWIPE_RESISTANCE_START,
+      );
+      expect(clampSwipeTranslation(-SWIPE_RESISTANCE_START, bothEnabled)).toBe(
+        -SWIPE_RESISTANCE_START,
+      );
+
+      const dampedRight = clampSwipeTranslation(SWIPE_RESISTANCE_START + 20, bothEnabled);
+      expect(dampedRight).toBeGreaterThan(SWIPE_RESISTANCE_START);
+      expect(dampedRight).toBeLessThan(SWIPE_RESISTANCE_START + 20);
+      expect(clampSwipeTranslation(500, bothEnabled)).toBe(SWIPE_MAX_RIGHT);
+
+      const dampedLeft = clampSwipeTranslation(-(SWIPE_RESISTANCE_START + 20), bothEnabled);
+      expect(dampedLeft).toBeLessThan(-SWIPE_RESISTANCE_START);
+      expect(dampedLeft).toBeGreaterThan(-(SWIPE_RESISTANCE_START + 20));
+      expect(clampSwipeTranslation(-500, bothEnabled)).toBe(-SWIPE_MAX_LEFT);
+    });
+  });
+
+  describe('resolveSwipeOutcome', () => {
+    it('resolves distance threshold right → toggle and left → delete', () => {
+      expect(resolveSwipeOutcome(SWIPE_ACTION_THRESHOLD, 0, bothEnabled)).toBe('toggle');
+      expect(resolveSwipeOutcome(115, 0.1, bothEnabled)).toBe('toggle');
+      expect(resolveSwipeOutcome(-SWIPE_ACTION_THRESHOLD, 0, bothEnabled)).toBe('delete');
+      expect(resolveSwipeOutcome(-120, -0.1, bothEnabled)).toBe('delete');
+    });
+
+    it('resolves fast flick gestures beyond minimum distance', () => {
+      expect(
+        resolveSwipeOutcome(SWIPE_FLICK_MIN_DX + 5, SWIPE_FLICK_VELOCITY + 0.15, bothEnabled),
+      ).toBe('toggle');
+      expect(
+        resolveSwipeOutcome(-(SWIPE_FLICK_MIN_DX + 5), -(SWIPE_FLICK_VELOCITY + 0.15), bothEnabled),
+      ).toBe('delete');
+    });
+
+    it('cancels short drags, micro-jitters, non-finite inputs, and disabled sides', () => {
+      expect(resolveSwipeOutcome(40, 0.2, bothEnabled)).toBe('cancel');
+      expect(resolveSwipeOutcome(-40, -0.2, bothEnabled)).toBe('cancel');
+      expect(resolveSwipeOutcome(20, 1.5, bothEnabled)).toBe('cancel');
+      expect(resolveSwipeOutcome(-20, -1.5, bothEnabled)).toBe('cancel');
+      expect(resolveSwipeOutcome(Number.NaN, 1.0, bothEnabled)).toBe('cancel');
+      expect(resolveSwipeOutcome(100, Number.NaN, bothEnabled)).toBe('cancel');
+      expect(
+        resolveSwipeOutcome(100, 1.0, { canSwipeLeft: true, canSwipeRight: false }),
+      ).toBe('cancel');
+      expect(
+        resolveSwipeOutcome(-100, -1.0, { canSwipeLeft: false, canSwipeRight: true }),
+      ).toBe('cancel');
+    });
+  });
+});
+
+describe('useGroceryStore swipe toggle, delete, and undo restore round-trip', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    mockSendFamilyNotification.mockClear();
+  });
+
+  afterEach(async () => {
+    jest.clearAllTimers();
+    jest.useRealTimers();
+    const { useGroceryStore } = await import('../src/state/useGroceryStore');
+    useGroceryStore.setState({ items: {}, activeListId: null });
+    destroyAllDocs();
+  });
+
+  it('toggles checked/unchecked, soft-deletes, and restores item in Zustand and Yjs', async () => {
+    const { useGroceryStore } = await import('../src/state/useGroceryStore');
+    const listId = 'list-swipe-1';
+    const meta = getListMeta(listId);
+    meta.set('name', 'Weekly Groceries');
+    meta.set('version', 1);
+
+    const added = await useGroceryStore.getState().addItem({
+      listId,
+      familyId: 'fam-1',
+      name: 'Bananas',
+      quantity: 1,
+      unit: 'bunch',
+      category: 'produce',
+      isChecked: false,
+      addedBy: 'device-test-1',
+      sortOrder: 1,
+    });
+
+    expect(useGroceryStore.getState().items[added.id]?.isChecked).toBe(false);
+
+    // Swipe right → Check
+    await useGroceryStore.getState().toggleChecked(added.id);
+    expect(useGroceryStore.getState().items[added.id]?.isChecked).toBe(true);
+    expect(extractItems(listId).find((i) => i.id === added.id)?.isChecked).toBe(true);
+
+    // Swipe right again → Uncheck
+    await useGroceryStore.getState().toggleChecked(added.id);
+    expect(useGroceryStore.getState().items[added.id]?.isChecked).toBe(false);
+    expect(extractItems(listId).find((i) => i.id === added.id)?.isChecked).toBe(false);
+
+    // Swipe left → Soft-delete
+    await useGroceryStore.getState().deleteItem(added.id);
+    const deletedStoreItem = useGroceryStore.getState().items[added.id];
+    const deletedYjsItem = extractItems(listId).find((i) => i.id === added.id);
+    expect(deletedStoreItem?.isDeleted).toBe(true);
+    expect(deletedStoreItem?.deletedAt).not.toBeNull();
+    expect(deletedYjsItem?.isDeleted).toBe(true);
+
+    // Undo toast → restoreItem
+    await useGroceryStore.getState().restoreItem(added.id);
+    const restoredStoreItem = useGroceryStore.getState().items[added.id];
+    const restoredYjsItem = extractItems(listId).find((i) => i.id === added.id);
+    expect(restoredStoreItem?.isDeleted).toBe(false);
+    expect(restoredStoreItem?.deletedAt).toBeNull();
+    expect(restoredStoreItem?.syncStatus).toBe('updated');
+    expect(restoredYjsItem?.isDeleted).toBe(false);
+    expect(restoredYjsItem?.deletedAt).toBeNull();
+  });
+
+  it('restoreItem is a safe no-op for non-deleted or unknown items', async () => {
+    const { useGroceryStore } = await import('../src/state/useGroceryStore');
+    const listId = 'list-swipe-2';
+    const meta = getListMeta(listId);
+    meta.set('name', 'Weekly Groceries');
+    meta.set('version', 1);
+
+    const added = await useGroceryStore.getState().addItem({
+      listId,
+      familyId: 'fam-1',
+      name: 'Apples',
+      quantity: 6,
+      unit: 'pcs',
+      category: 'produce',
+      isChecked: false,
+      addedBy: 'device-test-1',
+      sortOrder: 1,
+    });
+    const beforeVersion = useGroceryStore.getState().items[added.id]?.version;
+
+    await useGroceryStore.getState().restoreItem(added.id);
+    await useGroceryStore.getState().restoreItem('does-not-exist');
+
+    expect(useGroceryStore.getState().items[added.id]?.version).toBe(beforeVersion);
+    expect(useGroceryStore.getState().items['does-not-exist']).toBeUndefined();
+  });
+});
+
+describe('ItemRow and GroceryListScreen swipe wiring', () => {
+  const itemRowSrc = fs.readFileSync(
+    path.join(__dirname, '../src/components/ItemRow.tsx'),
+    'utf8',
+  );
+  const screenSrc = fs.readFileSync(
+    path.join(__dirname, '../src/screens/GroceryListScreen.tsx'),
+    'utf8',
+  );
+
+  it('ItemRow wires PanResponder + swipeGesture helpers with opaque foreground and Check/Uncheck & Delete backdrops', () => {
+    expect(itemRowSrc).toContain('PanResponder');
+    expect(itemRowSrc).toContain('shouldClaimHorizontalSwipe');
+    expect(itemRowSrc).toContain('clampSwipeTranslation');
+    expect(itemRowSrc).toContain('resolveSwipeOutcome');
+    expect(itemRowSrc).toContain("isDark ? theme.cardBg : '#FFFFFF'");
+    expect(itemRowSrc).toContain('itemRowInner');
+    expect(itemRowSrc).toContain("item.isChecked ? 'Uncheck' : 'Check'");
+    expect(itemRowSrc).toContain('>Delete<');
+  });
+
+  it('GroceryListScreen passes onDelete={handleSwipeDelete} to both checked and unchecked ItemRows and restores deleted items on Undo', () => {
+    const matches = screenSrc.match(/onDelete=\{handleSwipeDelete\}/g) ?? [];
+    expect(matches.length).toBe(2);
+    expect(screenSrc).toContain('restoreItem(toastState.deletedItemId)');
+    expect(screenSrc).toContain('key={toastState.toastKey}');
+  });
+});
