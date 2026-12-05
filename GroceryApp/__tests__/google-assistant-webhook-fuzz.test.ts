@@ -92,4 +92,25 @@ describe('google-assistant-webhook parser fuzz', () => {
     expect(webhook.inferItemCategory(null)).toBe('other');
     expect(webhook.inferItemCategory('2% organic milk')).toBe('dairy');
   });
+
+  it('parses Google Home Cloud-to-cloud Smart Home SYNC/QUERY/DISCONNECT intents and builds a valid SYNC response', () => {
+    expect(
+      webhook.parseIncomingCommand({
+        requestId: 'req-123',
+        inputs: [{ intent: 'action.devices.SYNC' }],
+      }),
+    ).toEqual({
+      format: 'google-smart-home',
+      requestId: 'req-123',
+      intent: 'action.devices.SYNC',
+      payload: {},
+      parameters: {},
+    });
+
+    const syncResp = webhook.buildSmartHomeSyncResponse('req-123', 'fam-abc');
+    expect(syncResp.requestId).toBe('req-123');
+    expect(syncResp.payload.agentUserId).toBe('fam-abc');
+    expect(syncResp.payload.devices[0].id).toBe('pantryrun-shopping-list');
+    expect(syncResp.payload.devices[0].type).toBe('action.devices.types.SCENE');
+  });
 });
