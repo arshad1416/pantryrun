@@ -108,6 +108,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
   const loadItems = useGroceryStore((s) => s.loadItems);
   const toggleChecked = useGroceryStore((s) => s.toggleChecked);
   const deleteItem = useGroceryStore((s) => s.deleteItem);
+  const restoreItem = useGroceryStore((s) => s.restoreItem);
   const reorderItem = useGroceryStore((s) => s.reorderItem);
   const claimItem = useGroceryStore((s) => s.claimItem);
   const unclaimItem = useGroceryStore((s) => s.unclaimItem);
@@ -141,6 +142,8 @@ export default function GroceryListScreen({ route, navigation }: Props) {
     visible: boolean;
     message: string;
     itemId: string;
+    toastKey: number;
+    deletedItemId?: string;
     /** Set for an import toast: Undo removes these items instead of unchecking */
     importedIds?: string[];
   } | null>(null);
@@ -627,8 +630,8 @@ export default function GroceryListScreen({ route, navigation }: Props) {
       if (togglingItems.has(id)) return;
       setTogglingItems((prev) => new Set(prev).add(id));
 
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       if (!item.isChecked) {
-        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
         // Passively learn household brand preference from checked-off matched offers
         const matchedOffer = getItemPrice(item.id);
         if (matchedOffer?.brand) {
@@ -648,15 +651,33 @@ export default function GroceryListScreen({ route, navigation }: Props) {
           });
         });
 
-      if (!item.isChecked) {
-        setToastState({
-          visible: true,
-          message: `${item.name} ✓ checked off`,
-          itemId: item.id,
-        });
-      }
+      setToastState({
+        visible: true,
+        message: item.isChecked
+          ? `${item.name} moved back to list`
+          : `${item.name} ✓ checked off`,
+        itemId: item.id,
+        toastKey: Date.now(),
+      });
     },
     [items, toggleChecked, togglingItems, getItemPrice],
+  );
+
+  const handleSwipeDelete = useCallback(
+    (id: string, name: string) => {
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      deleteItem(id).catch((err: Error) => {
+        Alert.alert('Something went wrong', friendlyError(err));
+      });
+      setToastState({
+        visible: true,
+        message: `Deleted ${name}`,
+        itemId: id,
+        deletedItemId: id,
+        toastKey: Date.now(),
+      });
+    },
+    [deleteItem],
   );
 
   const handleUndo = useCallback(() => {
@@ -664,12 +685,14 @@ export default function GroceryListScreen({ route, navigation }: Props) {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     const undo = toastState.importedIds
       ? Promise.all(toastState.importedIds.map((id) => deleteItem(id)))
-      : toggleChecked(toastState.itemId);
+      : toastState.deletedItemId
+        ? restoreItem(toastState.deletedItemId)
+        : toggleChecked(toastState.itemId);
     undo.catch((err: Error) => {
       Alert.alert('Something went wrong', friendlyError(err));
     });
     setToastState(null);
-  }, [toastState, toggleChecked, deleteItem]);
+  }, [toastState, toggleChecked, deleteItem, restoreItem]);
 
   const handleDismissToast = useCallback(() => {
     setToastState(null);
@@ -1375,6 +1398,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
                         onToggle={handleToggle}
                         onPress={handleItemPress}
                         onLongPress={handleItemLongPress}
+                        onDelete={handleSwipeDelete}
                         isFirst={index === 0}
                         isLast={index === section.data.length - 1}
                         price={getItemPrice(item.id)}
@@ -1389,6 +1413,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
                       onToggle={handleToggle}
                       onPress={handleItemPress}
                       onLongPress={handleItemLongPress}
+                      onDelete={handleSwipeDelete}
                       onMoveUp={isStorePlan ? undefined : handleMoveUp}
                       onMoveDown={isStorePlan ? undefined : handleMoveDown}
                       isFirst={index === 0}
@@ -1431,6 +1456,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
       {/* Undo Toast */}
       {toastState?.visible && (
         <UndoToast
+          key={toastState.toastKey}
           message={toastState.message}
           onUndo={handleUndo}
           duration={5000}
@@ -1491,6 +1517,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
             message: `Imported ${ids.length} item${ids.length === 1 ? '' : 's'} from Keep`,
             itemId: '',
             importedIds: ids,
+            toastKey: Date.now(),
           });
         }}
       />

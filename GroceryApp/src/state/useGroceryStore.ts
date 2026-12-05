@@ -79,6 +79,7 @@ export interface GroceryState {
   updateItem: (id: string, changes: Partial<GroceryItem>) => Promise<void>;
   toggleChecked: (id: string) => Promise<void>;
   deleteItem: (id: string) => Promise<void>;
+  restoreItem: (id: string) => Promise<void>;
   reorderItem: (id: string, direction: 'up' | 'down', listId: string) => Promise<void>;
   removeItem: (id: string) => void;
   /** Claim an item for shopping (real-time lock to prevent duplicate buys). */
@@ -271,6 +272,16 @@ export const useGroceryStore = create<GroceryState>((set, get) => ({
     } catch {
       // Notification system not available — non-critical
     }
+  },
+
+  restoreItem: async (id) => {
+    const existing = get().items[id];
+    if (!existing || !existing.isDeleted) return;
+    await get().updateItem(id, {
+      isDeleted: false,
+      deletedAt: null,
+      syncStatus: 'updated',
+    });
   },
 
   reorderItem: async (id, direction, listId) => {
