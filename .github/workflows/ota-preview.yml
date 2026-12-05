@@ -29,9 +29,6 @@ jobs:
   publish-preview:
     name: Publish Preview OTA Update
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: GroceryApp
 
     steps:
       - name: Check EXPO_TOKEN configuration
@@ -60,10 +57,12 @@ jobs:
 
       - name: Install dependencies
         if: steps.check-token.outputs.enabled == 'true'
+        working-directory: GroceryApp
         run: npm ci
 
       - name: Publish EAS preview OTA update
         if: steps.check-token.outputs.enabled == 'true'
+        working-directory: GroceryApp
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           CI: "1"
