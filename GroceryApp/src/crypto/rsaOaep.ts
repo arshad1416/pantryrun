@@ -108,23 +108,30 @@ interface DerNode {
   next: number;
 }
 
-function readDerNode(bytes: Uint8Array, offset: number): DerNode {
-  if (offset >= bytes.length) throw new Error('Invalid SPKI DER: unexpected EOF');
+const MAX_SPKI_DER_BYTES = 8192;
+const MAX_MODULUS_BYTES = 1024; // 8192-bit RSA upper bound
+const MAX_EXPONENT_BYTES = 8;   // Prevent CPU DoS from malicious huge exponents
+
+function readDerNode(bytes: Uint8Array, offset: number, limit: number = bytes.length): DerNode {
+  if (offset < 0 || offset >= limit) throw new Error('Invalid SPKI DER: unexpected EOF');
   const tag = bytes[offset++];
-  if (offset >= bytes.length) throw new Error('Invalid SPKI DER: missing length');
+  if (offset >= limit) throw new Error('Invalid SPKI DER: missing length');
   let len = bytes[offset++];
   if (len & 0x80) {
     const numBytes = len & 0x7f;
-    if (numBytes === 0 || numBytes > 4 || offset + numBytes > bytes.length) {
+    // Cap at 3 bytes (<= 16 MiB) and use unsigned arithmetic to prevent 32-bit signed shift overflow
+    if (numBytes === 0 || numBytes > 3 || offset + numBytes > limit) {
       throw new Error('Invalid SPKI DER: unsupported length encoding');
     }
     len = 0;
     for (let i = 0; i < numBytes; i++) {
-      len = (len << 8) | bytes[offset++];
+      len = len * 256 + bytes[offset++];
     }
   }
   const end = offset + len;
-  if (end > bytes.length) throw new Error('Invalid SPKI DER: truncated element');
+  if (len < 0 || end < offset || end > limit) {
+    throw new Error('Invalid SPKI DER: truncated element');
+  }
   return { tag, start: offset, end, next: end };
 }
 
@@ -147,37 +154,72 @@ function bigIntToBytes(n: bigint, length: number): Uint8Array {
 }
 
 export function parseRsaSpkiDer(der: Uint8Array): { n: bigint; e: bigint; modulusBytes: number } {
-  const outer = readDerNode(der, 0);
-  if (outer.tag !== 0x30) throw new Error('Invalid SPKI DER: expected outer SEQUENCE');
+  if (!(der instanceof Uint8Array) || der.length === 0 || der.length > MAX_SPKI_DER_BYTES) {
+    throw new Error('Invalid SPKI DER: empty or oversized key');
+  }
+
+  const outer = readDerNode(der, 0, der.length);
+  if (outer.tag !== 0x30 || outer.next !== der.length) {
+    throw new Error('Invalid SPKI DER: expected outer SEQUENCE');
+  }
 
   // Skip AlgorithmIdentifier SEQUENCE
-  const algId = readDerNode(der, outer.start);
+  const algId = readDerNode(der, outer.start, outer.end);
   if (algId.tag !== 0x30) throw new Error('Invalid SPKI DER: expected AlgorithmIdentifier');
 
   // Read subjectPublicKey BIT STRING (first byte is unused-bits count, must be 0)
-  const bitStr = readDerNode(der, algId.next);
-  if (bitStr.tag !== 0x03 || bitStr.end - bitStr.start < 2 || der[bitStr.start] !== 0x00) {
+  const bitStr = readDerNode(der, algId.next, outer.end);
+  if (
+    bitStr.tag !== 0x03 ||
+    bitStr.end - bitStr.start < 2 ||
+    der[bitStr.start] !== 0x00 ||
+    bitStr.next !== outer.end
+  ) {
     throw new Error('Invalid SPKI DER: expected subjectPublicKey BIT STRING');
   }
 
-  const rsaSeq = readDerNode(der, bitStr.start + 1);
-  if (rsaSeq.tag !== 0x30) throw new Error('Invalid SPKI DER: expected RSAPublicKey SEQUENCE');
+  const rsaSeq = readDerNode(der, bitStr.start + 1, bitStr.end);
+  if (rsaSeq.tag !== 0x30 || rsaSeq.next !== bitStr.end) {
+    throw new Error('Invalid SPKI DER: expected RSAPublicKey SEQUENCE');
+  }
 
-  const nNode = readDerNode(der, rsaSeq.start);
-  const eNode = readDerNode(der, nNode.next);
-  if (nNode.tag !== 0x02 || eNode.tag !== 0x02) {
+  const nNode = readDerNode(der, rsaSeq.start, rsaSeq.end);
+  const eNode = readDerNode(der, nNode.next, rsaSeq.end);
+  if (
+    nNode.tag !== 0x02 ||
+    eNode.tag !== 0x02 ||
+    eNode.next !== rsaSeq.end ||
+    nNode.end <= nNode.start ||
+    eNode.end <= eNode.start
+  ) {
     throw new Error('Invalid SPKI DER: expected INTEGER modulus and exponent');
+  }
+
+  // Reject negative ASN.1 two's-complement INTEGERs (high bit set on first byte)
+  if ((der[nNode.start] & 0x80) !== 0 || (der[eNode.start] & 0x80) !== 0) {
+    throw new Error('Invalid RSA public key: negative integer');
   }
 
   let nStart = nNode.start;
   while (nStart < nNode.end && der[nStart] === 0x00) nStart++;
   const nBytes = der.subarray(nStart, nNode.end);
-  const eBytes = der.subarray(eNode.start, eNode.end);
-  if (nBytes.length < 128) throw new Error('Invalid RSA public key: modulus too small');
+
+  let eStart = eNode.start;
+  while (eStart < eNode.end && der[eStart] === 0x00) eStart++;
+  const eBytes = der.subarray(eStart, eNode.end);
+
+  if (nBytes.length < 128 || nBytes.length > MAX_MODULUS_BYTES) {
+    throw new Error('Invalid RSA public key: modulus size out of range');
+  }
+  if (eBytes.length === 0 || eBytes.length > MAX_EXPONENT_BYTES) {
+    throw new Error('Invalid RSA public key: exponent size out of range');
+  }
 
   const n = bytesToBigInt(nBytes);
   const e = bytesToBigInt(eBytes);
-  if (e < 3n || (e & 1n) === 0n) throw new Error('Invalid RSA public key: invalid exponent');
+  if (e < 3n || (e & 1n) === 0n || e >= n) {
+    throw new Error('Invalid RSA public key: invalid exponent');
+  }
 
   return { n, e, modulusBytes: nBytes.length };
 }
