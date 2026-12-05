@@ -599,36 +599,22 @@ export async function encryptMasterKeyWithAssistantPublicKey(
   masterKey: Uint8Array,
   publicKeyPem: string,
 ): Promise<string> {
-  const webcrypto = require('isomorphic-webcrypto');
   await ensureReady();
-  
+
   // 1. Strip headers and base64 decode SPKI DER bytes
   const base64 = publicKeyPem
     .replace(/-----BEGIN [\w ]+-----/g, '')
     .replace(/-----END [\w ]+-----/g, '')
     .replace(/\s/g, '');
-  
+
   const derBytes = base64ToUint8Array(base64);
 
-  // 2. Import SPKI public key
-  const importedKey = await webcrypto.subtle.importKey(
-    'spki',
-    derBytes.buffer.slice(derBytes.byteOffset, derBytes.byteOffset + derBytes.byteLength),
-    {
-      name: 'RSA-OAEP',
-      hash: { name: 'SHA-256' },
-    },
-    true,
-    ['encrypt']
-  );
+  // 2. Encrypt with pure-JS RSA-OAEP-SHA256 using libsodium CSPRNG seed
+  // (Hermes on Android/iOS does not expose WebCrypto crypto.subtle).
+  const { rsaOaepSha256Encrypt } = await import('./rsaOaep');
+  const seed = sodium.randombytes_buf(32);
+  const ciphertext = rsaOaepSha256Encrypt(derBytes, masterKey, seed);
 
-  // 3. Encrypt the master key
-  const ciphertextBuffer = await webcrypto.subtle.encrypt(
-    { name: 'RSA-OAEP' },
-    importedKey,
-    masterKey
-  );
-
-  // 4. Return as base64 string
-  return uint8ArrayToBase64(new Uint8Array(ciphertextBuffer));
+  // 3. Return as base64 string
+  return uint8ArrayToBase64(ciphertext);
 }
