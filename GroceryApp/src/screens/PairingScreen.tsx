@@ -22,6 +22,7 @@ import {
 
 import { testRelayConnection, updateSettings } from '../config/settings';
 import { parsePairingCode } from '../setup/self-host';
+import { parseInviteUrl } from '../setup/invite-url';
 import type { ConnectionStatus, PairingCode, FamilyInviteToken } from '../types';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/deepLinks';
@@ -41,6 +42,7 @@ interface PairingScreenProps {
 export default function PairingScreen({ navigation, route }: Props) {
   // Extract token from route params if navigated from Invite screen
   const inviteToken = (route.params as any)?.token;
+  const [pastedInvite, setPastedInvite] = useState('');
   const [manualUrl, setManualUrl] = useState('');
   const [manualPort, setManualPort] = useState('8080');
   const [connectionStatus, setConnectionStatus] =
@@ -240,15 +242,15 @@ export default function PairingScreen({ navigation, route }: Props) {
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Text style={styles.backText}>← Back</Text>
         </TouchableOpacity>
-        <Text style={styles.title}>Pair with Relay</Text>
+        <Text style={styles.title}>Join a Family</Text>
       </View>
 
       {/* ── QR Scanner Section ──────────────────────────────────────── */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Scan QR Code</Text>
+        <Text style={styles.sectionTitle}>Scan Family Invite QR</Text>
         <Text style={styles.sectionDescription}>
-          Point your camera at the QR code displayed on your self-hosted relay
-          server's setup page.
+          Point your camera at the invite QR code shown on your family member's
+          Settings screen.
         </Text>
 
         {scannerActive ? (
@@ -269,6 +271,39 @@ export default function PairingScreen({ navigation, route }: Props) {
             <Text style={styles.scanButtonText}>Scan QR Code</Text>
           </TouchableOpacity>
         )}
+      </View>
+
+      {/* ── Paste Invite Link or Code ───────────────────────────────── */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Paste Invite Link</Text>
+        <Text style={styles.sectionDescription}>
+          If your family member shared an invite link over text or WhatsApp,
+          paste it here to join their shared lists.
+        </Text>
+        <TextInput
+          style={styles.input}
+          value={pastedInvite}
+          onChangeText={setPastedInvite}
+          placeholder="pantryrun://invite?token=..."
+          placeholderTextColor="#999"
+          autoCapitalize="none"
+          autoCorrect={false}
+          multiline
+        />
+        <TouchableOpacity
+          style={[
+            styles.testButton,
+            !pastedInvite.trim() && styles.testButtonDisabled,
+          ]}
+          disabled={!pastedInvite.trim()}
+          onPress={() => {
+            const trimmed = pastedInvite.trim();
+            const extracted = parseInviteUrl(trimmed) ?? trimmed;
+            completeJoin(extracted);
+          }}
+        >
+          <Text style={styles.testButtonText}>Join Family</Text>
+        </TouchableOpacity>
       </View>
 
       {/* ── Manual URL Input ────────────────────────────────────────── */}

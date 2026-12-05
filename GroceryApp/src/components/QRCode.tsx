@@ -18,8 +18,15 @@ export default function QRCode({ data, size = 200, testID }: QRCodeProps) {
   }
 
   return (
-    <View style={[styles.container, { width: size, height: size }]} testID={testID}>
-      <QRCodeSVG value={data} size={size} backgroundColor="white" color="black" />
+    <View style={styles.container} testID={testID}>
+      <QRCodeSVG
+        value={data}
+        size={size}
+        ecl="L"
+        quietZone={8}
+        backgroundColor="white"
+        color="black"
+      />
     </View>
   );
 }
@@ -28,8 +35,9 @@ const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'white',
-    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
+    padding: 16,
+    borderRadius: 12,
     overflow: 'hidden',
   },
   fallback: {
