@@ -65,6 +65,21 @@ import {
 
 import { themeColors } from '../components/groceryTheme';
 
+function getFallbackAppVersion(): string {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const appConfig = require('../../app.json') as { expo?: { version?: string } };
+    if (typeof appConfig?.expo?.version === 'string' && appConfig.expo.version.length > 0) {
+      return appConfig.expo.version;
+    }
+  } catch {
+    // ignore
+  }
+  return '1.31.0';
+}
+
+const FALLBACK_APP_VERSION = getFallbackAppVersion();
+
 /**
  * The "managed" tier is the FREE PantryRun-operated relay
  * (wss://relay.pantryrun.app — docs/deploy-hosted-relay.md) and is the default
@@ -243,6 +258,45 @@ export default function SettingsScreen({ navigation }: Props) {
   const plusBusy = useEntitlementStore((s) => s.busy);
   const plusPriceLabel = usePlusPriceLabel();
   const [showPlusPaywall, setShowPlusPaywall] = useState(false);
+
+  // Version + OTA channel footer
+  const [appVersion, setAppVersion] = useState<string>(FALLBACK_APP_VERSION);
+  const [buildVersion, setBuildVersion] = useState<string | null>(null);
+  const [otaFooterDetail, setOtaFooterDetail] = useState<string>('');
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      let nextVersion = FALLBACK_APP_VERSION;
+      let nextBuild: string | null = null;
+      try {
+        const Application = await import('expo-application');
+        if (typeof Application.nativeApplicationVersion === 'string' && Application.nativeApplicationVersion.length > 0) {
+          nextVersion = Application.nativeApplicationVersion;
+        }
+        if (typeof Application.nativeBuildVersion === 'string' && Application.nativeBuildVersion.length > 0) {
+          nextBuild = Application.nativeBuildVersion;
+        }
+      } catch {
+        // Fallback to app.json version
+      }
+      if (!active) return;
+      setAppVersion(nextVersion);
+      setBuildVersion(nextBuild);
+
+      try {
+        const { getUpdateChannelInfo, formatVersionFooter } = await import('../updates/otaUpdates');
+        if (!active) return;
+        const formatted = formatVersionFooter(nextVersion, nextBuild, getUpdateChannelInfo());
+        setOtaFooterDetail(formatted.detail);
+      } catch {
+        // Optional OTA metadata
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const getRelayHttpUrl = useCallback(() => {
     if (!settings) return '';
@@ -1219,6 +1273,18 @@ export default function SettingsScreen({ navigation }: Props) {
         </TouchableOpacity>
       </View>
 
+      {/* ── Version & OTA Info Footer ───────────────────────────────── */}
+      <View style={styles.versionFooter} testID="settings-version-footer">
+        <Text style={[styles.versionFooterPrimary, { color: theme.secondaryText }]}>
+          {buildVersion ? `PantryRun v${appVersion} (${buildVersion})` : `PantryRun v${appVersion}`}
+        </Text>
+        {otaFooterDetail ? (
+          <Text style={[styles.versionFooterDetail, { color: theme.secondaryText }]}>
+            {otaFooterDetail}
+          </Text>
+        ) : null}
+      </View>
+
       <View style={styles.bottomSpacer} />
 
       {/* ── Contribute Consent Modal ──────────────────────────────── */}
@@ -1539,5 +1605,20 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 14,
     fontWeight: '600',
+  },
+  versionFooter: {
+    alignItems: 'center',
+    paddingVertical: 16,
+    paddingHorizontal: 16,
+  },
+  versionFooterPrimary: {
+    fontSize: 12,
+    fontWeight: '600',
+    opacity: 0.75,
+  },
+  versionFooterDetail: {
+    fontSize: 11,
+    marginTop: 2,
+    opacity: 0.65,
   },
 });
