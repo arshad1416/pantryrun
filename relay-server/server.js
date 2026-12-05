@@ -26,6 +26,7 @@ const path = require('path');
 
 const { UsedTokensStore } = require('./tokens/used-tokens-store');
 const { collectBody } = require('./lib/collect-body');
+const { validateAndSanitizeReport, createBetaErrorStore } = require('./lib/beta-error-log');
 const { handlePricesRequest, cleanPricesState } = require('./prices/prices-server');
 
 // ─── Dedicated State Directory ──────────────────────────────────────────────
@@ -240,6 +241,12 @@ const STATE_FILE =
  * one NAT; it bounds traffic, not guessing (OAUTH_MISS_LIMIT does that).
  */
 const ASSISTANT_INTEGRATION = process.env.ASSISTANT_INTEGRATION === 'true';
+
+// ─── Beta-only Sanitized Error Logging (opt-in; disabled by default) ─────────
+const BETA_ERROR_LOGS = process.env.BETA_ERROR_LOGS === 'true';
+const BETA_ERROR_LOG_TOKEN = process.env.BETA_ERROR_LOG_TOKEN || '';
+const BETA_ERROR_RATE_LIMIT = parseInt(process.env.BETA_ERROR_RATE_LIMIT || '30', 10);
+const betaErrorStore = createBetaErrorStore(100);
 
 const ASSISTANT_PUBLIC_KEY_PATH =
   process.env.ASSISTANT_PUBLIC_KEY_PATH || path.join(__dirname, 'keys', 'assistant-public-key.pem');
@@ -1291,6 +1298,93 @@ const server = createServer((req, res) => {
   // scraper, read server-side from Turso (fails closed without TURSO_* env).
   if (req.url.startsWith('/api/prices/')) {
     return handlePricesRequest(req, res, enrolledDevices);
+  }
+
+  // Opt-in Beta-only sanitized error logging routes (off by default).
+  if (!BETA_ERROR_LOGS && req.url.startsWith('/api/beta/')) {
+    res.writeHead(404, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: 'Beta error logging is disabled on this relay' }));
+    return;
+  }
+
+  if (req.url === '/api/beta/error' && req.method === 'POST') {
+    res.removeHeader('Access-Control-Allow-Origin');
+    if (rejectIfRateLimited(req, res, 'beta-error', BETA_ERROR_RATE_LIMIT)) return;
+    collectBody(req, 4096).then((body) => {
+      if (body === null) {
+        res.writeHead(413, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Payload too large' }));
+        return;
+      }
+      let parsed;
+      try {
+        parsed = JSON.parse(body);
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Invalid beta error report' }));
+        return;
+      }
+      const entry = validateAndSanitizeReport(parsed);
+      if (!entry) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Invalid beta error report' }));
+        return;
+      }
+      const stored = betaErrorStore.add(entry);
+      console.error('[beta-error]', JSON.stringify(stored));
+      res.writeHead(202, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true }));
+    });
+    return;
+  }
+
+  const reqPath = req.url.split('?')[0];
+  if (reqPath === '/api/beta/errors' && req.method === 'GET') {
+    res.removeHeader('Access-Control-Allow-Origin');
+    const authHeader = req.headers['authorization'];
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Missing or invalid Authorization header' }));
+      return;
+    }
+
+    const token = authHeader.slice('Bearer '.length).trim();
+    let authorized = false;
+
+    if (BETA_ERROR_LOG_TOKEN) {
+      const providedBuf = Buffer.from(token, 'utf8');
+      const expectedBuf = Buffer.from(BETA_ERROR_LOG_TOKEN, 'utf8');
+      if (
+        providedBuf.length === expectedBuf.length &&
+        crypto.timingSafeEqual(providedBuf, expectedBuf)
+      ) {
+        authorized = true;
+      }
+    }
+
+    if (!authorized) {
+      const enrollment = enrolledDevices.get(token);
+      if (enrollment && Date.now() <= enrollment.expiresAt) {
+        authorized = true;
+      }
+    }
+
+    if (!authorized) {
+      res.writeHead(403, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Invalid authorization token' }));
+      return;
+    }
+
+    const reqUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+    const limitParam = Number.parseInt(reqUrl.searchParams.get('limit') || '50', 10);
+    const errors = betaErrorStore.list(Number.isFinite(limitParam) ? limitParam : 50);
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({
+      count: errors.length,
+      totalStored: betaErrorStore.size(),
+      errors,
+    }));
+    return;
   }
 
   // Voice-assistant + OAuth account-linking endpoints (see ASSISTANT_INTEGRATION

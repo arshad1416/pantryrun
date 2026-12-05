@@ -53,6 +53,11 @@ const _previousHandler: ((error: any, isFatal?: boolean) => void) | undefined =
 
 const _globalErrorHandler = (error: any, isFatal?: boolean) => {
   console.error(`[GlobalError] fatal=${isFatal}:`, error);
+  try {
+    (globalThis as any).__pantryrunReportBetaError?.('global', error, Boolean(isFatal));
+  } catch {
+    // Never interfere with RN's error handler
+  }
   _previousHandler?.(error, isFatal);
 };
 
