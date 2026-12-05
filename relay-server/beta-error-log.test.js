@@ -119,8 +119,8 @@ async function waitForHealth(baseUrl) {
 }
 
 describe('Relay server /api/beta/* endpoints', () => {
-  const DISABLED_PORT = 9710;
-  const ENABLED_PORT = 9720;
+  const DISABLED_PORT = 19929;
+  const ENABLED_PORT = 19939;
   const BETA_READ_TOKEN = 'beta-read-' + '0'.repeat(16);
 
   let disabledProc;
