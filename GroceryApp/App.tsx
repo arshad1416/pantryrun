@@ -12,7 +12,7 @@ if (!__DEV__) {
 }
 
 import React, { useEffect, useState, useCallback, Suspense, lazy } from 'react';
-import { StyleSheet, View, Text, ActivityIndicator, TouchableOpacity, Linking, Alert } from 'react-native';
+import { StyleSheet, View, Text, ActivityIndicator, TouchableOpacity, Linking, Alert, AppState } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -248,6 +248,32 @@ function App() {
       sub.remove();
     };
   }, [ready, startRoute]);
+
+  // Check for over-the-air JS/UI updates in the background on launch & resume
+  // and prompt the user to restart when an update has been downloaded.
+  useEffect(() => {
+    if (!ready) return;
+    let active = true;
+    const triggerCheck = async () => {
+      if (!active) return;
+      try {
+        const { checkAndPromptForUpdate } = await import('./src/updates/otaUpdates');
+        await checkAndPromptForUpdate({ silent: true });
+      } catch {
+        // Non-fatal — never block app usage on update check failure
+      }
+    };
+    void triggerCheck();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        void triggerCheck();
+      }
+    });
+    return () => {
+      active = false;
+      sub.remove();
+    };
+  }, [ready]);
 
   if (error) {
     return (
