@@ -17,9 +17,19 @@ const MAX_REPORTS_PER_MINUTE = 10;
 const recentReportTimes: number[] = [];
 const recentMessageMap = new Map<string, number>();
 
+export type BetaFetchFn = (
+  url: string,
+  init?: {
+    method?: string;
+    headers?: Record<string, string>;
+    body?: string;
+    signal?: AbortSignal;
+  },
+) => Promise<{ ok: boolean; status?: number }>;
+
 export interface BetaErrorLoggerDeps {
   applicationId?: string | null;
-  fetchFn?: typeof fetch;
+  fetchFn?: BetaFetchFn;
   now?: () => number;
   endpointUrl?: string;
   platform?: string;
@@ -195,7 +205,8 @@ export async function reportBetaError(
     const meta = getAppMetadata();
     const runtime = getRuntimeDetails();
     const endpoint = deps?.endpointUrl ?? resolveBetaErrorUrl();
-    const fetchFn = deps?.fetchFn ?? (typeof fetch === 'function' ? fetch : null);
+    const fetchFn: BetaFetchFn | null =
+      deps?.fetchFn ?? (typeof fetch === 'function' ? (fetch as unknown as BetaFetchFn) : null);
     if (!fetchFn) return false;
 
     const payload = {

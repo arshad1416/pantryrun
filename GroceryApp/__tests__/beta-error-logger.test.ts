@@ -7,6 +7,7 @@ import {
   resolveBetaErrorUrl,
   reportBetaError,
   _resetBetaErrorLoggerForTests,
+  type BetaFetchFn,
 } from '../src/services/betaErrorLogger';
 
 describe('betaErrorLogger', () => {
@@ -15,7 +16,7 @@ describe('betaErrorLogger', () => {
   });
 
   it('never calls fetch on production Play Store or unknown builds', async () => {
-    const fetchMock = jest.fn<typeof fetch>();
+    const fetchMock = jest.fn<BetaFetchFn>();
 
     expect(isBetaLoggingBuild('com.shiftlogichq.pantryrun')).toBe(false);
     expect(isBetaLoggingBuild(null)).toBe(false);
@@ -51,10 +52,10 @@ describe('betaErrorLogger', () => {
   });
 
   it('sends sanitized payload from .qa Beta builds to /api/beta/error', async () => {
-    const fetchMock = jest.fn<typeof fetch>().mockResolvedValue({
+    const fetchMock = jest.fn<BetaFetchFn>().mockResolvedValue({
       ok: true,
       status: 202,
-    } as Response);
+    });
 
     const fakeToken = 'tk-' + 'x'.repeat(24);
     const err = new Error(`Failed with relayToken=${fakeToken}`);
@@ -88,10 +89,10 @@ describe('betaErrorLogger', () => {
   });
 
   it('deduplicates identical errors within 60s and caps burst at 10 per minute', async () => {
-    const fetchMock = jest.fn<typeof fetch>().mockResolvedValue({
+    const fetchMock = jest.fn<BetaFetchFn>().mockResolvedValue({
       ok: true,
       status: 202,
-    } as Response);
+    });
     let clock = 1_000_000;
 
     // Duplicate message within 60s
@@ -121,7 +122,7 @@ describe('betaErrorLogger', () => {
   });
 
   it('swallows network failures cleanly and resolves beta endpoint URL properly', async () => {
-    const fetchMock = jest.fn<typeof fetch>().mockRejectedValue(new Error('network down'));
+    const fetchMock = jest.fn<BetaFetchFn>().mockRejectedValue(new Error('network down'));
     const ok = await reportBetaError('voice_link', new Error('timeout'), false, {
       applicationId: BETA_APPLICATION_ID,
       fetchFn: fetchMock,
