@@ -287,3 +287,34 @@ describe('buildRelayHealthUrl regression suite', () => {
     );
   });
 });
+
+describe('in-person QR familyKey handoff suite', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { attachInPersonFamilyKey, extractInPersonFamilyKey } = require('../src/identity/invite-link') as {
+    attachInPersonFamilyKey: (token: string, key: Uint8Array) => string;
+    extractInPersonFamilyKey: (payload: unknown) => Uint8Array | null;
+  };
+
+  it('round-trips a 32-byte master key through JSON payload', () => {
+    const key = new Uint8Array(32);
+    for (let i = 0; i < 32; i++) key[i] = (i * 17 + 5) & 0xff;
+    const baseToken = JSON.stringify({ pairingCode: { version: 1 }, invite: { familyId: 'fam-1' } });
+    const withKey = attachInPersonFamilyKey(baseToken, key);
+    const parsed = JSON.parse(withKey);
+    const extracted = extractInPersonFamilyKey(parsed);
+    expect(extracted).not.toBeNull();
+    expect(Buffer.compare(Buffer.from(extracted!), Buffer.from(key))).toBe(0);
+  });
+
+  it('rejects missing, wrong-length, or malformed familyKey values', () => {
+    expect(extractInPersonFamilyKey(null)).toBeNull();
+    expect(extractInPersonFamilyKey({})).toBeNull();
+    expect(extractInPersonFamilyKey({ familyKey: 123 })).toBeNull();
+    expect(extractInPersonFamilyKey({ familyKey: 'not-valid-base64!!!' })).toBeNull();
+    // 16 bytes instead of 32
+    expect(extractInPersonFamilyKey({ familyKey: Buffer.alloc(16, 1).toString('base64') })).toBeNull();
+    // Wrong key length passed to attachInPersonFamilyKey returns original token untouched
+    const base = JSON.stringify({ a: 1 });
+    expect(attachInPersonFamilyKey(base, new Uint8Array(16))).toBe(base);
+  });
+});

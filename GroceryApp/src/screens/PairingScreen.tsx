@@ -138,10 +138,25 @@ export default function PairingScreen({ navigation, route }: Props) {
         await enrollWithRelay(httpBase, getDeviceId(), JSON.stringify(invite), getDeviceKeypair());
         await acceptFamilyInvite(invite, getDeviceKeypair());
 
-        const { getMasterKey, getMasterKeyType } = await import('../crypto');
+        const { getMasterKey, getMasterKeyType, setMasterKey } = await import('../crypto');
+        const { extractInPersonFamilyKey } = await import('../identity/invite-link');
+        const inPersonKey = extractInPersonFamilyKey(payload);
+        if (inPersonKey) {
+          await setMasterKey(inPersonKey);
+          const { bootstrapSync } = await import('../sync/bootstrap');
+          bootstrapSync().catch(() => {});
+          setStatusMessage('Joined family — sync is starting.');
+          Alert.alert(
+            'Joined Family',
+            'You are connected and your shared grocery lists are syncing now!',
+            [{ text: 'OK', onPress: () => navigation.navigate('Home') }],
+          );
+          return;
+        }
+
         // A key this device minted for its own family-of-one on first launch
         // is not the key to the family it just joined, so an invitee holding
-        // one still needs the family's phrase.
+        // one still needs the family's phrase (for remote Share Invite links).
         const keyType = await getMasterKeyType();
         const hasKey = !!(await getMasterKey()) && keyType !== 'device';
         if (!hasKey) {

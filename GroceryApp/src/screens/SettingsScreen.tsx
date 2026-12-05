@@ -231,6 +231,9 @@ export default function SettingsScreen({ navigation }: Props) {
   const [showContributeConsent, setShowContributeConsent] = useState(false);
 
   const { shareInvite } = useShareInvite();
+  // Ephemeral QR token including the family master key for 1-scan in-person joins
+  // (never persisted to settings or shared via remote SMS/WhatsApp links).
+  const [inPersonQrToken, setInPersonQrToken] = useState<string | null>(null);
 
   const [voicePairingCode, setVoicePairingCode] = useState('');
   const [linkingVoice, setLinkingVoice] = useState(false);
@@ -513,23 +516,20 @@ export default function SettingsScreen({ navigation }: Props) {
             style={[styles.generateQrBtn, { backgroundColor: theme.primary }]}
             onPress={async () => {
               try {
-                const { createFamilyInviteLink } = await import('../identity/invite-link');
+                const { createFamilyInviteLink, attachInPersonFamilyKey } = await import('../identity/invite-link');
+                const { getMasterKey } = await import('../crypto');
                 const { token, selfEnrollFailed } = await createFamilyInviteLink();
                 await updateSettings({ pairingCode: token });
                 setSettingsState((prev) => prev ? { ...prev, pairingCode: token } : prev);
+                const masterKey = await getMasterKey();
+                setInPersonQrToken(masterKey ? attachInPersonFamilyKey(token, masterKey) : token);
                 Alert.alert(
                   'Invite ready',
-                  'Valid for 7 days, one join per code. The new member also needs your family recovery phrase to unlock shared lists — show it now so you can share both together.' +
+                  'Have your family member scan this QR code in PantryRun → Settings → Join a Family — no recovery phrase needed when scanning in person! (Valid 7 days, single use.)' +
                     (selfEnrollFailed
                       ? '\n\n⚠️ This device could not connect to sync just now — regenerate the invite when your server is reachable, or your own edits will not sync.'
                       : ''),
-                  [
-                    { text: 'Later', style: 'cancel' },
-                    {
-                      text: 'Show recovery phrase',
-                      onPress: () => navigation.navigate('Recovery', { mode: 'show' }),
-                    },
-                  ],
+                  [{ text: 'OK' }],
                 );
               } catch (err) {
                 Alert.alert('Could not create invite', friendlyError(err, 'Please try again.'));
@@ -546,7 +546,7 @@ export default function SettingsScreen({ navigation }: Props) {
                 Scan in PantryRun → Settings → Join a Family
               </Text>
               <QRCode
-                data={`pantryrun://invite?token=${encodeURIComponent(settings.pairingCode)}`}
+                data={`pantryrun://invite?token=${encodeURIComponent(inPersonQrToken ?? settings.pairingCode)}`}
                 size={220}
                 testID="pairing-qr-code"
               />
