@@ -14,6 +14,14 @@ export const AndroidImportance = {
   MAX: 7,
 };
 
+export const AndroidNotificationPriority = {
+  MIN: 'min',
+  LOW: 'low',
+  DEFAULT: 'default',
+  HIGH: 'high',
+  MAX: 'max',
+};
+
 export async function setNotificationChannelAsync(): Promise<null> {
   return null;
 }
@@ -32,6 +40,18 @@ export async function getPermissionsAsync(): Promise<{ status: string }> {
 
 export async function requestPermissionsAsync(): Promise<{ status: string }> {
   return { status: 'granted' };
+}
+
+export async function getPresentedNotificationsAsync(): Promise<any[]> {
+  return [];
+}
+
+export async function dismissNotificationAsync(): Promise<void> {}
+
+export async function dismissAllNotificationsAsync(): Promise<void> {}
+
+export async function getLastNotificationResponseAsync(): Promise<any> {
+  return null;
 }
 
 export function setNotificationHandler(): void {}

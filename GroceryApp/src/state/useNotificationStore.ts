@@ -11,12 +11,15 @@ import type { NotificationRecord } from '../types/notifications';
 import {
   getUnreadCount as getUnreadCountFromDB,
   markAllAsRead as markAllAsReadInDB,
+  markListAsRead as markListAsReadInDB,
   getRecentNotifications as getRecentFromDB,
   pruneOldNotifications,
 } from '../notifications/NotificationRepository';
 import {
   initBadgeCount,
+  setBadgeCount as setBadgeCountNative,
   clearBadge as clearBadgeNative,
+  dismissNotificationsForList,
 } from '../notifications/NotificationManager';
 
 interface NotificationState {
@@ -32,6 +35,9 @@ interface NotificationState {
 
   /** Mark all as read + clear badge */
   markAllRead: () => Promise<void>;
+
+  /** Mark notifications for a specific list as read + update badge */
+  markListRead: (listId: string) => Promise<void>;
 
   /** Refresh recent notifications list */
   loadRecent: () => Promise<void>;
@@ -66,6 +72,26 @@ export const useNotificationStore = create<NotificationState>((set, _get) => ({
       unreadCount: 0,
       recentNotifications: state.recentNotifications.map((n) => ({ ...n, isRead: true })),
     }));
+  },
+
+  markListRead: async (listId: string) => {
+    try {
+      const remaining = await markListAsReadInDB(listId);
+      if (remaining === 0) {
+        await clearBadgeNative();
+      } else {
+        await dismissNotificationsForList(listId);
+        await setBadgeCountNative(remaining);
+      }
+      set((state) => ({
+        unreadCount: remaining,
+        recentNotifications: state.recentNotifications.map((n) =>
+          n.listId === listId ? { ...n, isRead: true } : n,
+        ),
+      }));
+    } catch (err) {
+      console.warn('[NotificationStore] Failed to mark list read:', err);
+    }
   },
 
   loadRecent: async () => {

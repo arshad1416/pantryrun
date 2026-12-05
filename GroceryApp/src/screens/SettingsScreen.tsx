@@ -263,6 +263,25 @@ export default function SettingsScreen({ navigation }: Props) {
   const [appVersion, setAppVersion] = useState<string>(FALLBACK_APP_VERSION);
   const [buildVersion, setBuildVersion] = useState<string | null>(null);
   const [otaFooterDetail, setOtaFooterDetail] = useState<string>('');
+  const [notificationStatus, setNotificationStatus] = useState<
+    'granted' | 'denied' | 'undetermined'
+  >('undetermined');
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const { getNotificationPermissionStatus } = await import('../notifications/NotificationManager');
+        const perm = await getNotificationPermissionStatus();
+        if (active) setNotificationStatus(perm);
+      } catch {
+        // Optional permission status
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -1233,6 +1252,93 @@ export default function SettingsScreen({ navigation }: Props) {
           }}
         >
           <Text style={styles.clearPricesText}>Clear Local Prices</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* ── Notifications ───────────────────────────────────────────────── */}
+      <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>Notifications</Text>
+        <Text style={[styles.sectionDescription, { color: theme.secondaryText }]}>
+          {notificationStatus === 'granted'
+            ? 'Allowed — new family items appear in your notification bar and badge the app icon.'
+            : 'Disabled — enable notifications to see alerts and icon badges when family members add items.'}
+        </Text>
+        {notificationStatus !== 'granted' && (
+          <TouchableOpacity
+            style={[styles.generateQrBtn, { backgroundColor: theme.primary }]}
+            onPress={async () => {
+              const { requestNotificationPermissions, getNotificationPermissionStatus } = await import(
+                '../notifications/NotificationManager'
+              );
+              const granted = await requestNotificationPermissions();
+              const nextStatus = await getNotificationPermissionStatus();
+              setNotificationStatus(granted ? 'granted' : nextStatus);
+              if (!granted) {
+                Alert.alert(
+                  'Notifications Blocked',
+                  'Notification permission is turned off in system settings. Open Settings to allow notifications and app icon badges.',
+                  [
+                    { text: 'Cancel', style: 'cancel' },
+                    { text: 'Open Settings', onPress: () => void Linking.openSettings() },
+                  ],
+                );
+              }
+            }}
+          >
+            <Text style={styles.generateQrBtnText}>Enable Notifications</Text>
+          </TouchableOpacity>
+        )}
+        <TouchableOpacity
+          style={[
+            styles.generateQrBtn,
+            notificationStatus !== 'granted'
+              ? {
+                  backgroundColor: 'transparent',
+                  borderWidth: 1.5,
+                  borderColor: theme.primary,
+                  marginTop: 10,
+                }
+              : { backgroundColor: theme.primary },
+          ]}
+          onPress={async () => {
+            try {
+              const { sendTestNotification, getNotificationPermissionStatus } = await import(
+                '../notifications/NotificationManager'
+              );
+              const sent = await sendTestNotification();
+              const nextStatus = await getNotificationPermissionStatus();
+              setNotificationStatus(sent ? 'granted' : nextStatus);
+              if (sent) {
+                Alert.alert(
+                  'Test Notification Sent',
+                  'Check your notification bar and PantryRun app icon badge.',
+                );
+              } else {
+                Alert.alert(
+                  'Notifications Blocked',
+                  'Turn on notifications in system settings so new family items can alert you.',
+                  [
+                    { text: 'Cancel', style: 'cancel' },
+                    { text: 'Open Settings', onPress: () => void Linking.openSettings() },
+                  ],
+                );
+              }
+            } catch (err) {
+              Alert.alert(
+                'Could Not Send Notification',
+                friendlyError(err, 'Please try again.'),
+              );
+            }
+          }}
+        >
+          <Text
+            style={[
+              styles.generateQrBtnText,
+              notificationStatus !== 'granted' ? { color: theme.primary } : undefined,
+            ]}
+          >
+            Send Test Notification
+          </Text>
         </TouchableOpacity>
       </View>
 

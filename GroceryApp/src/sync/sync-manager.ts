@@ -57,6 +57,12 @@ export interface SyncCallbacks {
   /** A list that had been reported unreadable now decrypts — retract it. */
   onDecryptRecovered?: (listId: string) => void;
   onRemoteItemsUpdate?: (listId: string, items: GroceryItem[]) => void;
+  onRemoteItemAdded?: (
+    listId: string,
+    listName: string,
+    item: GroceryItem,
+    meta: { isStoredHistory: boolean },
+  ) => void;
 }
 
 /** Whether a finished transaction added structs or deleted anything. */
@@ -126,9 +132,9 @@ export class SyncManager {
       if (!current()) return;
       this.callbacks.onDecryptRecovered?.(listId);
     };
-    this.wsClient.onRemoteUpdate = (listId, update) => {
+    this.wsClient.onRemoteUpdate = (listId, update, isStoredHistory) => {
       if (!current()) return;
-      this.applyRemoteUpdate(listId, update);
+      this.applyRemoteUpdate(listId, update, Boolean(isStoredHistory));
     };
     this.wsClient.onNotification = (listId, payload, senderDeviceId) => {
       if (!current()) return;
@@ -338,7 +344,7 @@ export class SyncManager {
   /**
    * Apply a decrypted remote update to a Yjs document.
    */
-  private applyRemoteUpdate(listId: string, update: Uint8Array): void {
+  private applyRemoteUpdate(listId: string, update: Uint8Array, isStoredHistory = false): void {
     if (this.recoveryPending.has(listId)) {
       // Keep remote lineage separate from the value-reconstructed view. No
       // incomplete history can authorize replacing preserved local data.
@@ -348,6 +354,15 @@ export class SyncManager {
       catch (err) { this.reportPersistError('failed to read legacy recovery history', err); }
       return;
     }
+    const trackAdded = !listId.startsWith('__') && Boolean(this.callbacks.onRemoteItemAdded);
+    const prevItemIds = trackAdded
+      ? new Set(
+          extractItems(listId)
+            .filter((i) => !i.isDeleted)
+            .map((i) => i.id),
+        )
+      : null;
+
     // A newly discovered list must also observe future edits made on this device.
     this.registerList(listId);
     const doc = getDoc(listId);
@@ -375,6 +390,25 @@ export class SyncManager {
 
     // Notify callbacks
     const items = extractItems(listId);
+    if (prevItemIds && this.callbacks.onRemoteItemAdded) {
+      try {
+        const listMeta = extractList(listId);
+        if (listMeta && !listMeta.isDeleted) {
+          for (const item of items) {
+            if (!item.isDeleted && !prevItemIds.has(item.id)) {
+              this.callbacks.onRemoteItemAdded(
+                listId,
+                listMeta.name || 'Grocery List',
+                item,
+                { isStoredHistory },
+              );
+            }
+          }
+        }
+      } catch {
+        // Notification callback failures must never interrupt sync or persistence
+      }
+    }
     this.callbacks.onRemoteItemsUpdate?.(listId, items);
 
     // Persist updated state to WatermelonDB. Same failure class as the local

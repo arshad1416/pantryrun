@@ -45,24 +45,49 @@ const ABYTES = 16;
 
 // ─── Notification Channel (Android) ──────────────────────────────────────────
 
-const NOTIFICATION_CHANNEL_ID = 'pantryrun-family';
+export const NOTIFICATION_CHANNEL_ID = 'pantryrun-family';
 
-async function ensureNotificationChannel(): Promise<void> {
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync(NOTIFICATION_CHANNEL_ID, {
+let channelPromise: Promise<void> | null = null;
+
+export async function ensureNotificationChannel(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  if (!channelPromise) {
+    channelPromise = Notifications.setNotificationChannelAsync(NOTIFICATION_CHANNEL_ID, {
       name: 'Family Updates',
       importance: Notifications.AndroidImportance.HIGH,
+      showBadge: true,
       vibrationPattern: [0, 250, 250, 250],
+      enableVibrate: true,
+      enableLights: true,
       lightColor: '#10B981',
       sound: 'default',
-    });
+    })
+      .then(() => undefined)
+      .catch((err) => {
+        channelPromise = null;
+        throw err;
+      });
   }
+  await channelPromise;
 }
 
 // ─── Permissions ──────────────────────────────────────────────────────────────
 
+export async function getNotificationPermissionStatus(): Promise<
+  'granted' | 'denied' | 'undetermined'
+> {
+  try {
+    const { status } = await Notifications.getPermissionsAsync();
+    if (status === 'granted') return 'granted';
+    if (status === 'denied') return 'denied';
+    return 'undetermined';
+  } catch {
+    return 'undetermined';
+  }
+}
+
 export async function requestNotificationPermissions(): Promise<boolean> {
-  await ensureNotificationChannel();
+  await ensureNotificationChannel().catch(() => {});
 
   const { status: existing } = await Notifications.getPermissionsAsync();
   if (existing === 'granted') return true;
@@ -77,25 +102,95 @@ let unreadCount = 0;
 
 /** Initialize badge count from persisted state (call on app start) */
 export async function initBadgeCount(count: number): Promise<void> {
-  unreadCount = count;
-  await Notifications.setBadgeCountAsync(count);
+  unreadCount = Math.max(0, count);
+  try {
+    await Notifications.setBadgeCountAsync(unreadCount);
+  } catch {
+    // Non-fatal on launchers without badge support
+  }
+}
+
+/** Set the native app icon badge count directly */
+export async function setBadgeCount(count: number): Promise<void> {
+  unreadCount = Math.max(0, count);
+  try {
+    await Notifications.setBadgeCountAsync(unreadCount);
+  } catch {
+    // Non-fatal on launchers without badge support
+  }
 }
 
 /** Increment badge and persist */
 export async function incrementBadge(): Promise<void> {
-  unreadCount++;
-  await Notifications.setBadgeCountAsync(unreadCount);
+  unreadCount += 1;
+  await setBadgeCount(unreadCount);
 }
 
 /** Clear badge (mark all as read) */
 export async function clearBadge(): Promise<void> {
   unreadCount = 0;
-  await Notifications.setBadgeCountAsync(0);
+  try {
+    await Notifications.setBadgeCountAsync(0);
+  } catch {
+    // Non-fatal on launchers without badge support
+  }
+  try {
+    if (typeof Notifications.dismissAllNotificationsAsync === 'function') {
+      await Notifications.dismissAllNotificationsAsync();
+    }
+  } catch {
+    // Best-effort drawer cleanup
+  }
+}
+
+/** Dismiss any currently presented drawer notifications for a given list */
+export async function dismissNotificationsForList(listId: string): Promise<void> {
+  if (
+    typeof Notifications.getPresentedNotificationsAsync !== 'function' ||
+    typeof Notifications.dismissNotificationAsync !== 'function'
+  ) {
+    return;
+  }
+  try {
+    const presented = await Notifications.getPresentedNotificationsAsync();
+    for (const item of presented) {
+      const data = item.request?.content?.data as { listId?: string } | undefined;
+      if (data?.listId === listId && item.request?.identifier) {
+        await Notifications.dismissNotificationAsync(item.request.identifier).catch(() => {});
+      }
+    }
+  } catch {
+    // Best-effort drawer cleanup
+  }
 }
 
 /** Get current unread count */
 export function getUnreadCount(): number {
   return unreadCount;
+}
+
+// ─── Synchronous Deduplication ────────────────────────────────────────────────
+
+const MAX_DEDUP_KEYS = 500;
+const recentNotificationKeys = new Set<string>();
+
+function claimNotificationKey(eventType: NotificationEventType, itemId: string): boolean {
+  if (eventType !== 'item_added' || !itemId) return true;
+  const key = `${eventType}:${itemId}`;
+  if (recentNotificationKeys.has(key)) return false;
+  if (recentNotificationKeys.size >= MAX_DEDUP_KEYS) {
+    const oldest = recentNotificationKeys.values().next().value;
+    if (oldest !== undefined) recentNotificationKeys.delete(oldest);
+  }
+  recentNotificationKeys.add(key);
+  return true;
+}
+
+/** Test-only reset for in-memory notification state. */
+export function resetNotificationStateForTests(): void {
+  recentNotificationKeys.clear();
+  unreadCount = 0;
+  channelPromise = null;
 }
 
 // ─── Send Notification ────────────────────────────────────────────────────────
@@ -117,7 +212,7 @@ export async function sendFamilyNotification(
 ): Promise<void> {
   try {
     const deviceId = getDeviceId();
-    const s = await getSodium();
+    await getSodium();
 
     const payload: NotificationPayload = {
       id: await generateNotificationId(),
@@ -143,6 +238,67 @@ export async function sendFamilyNotification(
   }
 }
 
+// ─── Delivery Helper ──────────────────────────────────────────────────────────
+
+async function deliverLocalNotification(
+  record: NotificationRecord,
+  options?: { persist?: boolean },
+): Promise<NotificationRecord> {
+  await ensureNotificationChannel().catch(() => {});
+
+  if (options?.persist !== false) {
+    await saveNotificationToDB(record).catch((err) =>
+      console.warn('[NotificationManager] Failed to persist notification:', err),
+    );
+  }
+
+  // Increment BEFORE scheduling so Android NotificationCompat.Builder.setNumber()
+  // receives the up-to-date count alongside the drawer entry.
+  unreadCount += 1;
+  const nextBadge = unreadCount;
+
+  const { title, body } = buildNotificationText(record);
+  const content: Notifications.NotificationContentInput = {
+    title,
+    body,
+    data: {
+      notificationId: record.id,
+      listId: record.listId,
+      itemId: record.itemId,
+      eventType: record.eventType,
+    },
+    sound: 'default',
+    badge: nextBadge,
+    ...(Platform.OS === 'android' && {
+      priority: Notifications.AndroidNotificationPriority?.HIGH ?? ('high' as any),
+      color: '#10B981',
+    }),
+  };
+
+  const trigger = (
+    Platform.OS === 'android'
+      ? { channelId: NOTIFICATION_CHANNEL_ID }
+      : null
+  ) as Notifications.NotificationTriggerInput;
+
+  await Notifications.scheduleNotificationAsync({ content, trigger });
+
+  try {
+    await Notifications.setBadgeCountAsync(nextBadge);
+  } catch {
+    // Non-fatal on launchers without ShortcutBadger support
+  }
+
+  try {
+    const { useNotificationStore } = await import('../state/useNotificationStore');
+    useNotificationStore.getState().onNotificationReceived(record);
+  } catch {
+    // Store may not be initialized yet — non-critical
+  }
+
+  return record;
+}
+
 // ─── Receive & Display Notification ───────────────────────────────────────────
 
 /**
@@ -160,51 +316,131 @@ export async function handleIncomingNotification(
     // Don't show notification for our own actions
     if (payload.senderDeviceId === getDeviceId()) return null;
 
-    // Build display text
-    const { title, body } = buildNotificationText(payload);
+    // Claim dedup key synchronously before awaiting DB/UI work so a concurrent
+    // Yjs remote-update fallback for the same item cannot double-notify.
+    if (!claimNotificationKey(payload.eventType, payload.itemId)) return null;
 
-    // Persist to local DB
     const record: NotificationRecord = {
       ...payload,
       isRead: false,
     };
-    await saveNotificationToDB(record);
-
-    // Show system notification (notification drawer / notification center)
-    await Notifications.scheduleNotificationAsync({
-      content: {
-        title,
-        body,
-        data: {
-          notificationId: payload.id,
-          listId: payload.listId,
-          itemId: payload.itemId,
-          eventType: payload.eventType,
-        },
-        sound: 'default',
-        ...(Platform.OS === 'android' && {
-          channelId: NOTIFICATION_CHANNEL_ID,
-        }),
-      },
-      trigger: null, // immediate
-    });
-
-    // Increment badge count
-    await incrementBadge();
-
-    // Update the Zustand notification store
-    try {
-      const { useNotificationStore } = await import('../state/useNotificationStore');
-      useNotificationStore.getState().onNotificationReceived(record);
-    } catch {
-      // Store may not be initialized yet — non-critical
-    }
-
-    return record;
+    return await deliverLocalNotification(record);
   } catch (err) {
     console.warn('[NotificationManager] Failed to handle incoming notification:', err);
     return null;
   }
+}
+
+const HISTORY_NOTIFICATION_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Notify when a new item arrives via remote Yjs CRDT sync (for offline catch-up
+ * or voice-assistant additions that do not emit ephemeral relay notification frames).
+ * Deduplicates synchronously with live `handleIncomingNotification` and suppresses
+ * pre-join / stale historical items.
+ */
+export async function notifyRemoteItemAdded(params: {
+  listId: string;
+  listName: string;
+  itemId: string;
+  itemName: string;
+  itemCategory: string;
+  createdAt?: number;
+  fromHistory?: boolean;
+}): Promise<NotificationRecord | null> {
+  try {
+    if (!params.listId || !params.itemId || !params.itemName) return null;
+    if (!claimNotificationKey('item_added', params.itemId)) return null;
+
+    if (params.fromHistory) {
+      if (
+        typeof params.createdAt === 'number' &&
+        Date.now() - params.createdAt > HISTORY_NOTIFICATION_WINDOW_MS
+      ) {
+        return null;
+      }
+      try {
+        const { getFamilyMembership } = await import('../identity/family');
+        const membership = await getFamilyMembership();
+        if (
+          membership?.joinedAt &&
+          typeof params.createdAt === 'number' &&
+          params.createdAt <= membership.joinedAt
+        ) {
+          return null;
+        }
+      } catch {
+        // Non-fatal if membership check is unavailable
+      }
+      try {
+        const repo = await import('./NotificationRepository');
+        if (
+          typeof repo.hasNotificationForItem === 'function' &&
+          (await repo.hasNotificationForItem('item_added', params.itemId))
+        ) {
+          return null;
+        }
+      } catch {
+        // Non-fatal if repository check is unavailable
+      }
+    }
+
+    const record: NotificationRecord = {
+      id: await generateNotificationId(),
+      eventType: 'item_added',
+      timestamp: params.createdAt ?? Date.now(),
+      senderDeviceId: 'remote-sync',
+      listId: params.listId,
+      listName: params.listName || 'Grocery List',
+      itemId: params.itemId,
+      itemName: params.itemName,
+      itemCategory: params.itemCategory || 'other',
+      isRead: false,
+    };
+
+    return await deliverLocalNotification(record);
+  } catch (err) {
+    console.warn('[NotificationManager] Failed to handle remote item notification:', err);
+    return null;
+  }
+}
+
+/**
+ * Trigger a local test notification so the user can verify notification bar
+ * alerts and app icon badges from Settings.
+ */
+export async function sendTestNotification(): Promise<boolean> {
+  const granted = await requestNotificationPermissions();
+  if (!granted) return false;
+
+  const badgeCount = Math.max(unreadCount + 1, 1);
+  const content: Notifications.NotificationContentInput = {
+    title: 'PantryRun Notifications Active',
+    body: 'New family items will appear here and badge your app icon.',
+    data: {
+      eventType: 'test',
+    },
+    sound: 'default',
+    badge: badgeCount,
+    ...(Platform.OS === 'android' && {
+      priority: Notifications.AndroidNotificationPriority?.HIGH ?? ('high' as any),
+      color: '#10B981',
+    }),
+  };
+
+  const trigger = (
+    Platform.OS === 'android'
+      ? { channelId: NOTIFICATION_CHANNEL_ID }
+      : null
+  ) as Notifications.NotificationTriggerInput;
+
+  await Notifications.scheduleNotificationAsync({ content, trigger });
+  try {
+    await Notifications.setBadgeCountAsync(badgeCount);
+  } catch {
+    // Non-fatal on launchers without badge support
+  }
+  return true;
 }
 
 // ─── Display Text Builder ─────────────────────────────────────────────────────

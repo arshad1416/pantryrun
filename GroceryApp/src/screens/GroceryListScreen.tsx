@@ -308,6 +308,14 @@ export default function GroceryListScreen({ route, navigation }: Props) {
       Alert.alert('Something went wrong', friendlyError(err));
     });
 
+    import('../state/useNotificationStore')
+      .then(({ useNotificationStore }) => {
+        if (useNotificationStore.getState().unreadCount > 0) {
+          return useNotificationStore.getState().markListRead(listId);
+        }
+      })
+      .catch(() => {});
+
     try {
       const meta = getListMeta(listId);
       const name = meta.get('name') as string | undefined;

@@ -157,7 +157,7 @@ export class YjsWebSocketClient {
   /** A previously-unreadable list decrypted cleanly again. */
   onDecryptRecovered?: (listId: string) => void;
   /** Called when a remote update is received and applied */
-  onRemoteUpdate?: (listId: string, update: Uint8Array) => void;
+  onRemoteUpdate?: (listId: string, update: Uint8Array, isStoredHistory?: boolean) => void;
   /** Called when the offline queue is drained */
   onQueueDrained?: () => void;
   /** Called when a notification message is received from the relay */
@@ -763,7 +763,11 @@ export class YjsWebSocketClient {
             if (data.snapshot) stats.snapshots++;
             this.historyStats.set(data.listId, stats);
           }
-          this.onRemoteUpdate?.(data.listId, decrypted);
+          if (data.deviceId === 'stored-history') {
+            this.onRemoteUpdate?.(data.listId, decrypted, true);
+          } else {
+            this.onRemoteUpdate?.(data.listId, decrypted);
+          }
         }
         break;
       }
