@@ -1154,6 +1154,23 @@ export default function SettingsScreen({ navigation }: Props) {
         </TouchableOpacity>
       </View>
 
+      {/* ── App Updates (OTA) ─────────────────────────────────────────── */}
+      <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>App Updates</Text>
+        <Text style={[styles.sectionDescription, { color: theme.secondaryText }]}>
+          PantryRun checks automatically for over-the-air updates and prompts you when a new version is ready.
+        </Text>
+        <TouchableOpacity
+          style={[styles.generateQrBtn, { backgroundColor: theme.primary }]}
+          onPress={async () => {
+            const { checkAndPromptForUpdate } = await import('../updates/otaUpdates');
+            await checkAndPromptForUpdate({ silent: false });
+          }}
+        >
+          <Text style={styles.generateQrBtnText}>Check for Updates</Text>
+        </TouchableOpacity>
+      </View>
+
       {/* ── Danger Zone: Delete All Data (store-required deletion path) ── */}
       <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: '#f44336' }]}>
         <Text style={[styles.sectionTitle, { color: '#f44336' }]}>Danger Zone</Text>
