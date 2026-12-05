@@ -298,6 +298,34 @@ export default function SettingsScreen({ navigation }: Props) {
     };
   }, []);
 
+  // Always attach the family master key to the ephemeral on-screen QR token
+  // whenever an invite code exists so navigating back into Settings never
+  // renders a keyless QR code (remote Share Invite links stay keyless).
+  useEffect(() => {
+    const code = settings?.pairingCode;
+    if (!code) {
+      setInPersonQrToken(null);
+      return;
+    }
+    let active = true;
+    (async () => {
+      try {
+        const [{ getMasterKey }, { attachInPersonFamilyKey }] = await Promise.all([
+          import('../crypto'),
+          import('../identity/invite-link'),
+        ]);
+        const masterKey = await getMasterKey();
+        if (!active) return;
+        setInPersonQrToken(masterKey ? attachInPersonFamilyKey(code, masterKey) : code);
+      } catch {
+        if (active) setInPersonQrToken(code);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [settings?.pairingCode]);
+
   const getRelayHttpUrl = useCallback(() => {
     if (!settings) return '';
     // Shared helper: appends the port only when the URL carries none, so a
