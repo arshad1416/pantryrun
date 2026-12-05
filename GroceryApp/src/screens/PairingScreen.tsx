@@ -8,7 +8,7 @@
  *  - Connection status display (connecting, connected, error)
  */
 
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -51,6 +51,8 @@ export default function PairingScreen({ navigation, route }: Props) {
   const [scannerActive, setScannerActive] = useState(false);
   const [parsedCode, setParsedCode] = useState<PairingCode | null>(null);
   const [statusMessage, setStatusMessage] = useState('');
+  const [joining, setJoining] = useState(false);
+  const joiningRef = useRef(false);
 
   /**
    * Complete a scanned/linked invite end-to-end.
@@ -65,6 +67,9 @@ export default function PairingScreen({ navigation, route }: Props) {
    */
   const completeJoin = useCallback(
     async (tokenStr: string) => {
+      if (joiningRef.current) return;
+      joiningRef.current = true;
+      setJoining(true);
       try {
         setStatusMessage('Processing invite...');
 
@@ -162,6 +167,9 @@ export default function PairingScreen({ navigation, route }: Props) {
         setConnectionStatus('error');
         setStatusMessage(message);
         Alert.alert('Pairing Failed', message);
+      } finally {
+        joiningRef.current = false;
+        setJoining(false);
       }
     },
     [navigation],
@@ -293,16 +301,20 @@ export default function PairingScreen({ navigation, route }: Props) {
         <TouchableOpacity
           style={[
             styles.testButton,
-            !pastedInvite.trim() && styles.testButtonDisabled,
+            (!pastedInvite.trim() || joining) && styles.testButtonDisabled,
           ]}
-          disabled={!pastedInvite.trim()}
+          disabled={!pastedInvite.trim() || joining}
           onPress={() => {
             const trimmed = pastedInvite.trim();
             const extracted = parseInviteUrl(trimmed) ?? trimmed;
             completeJoin(extracted);
           }}
         >
-          <Text style={styles.testButtonText}>Join Family</Text>
+          {joining ? (
+            <ActivityIndicator size="small" color="#fff" />
+          ) : (
+            <Text style={styles.testButtonText}>Join Family</Text>
+          )}
         </TouchableOpacity>
       </View>
 
