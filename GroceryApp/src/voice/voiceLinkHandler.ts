@@ -111,7 +111,11 @@ export async function linkGoogleHomeWithCode(
       signal: AbortSignal.timeout(10_000),
     });
     if (!pubKeyRes.ok) {
-      return { ok: false, error: `Failed to fetch assistant public key (${pubKeyRes.status})` };
+      const msg = `Failed to fetch assistant public key (${pubKeyRes.status})`;
+      import('../services/betaErrorLogger')
+        .then(({ reportBetaError }) => reportBetaError('voice_link', new Error(msg), false))
+        .catch(() => {});
+      return { ok: false, error: msg };
     }
     const publicKeyPem = await pubKeyRes.text();
 
@@ -133,11 +137,18 @@ export async function linkGoogleHomeWithCode(
 
     if (!pairRes.ok) {
       const errText = await pairRes.text().catch(() => '');
-      return { ok: false, error: `Pairing failed: ${errText || pairRes.status}` };
+      const msg = `Pairing failed: ${errText || pairRes.status}`;
+      import('../services/betaErrorLogger')
+        .then(({ reportBetaError }) => reportBetaError('voice_link', new Error(msg), false))
+        .catch(() => {});
+      return { ok: false, error: msg };
     }
 
     return { ok: true };
   } catch (err) {
+    import('../services/betaErrorLogger')
+      .then(({ reportBetaError }) => reportBetaError('voice_link', err, false))
+      .catch(() => {});
     return {
       ok: false,
       error: err instanceof Error ? err.message : String(err),

@@ -99,6 +99,11 @@ export default function PairingScreen({ navigation, route }: Props) {
         setConnectionStatus('connecting');
         const ok = await testRelayConnection(code.relayUrl, port);
         if (!ok) {
+          import('../services/betaErrorLogger')
+            .then(({ reportBetaError }) =>
+              reportBetaError('pairing', new Error('Could not connect to the relay server'), false),
+            )
+            .catch(() => {});
           setConnectionStatus('error');
           setStatusMessage('Could not connect to the relay server');
           return;
@@ -182,6 +187,9 @@ export default function PairingScreen({ navigation, route }: Props) {
           );
         }
       } catch (err) {
+        import('../services/betaErrorLogger')
+          .then(({ reportBetaError }) => reportBetaError('pairing', err, false))
+          .catch(() => {});
         const message = err instanceof Error ? err.message : 'Invalid pairing code';
         setConnectionStatus('error');
         setStatusMessage(message);

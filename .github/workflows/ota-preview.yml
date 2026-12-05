@@ -1,0 +1,74 @@
+name: Auto-OTA Preview
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'GroceryApp/src/**'
+      - 'GroceryApp/App.tsx'
+      - 'GroceryApp/index.ts'
+      - 'GroceryApp/app.json'
+      - 'GroceryApp/package.json'
+      - 'GroceryApp/package-lock.json'
+      - 'GroceryApp/assets/**'
+  workflow_dispatch:
+    inputs:
+      message:
+        description: 'Optional OTA update message'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ota-preview
+  cancel-in-progress: false
+
+jobs:
+  publish-preview:
+    name: Publish Preview OTA Update
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: GroceryApp
+
+    steps:
+      - name: Check EXPO_TOKEN configuration
+        id: check-token
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "${EXPO_TOKEN:-}" ]; then
+            echo "::notice::EXPO_TOKEN secret is not configured yet; skipping EAS preview OTA publish."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.check-token.outputs.enabled == 'true'
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        if: steps.check-token.outputs.enabled == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: GroceryApp/package-lock.json
+
+      - name: Install dependencies
+        if: steps.check-token.outputs.enabled == 'true'
+        run: npm ci
+
+      - name: Publish EAS preview OTA update
+        if: steps.check-token.outputs.enabled == 'true'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          CI: "1"
+          RAW_MSG: ${{ inputs.message || github.event.head_commit.message || 'Auto-OTA preview update' }}
+        run: |
+          MSG="$(printf '%s' "$RAW_MSG" | head -n 1 | tr '\r\n' '  ' | cut -c1-120)"
+          [ -n "$MSG" ] || MSG="Auto-OTA preview update"
+          npx --yes eas-cli@latest update --branch preview --environment preview --non-interactive --message "$MSG"

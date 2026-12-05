@@ -24,6 +24,9 @@ export default class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
     console.error('[ErrorBoundary]', error, info.componentStack);
+    import('../services/betaErrorLogger')
+      .then(({ reportBetaError }) => reportBetaError('error_boundary', error, true))
+      .catch(() => {});
   }
 
   handleReset = () => {

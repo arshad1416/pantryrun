@@ -101,6 +101,14 @@ function App() {
         const { initSettings } = await import('./src/config/settings');
         await initSettings();
 
+        // Install Beta-only sanitized global error hook (no-op on production)
+        try {
+          const { installBetaErrorHook } = await import('./src/services/betaErrorLogger');
+          installBetaErrorHook();
+        } catch {
+          // Non-fatal
+        }
+
         // Turso is NOT initialized in v1. A read-write JWT was previously
         // committed in this file, and the later env-var fallback shipped the
         // same credential inside every release bundle. Any client-held Turso
@@ -159,6 +167,9 @@ function App() {
         setReady(true);
       } catch (err) {
         console.error('[init] Failed:', err);
+        import('./src/services/betaErrorLogger')
+          .then(({ reportBetaError }) => reportBetaError('init', err, true))
+          .catch(() => {});
         setKeyUnreadable(
           err instanceof Error &&
             err.name === 'KeyReadError' &&
