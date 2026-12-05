@@ -6,20 +6,18 @@
  *  - onUndo: called when user taps Undo
  *  - duration: auto-dismiss timeout in ms (default 5000)
  *  - onDismiss: called when toast disappears (auto or manual)
- *
- * Fixes applied:
- * - Stale closure: PanResponder uses refs for dismiss/onUndo callbacks
- * - Toast properly animates in/out with dark theme support
  */
 
 import React, { useEffect, useRef, useCallback } from 'react';
 import {
+  View,
   Animated,
   Text,
   TouchableOpacity,
   StyleSheet,
   PanResponder,
 } from 'react-native';
+import { shouldClaimToastVerticalSwipe } from './swipeGesture';
 
 interface UndoToastProps {
   message: string;
@@ -39,6 +37,8 @@ export default function UndoToast({
   const opacityAnim = useRef(new Animated.Value(0)).current;
   const dismissTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const panY = useRef(new Animated.Value(0)).current;
+  const settledRef = useRef(false);
+  const mountedRef = useRef(true);
 
   // Refs for callbacks to avoid stale closures in PanResponder
   const onDismissRef = useRef(onDismiss);
@@ -48,6 +48,8 @@ export default function UndoToast({
   useEffect(() => { onUndoRef.current = onUndo; }, [onUndo]);
 
   const dismiss = useCallback(() => {
+    if (settledRef.current) return;
+    settledRef.current = true;
     if (dismissTimer.current) clearTimeout(dismissTimer.current);
     Animated.parallel([
       Animated.timing(slideAnim, {
@@ -61,11 +63,16 @@ export default function UndoToast({
         useNativeDriver: true,
       }),
     ]).start(() => {
-      onDismissRef.current();
+      if (mountedRef.current) onDismissRef.current();
     });
   }, [slideAnim, opacityAnim]);
 
+  const dismissRef = useRef(dismiss);
+  dismissRef.current = dismiss;
+
   const handleUndo = useCallback(() => {
+    if (settledRef.current) return;
+    settledRef.current = true;
     if (dismissTimer.current) clearTimeout(dismissTimer.current);
     onUndoRef.current?.();
     // Animate out immediately
@@ -81,12 +88,13 @@ export default function UndoToast({
         useNativeDriver: true,
       }),
     ]).start(() => {
-      onDismissRef.current();
+      if (mountedRef.current) onDismissRef.current();
     });
   }, [slideAnim, opacityAnim]);
 
   // Slide in on mount + auto-dismiss timer
   useEffect(() => {
+    mountedRef.current = true;
     Animated.parallel([
       Animated.spring(slideAnim, {
         toValue: 0,
@@ -103,49 +111,41 @@ export default function UndoToast({
 
     // Auto-dismiss timer
     dismissTimer.current = setTimeout(() => {
-      dismiss();
+      dismissRef.current();
     }, duration);
 
     return () => {
+      mountedRef.current = false;
       if (dismissTimer.current) clearTimeout(dismissTimer.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Swipe to dismiss — uses refs for stale closure safety
+  // Swipe vertically to dismiss — requires intentional vertical drag so taps
+  // on the Undo button are never intercepted
   const panResponder = useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponder: () => true,
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponder: (_, gesture) =>
+        shouldClaimToastVerticalSwipe(gesture.dx, gesture.dy),
       onPanResponderMove: (_, gesture) => {
-        if (gesture.dy < 0) {
-          panY.setValue(gesture.dy);
-        }
+        panY.setValue(gesture.dy);
       },
       onPanResponderRelease: (_, gesture) => {
-        if (gesture.dy < -40) {
-          // Use dismiss via a timeout to avoid stale closure;
-          // we call dismissRef pattern indirectly through the timer
-          if (dismissTimer.current) clearTimeout(dismissTimer.current);
-          Animated.parallel([
-            Animated.timing(slideAnim, {
-              toValue: 100,
-              duration: 250,
-              useNativeDriver: true,
-            }),
-            Animated.timing(opacityAnim, {
-              toValue: 0,
-              duration: 200,
-              useNativeDriver: true,
-            }),
-          ]).start(() => {
-            onDismissRef.current();
-          });
+        if (Math.abs(gesture.dy) > 36) {
+          dismissRef.current();
         } else {
           Animated.spring(panY, {
             toValue: 0,
             useNativeDriver: true,
           }).start();
         }
+      },
+      onPanResponderTerminate: () => {
+        Animated.spring(panY, {
+          toValue: 0,
+          useNativeDriver: true,
+        }).start();
       },
     }),
   ).current;
@@ -164,26 +164,28 @@ export default function UndoToast({
       ]}
       {...panResponder.panHandlers}
     >
-      <TouchableOpacity
-        style={styles.toastTouchable}
-        onPress={dismiss}
-        activeOpacity={0.9}
-      >
-        <Text style={styles.message} numberOfLines={1}>
-          {message}
-        </Text>
+      <View style={styles.toastBar}>
+        <TouchableOpacity
+          style={styles.messageTouch}
+          onPress={dismiss}
+          activeOpacity={0.9}
+        >
+          <Text style={styles.message} numberOfLines={1}>
+            {message}
+          </Text>
+        </TouchableOpacity>
         {onUndo ? (
           <TouchableOpacity
             style={styles.undoButton}
             onPress={handleUndo}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             accessibilityRole="button"
             accessibilityLabel="Undo"
           >
             <Text style={styles.undoText}>Undo</Text>
           </TouchableOpacity>
         ) : null}
-      </TouchableOpacity>
+      </View>
     </Animated.View>
   );
 }
@@ -191,13 +193,13 @@ export default function UndoToast({
 const styles = StyleSheet.create({
   container: {
     position: 'absolute',
-    bottom: 90, // above FAB
+    bottom: 156, // sits cleanly above the + FAB (bottom: 90, height: 56)
     left: 16,
     right: 16,
-    zIndex: 1000,
-    elevation: 10,
+    zIndex: 1100,
+    elevation: 16,
   },
-  toastTouchable: {
+  toastBar: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#323232',
@@ -210,12 +212,15 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 6,
   },
-  message: {
+  messageTouch: {
     flex: 1,
+    marginRight: 12,
+    justifyContent: 'center',
+  },
+  message: {
     color: '#fff',
     fontSize: 14,
     fontWeight: '500',
-    marginRight: 12,
   },
   undoButton: {
     backgroundColor: '#4CAF50',

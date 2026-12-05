@@ -93,3 +93,18 @@ export function resolveSwipeOutcome(
   }
   return 'cancel';
 }
+
+export const TOAST_SWIPE_ACTIVATE_DY = 12;
+
+/**
+ * Require a clear vertical swipe before claiming gestures on UndoToast so taps
+ * (and slight thumb drift) on the Undo button are never stolen.
+ */
+export function shouldClaimToastVerticalSwipe(dx: number, dy: number): boolean {
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)) return false;
+  const absDy = Math.abs(dy);
+  const absDx = Math.abs(dx);
+  return (
+    absDy >= TOAST_SWIPE_ACTIVATE_DY && absDy > absDx * SWIPE_DIRECTION_RATIO
+  );
+}
