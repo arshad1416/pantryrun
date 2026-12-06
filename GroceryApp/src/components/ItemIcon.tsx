@@ -8,6 +8,7 @@ import React from 'react';
 import { View, Text, Image, StyleSheet } from 'react-native';
 import { iconSourceForItem } from '../data/itemIcons';
 import { emojiForItem } from '../pricing/emoji-map';
+import { fonts } from './typography';
 
 export const ITEM_ICON_TILE_SIZE = 44;
 
@@ -42,5 +43,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   image: { width: 34, height: 34 },
-  emoji: { fontSize: 24 },
+  emoji: { fontFamily: fonts.regular, fontSize: 24 },
 });

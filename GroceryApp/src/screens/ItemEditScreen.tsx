@@ -31,6 +31,7 @@ import { canHydrateField, createSubmitGate, dirtyItemChanges, requireEditTarget,
 import { storeIdFromName } from '../pricing/live-prices';
 import { brandSuggestions, getItemBrand, setItemBrand } from '../pricing/item-brand';
 import { useBrandPreferenceStore } from '../pricing/brand-preferences';
+import { fonts } from '../components/typography';
 
 // ─── Props ──────────────────────────────────────────────────────────────────
 
@@ -519,16 +520,17 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 16,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     color: '#333',
   },
   cancelText: {
+    fontFamily: fonts.regular,
     fontSize: 16,
     color: '#666',
   },
   saveText: {
     fontSize: 16,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     color: '#4CAF50',
   },
   section: {
@@ -546,7 +548,7 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 13,
     color: '#666',
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     marginBottom: 8,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
@@ -556,6 +558,7 @@ const styles = StyleSheet.create({
     borderColor: '#ddd',
     borderRadius: 8,
     padding: 12,
+    fontFamily: fonts.regular,
     fontSize: 16,
     color: '#333',
     backgroundColor: '#fafafa',
@@ -576,7 +579,7 @@ const styles = StyleSheet.create({
   qtyButtonText: {
     fontSize: 20,
     color: '#333',
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   qtyInput: {
     width: 60,
@@ -584,6 +587,7 @@ const styles = StyleSheet.create({
     borderColor: '#ddd',
     borderRadius: 8,
     padding: 8,
+    fontFamily: fonts.regular,
     fontSize: 18,
     textAlign: 'center',
     color: '#333',
@@ -600,10 +604,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#fafafa',
   },
   pickerButtonText: {
+    fontFamily: fonts.regular,
     fontSize: 15,
     color: '#333',
   },
   pickerArrow: {
+    fontFamily: fonts.regular,
     fontSize: 12,
     color: '#999',
   },
@@ -611,6 +617,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   brandHint: {
+    fontFamily: fonts.regular,
     fontSize: 12,
     color: '#666',
     marginTop: 6,
@@ -634,12 +641,13 @@ const styles = StyleSheet.create({
     borderColor: '#4CAF50',
   },
   unitChipText: {
+    fontFamily: fonts.regular,
     fontSize: 13,
     color: '#555',
   },
   unitChipTextActive: {
     color: '#fff',
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   customUnitInput: {
     borderWidth: 1,
@@ -647,6 +655,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     paddingHorizontal: 12,
     paddingVertical: 6,
+    fontFamily: fonts.regular,
     fontSize: 13,
     color: '#333',
     backgroundColor: '#fafafa',
@@ -670,18 +679,20 @@ const styles = StyleSheet.create({
     borderColor: '#4CAF50',
   },
   categoryChipText: {
+    fontFamily: fonts.regular,
     fontSize: 13,
     color: '#555',
   },
   categoryChipTextActive: {
     color: '#fff',
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   notesInput: {
     borderWidth: 1,
     borderColor: '#ddd',
     borderRadius: 8,
     padding: 12,
+    fontFamily: fonts.regular,
     fontSize: 14,
     color: '#333',
     backgroundColor: '#fafafa',
@@ -699,20 +710,22 @@ const styles = StyleSheet.create({
   deleteText: {
     fontSize: 15,
     color: '#f44336',
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   priceValue: {
     fontSize: 22,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: '#333',
     marginBottom: 4,
   },
   priceMeta: {
+    fontFamily: fonts.regular,
     fontSize: 12,
     color: '#999',
     marginBottom: 8,
   },
   priceEmpty: {
+    fontFamily: fonts.regular,
     fontSize: 13,
     color: '#999',
     fontStyle: 'italic',
@@ -729,7 +742,7 @@ const styles = StyleSheet.create({
   logPriceBtnText: {
     color: '#fff',
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   priceForm: {
     marginTop: 12,
@@ -740,6 +753,7 @@ const styles = StyleSheet.create({
     borderColor: '#ddd',
     borderRadius: 8,
     padding: 10,
+    fontFamily: fonts.regular,
     fontSize: 14,
     color: '#333',
     backgroundColor: '#fafafa',
@@ -753,6 +767,6 @@ const styles = StyleSheet.create({
   submitPriceBtnText: {
     color: '#fff',
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
 });

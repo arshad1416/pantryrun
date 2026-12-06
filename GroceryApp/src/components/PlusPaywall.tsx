@@ -49,6 +49,7 @@ import {
   TERMS_OF_USE_URL,
   PRIVACY_POLICY_URL,
 } from '../config/plus-paywall';
+import { fonts } from './typography';
 
 /** "$14.99/year" from the store once loaded, the fallback until then. */
 export function usePlusPriceLabel(): string {
@@ -259,16 +260,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   icon: {
+    fontFamily: fonts.regular,
     fontSize: 44,
     marginBottom: 8,
   },
   title: {
     fontSize: 22,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     marginBottom: 8,
     textAlign: 'center',
   },
   body: {
+    fontFamily: fonts.regular,
     fontSize: 14,
     lineHeight: 20,
     textAlign: 'center',
@@ -283,7 +286,7 @@ const styles = StyleSheet.create({
   featureItem: {
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: '500',
+    fontFamily: fonts.semibold,
   },
   plan: {
     width: '100%',
@@ -295,7 +298,7 @@ const styles = StyleSheet.create({
   },
   planName: {
     fontSize: 16,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     marginBottom: 4,
     textAlign: 'center',
   },
@@ -305,22 +308,24 @@ const styles = StyleSheet.create({
   },
   price: {
     fontSize: 28,
-    fontWeight: '800',
+    fontFamily: fonts.extrabold,
   },
   period: {
+    fontFamily: fonts.regular,
     fontSize: 16,
   },
   priceSpinner: {
     marginLeft: 8,
   },
   planNote: {
+    fontFamily: fonts.regular,
     fontSize: 12,
     marginTop: 4,
     textAlign: 'center',
   },
   active: {
     fontSize: 15,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     marginBottom: 12,
     textAlign: 'center',
   },
@@ -332,6 +337,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   pendingText: {
+    fontFamily: fonts.regular,
     fontSize: 13,
     lineHeight: 18,
   },
@@ -346,7 +352,7 @@ const styles = StyleSheet.create({
   },
   primaryButtonText: {
     fontSize: 16,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
   secondaryButton: {
     width: '100%',
@@ -360,12 +366,13 @@ const styles = StyleSheet.create({
   },
   secondaryButtonText: {
     fontSize: 15,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   disabled: {
     opacity: 0.5,
   },
   terms: {
+    fontFamily: fonts.regular,
     fontSize: 12,
     lineHeight: 17,
     marginBottom: 8,
@@ -374,7 +381,7 @@ const styles = StyleSheet.create({
   },
   link: {
     fontSize: 13,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     textDecorationLine: 'underline',
     paddingVertical: 6,
   },
@@ -392,6 +399,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   closeLinkText: {
+    fontFamily: fonts.regular,
     fontSize: 14,
   },
 });

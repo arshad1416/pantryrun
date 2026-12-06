@@ -5,8 +5,8 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useActiveTheme } from '../state/useThemeStore';
-import { themeColors, getCategoryColor } from './groceryTheme';
-import { listRowPalette } from './listRowTheme';
+import { themeColors } from './groceryTheme';
+import { fonts } from './typography';
 
 interface CategoryHeaderProps {
   category: string;
@@ -18,21 +18,18 @@ export default function CategoryHeader({ category, count, subtotal }: CategoryHe
   const activeTheme = useActiveTheme();
   const isDark = activeTheme === 'dark';
   const theme = isDark ? themeColors.dark : themeColors.light;
-  const palette = listRowPalette(isDark);
-  const color = getCategoryColor(category);
   const name = category.charAt(0).toUpperCase() + category.slice(1);
 
   return (
     <View
-      style={styles.categoryHeader}
+      style={[styles.categoryHeader, { backgroundColor: theme.sectionBg }]}
       accessibilityRole="header"
       accessibilityLabel={`${name}, ${count} ${count === 1 ? 'item' : 'items'}`}
     >
-      <View style={[styles.categoryMark, { backgroundColor: color }]} />
-      <Text style={[styles.categoryTitle, { color: palette.text }]}>{name}</Text>
+      <Text style={[styles.categoryTitle, { color: theme.title }]}>{name}</Text>
       <View style={styles.trailing}>
         {subtotal !== undefined && (
-          <Text style={[styles.subtotal, { color: palette.action }]}>
+          <Text style={[styles.subtotal, { color: theme.primary }]}>
             Subtotal: ${subtotal.toFixed(2)}
           </Text>
         )}
@@ -47,19 +44,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: 48,
-    paddingHorizontal: 20,
-    marginTop: 8,
+    paddingHorizontal: 18,
+    marginHorizontal: 12,
+    marginTop: 12,
+    marginBottom: 6,
+    borderRadius: 16,
     gap: 10,
-  },
-  categoryMark: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
   },
   categoryTitle: {
     flex: 1,
-    fontSize: 17,
-    fontWeight: '700',
+    fontSize: 20,
+    fontFamily: fonts.extrabold,
   },
   trailing: {
     flexDirection: 'row',
@@ -68,10 +63,10 @@ const styles = StyleSheet.create({
   },
   subtotal: {
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   categoryCount: {
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
 });

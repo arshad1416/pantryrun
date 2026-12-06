@@ -8,6 +8,7 @@ import { View, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useActiveTheme } from '../state/useThemeStore';
 import { themeColors } from './groceryTheme';
+import { fonts } from './typography';
 
 interface SearchBarProps {
   value: string;
@@ -28,21 +29,21 @@ export default function SearchBar({ value, onChangeText, placeholder, autoFocus,
       style={[
         styles.container,
         {
-          backgroundColor: isDark ? 'rgba(255, 255, 255, 0.06)' : '#F5F0E8',
-          borderColor: isDark ? 'rgba(0, 230, 118, 0.1)' : 'rgba(0, 0, 0, 0.06)',
+          backgroundColor: theme.cardBg,
+          borderColor: theme.border,
         },
       ]}
     >
       <Ionicons
         name="search"
         size={18}
-        color={isDark ? '#5A6B78' : '#9CA89E'}
+        color={theme.secondaryText}
         style={styles.searchIcon}
       />
       <TextInput
         style={[styles.input, { color: theme.text }]}
         placeholder={placeholder ?? 'Search groceries...'}
-        placeholderTextColor={isDark ? '#5A6B78' : '#9CA89E'}
+        placeholderTextColor={theme.secondaryText}
         value={value}
         onChangeText={onChangeText}
         autoCapitalize="none"
@@ -62,7 +63,7 @@ export default function SearchBar({ value, onChangeText, placeholder, autoFocus,
           accessibilityRole="button"
           accessibilityLabel="Close search"
         >
-          <Ionicons name="close" size={20} color={isDark ? '#5A6B78' : '#9CA89E'} />
+          <Ionicons name="close" size={20} color={theme.secondaryText} />
         </TouchableOpacity>
       ) : value.length > 0 && (
         <TouchableOpacity
@@ -70,7 +71,7 @@ export default function SearchBar({ value, onChangeText, placeholder, autoFocus,
           onPress={() => onChangeText('')}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Ionicons name="close-circle" size={18} color={isDark ? '#5A6B78' : '#9CA89E'} />
+          <Ionicons name="close-circle" size={18} color={theme.secondaryText} />
         </TouchableOpacity>
       )}
     </View>
@@ -93,6 +94,7 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     paddingVertical: 12,
+    fontFamily: fonts.regular,
     fontSize: 15,
   },
   clearBtn: {

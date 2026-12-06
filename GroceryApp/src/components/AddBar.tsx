@@ -8,6 +8,7 @@ import { View, Text, TouchableOpacity, Pressable, StyleSheet } from 'react-nativ
 import { Ionicons } from '@expo/vector-icons';
 import { useActiveTheme } from '../state/useThemeStore';
 import { themeColors } from './groceryTheme';
+import { fonts } from './typography';
 
 export const ADD_BAR_HEIGHT = 52;
 /** Vertical gap above and below the bar. */
@@ -29,7 +30,7 @@ export default function AddBar({ onPress, onVoicePress }: AddBarProps) {
     <View
       style={[
         styles.bar,
-        { backgroundColor: theme.cardBg, borderColor: theme.border },
+        { backgroundColor: theme.cardBg, borderColor: theme.sectionBg },
       ]}
     >
       <Pressable
@@ -48,7 +49,7 @@ export default function AddBar({ onPress, onVoicePress }: AddBarProps) {
         accessibilityRole="button"
         accessibilityLabel="Add by voice"
       >
-        <Ionicons name="mic" size={22} color={isDark ? '#0B0F12' : '#FFFFFF'} />
+        <Ionicons name="mic" size={22} color={theme.onPrimary} />
       </TouchableOpacity>
     </View>
   );
@@ -74,6 +75,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   placeholder: {
+    fontFamily: fonts.regular,
     fontSize: 16,
   },
   micBtn: {

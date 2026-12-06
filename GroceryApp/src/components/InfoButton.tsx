@@ -8,6 +8,7 @@ import { Alert, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { SETTINGS_HELP, type SettingsHelpKey } from '../content/settingsHelp';
 import { useActiveTheme } from '../state/useThemeStore';
 import { themeColors } from './groceryTheme';
+import { fonts } from './typography';
 
 interface InfoButtonProps {
   helpKey: SettingsHelpKey;
@@ -46,7 +47,7 @@ const styles = StyleSheet.create({
   },
   glyph: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     fontStyle: 'italic',
     lineHeight: 16,
   },

@@ -6,6 +6,7 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useActiveTheme } from '../state/useThemeStore';
 import { themeColors } from './groceryTheme';
+import { fonts } from './typography';
 
 interface GotItHeaderProps {
   count: number;
@@ -66,12 +67,12 @@ const styles = StyleSheet.create({
   gotItIcon: {
     fontSize: 16,
     color: '#4CAF50',
-    fontWeight: 'bold',
+    fontFamily: fonts.bold,
   },
   gotItTitle: {
     fontSize: 15,
     color: '#2E7D32',
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
   gotItHeaderRight: {
     flexDirection: 'row',
@@ -81,9 +82,10 @@ const styles = StyleSheet.create({
   gotItCount: {
     fontSize: 13,
     color: '#558B2F',
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   gotItChevron: {
+    fontFamily: fonts.regular,
     fontSize: 12,
     color: '#558B2F',
   },

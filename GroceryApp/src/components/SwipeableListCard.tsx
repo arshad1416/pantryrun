@@ -30,6 +30,7 @@ import {
 } from 'react-native';
 import { useActiveTheme } from '../state/useThemeStore';
 import { themeColors } from './groceryTheme';
+import { fonts } from './typography';
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
@@ -240,7 +241,7 @@ const styles = StyleSheet.create({
   deletePanelText: {
     color: '#FFFFFF',
     fontSize: 14,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
   cardTouchable: {
     width: '100%',
@@ -253,13 +254,15 @@ const styles = StyleSheet.create({
   },
   cardName: {
     fontSize: 16,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   cardDesc: {
+    fontFamily: fonts.regular,
     fontSize: 13,
     marginTop: 2,
   },
   cardStore: {
+    fontFamily: fonts.regular,
     fontSize: 12,
     marginTop: 2,
   },
@@ -276,10 +279,10 @@ const styles = StyleSheet.create({
   shareBtnText: {
     color: '#FFFFFF',
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
   cardArrow: {
     fontSize: 20,
-    fontWeight: '300',
+    fontFamily: fonts.regular,
   },
 });

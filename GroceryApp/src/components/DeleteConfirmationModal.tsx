@@ -14,6 +14,7 @@ import {
   StyleSheet,
   TouchableWithoutFeedback,
 } from 'react-native';
+import { fonts } from './typography';
 
 // ─── Props ──────────────────────────────────────────────────────────────────
 
@@ -117,13 +118,14 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 17,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     textAlign: 'center',
     paddingTop: 20,
     paddingHorizontal: 20,
     marginBottom: 6,
   },
   body: {
+    fontFamily: fonts.regular,
     fontSize: 13,
     textAlign: 'center',
     paddingHorizontal: 20,
@@ -150,10 +152,11 @@ const styles = StyleSheet.create({
     width: StyleSheet.hairlineWidth,
   },
   buttonText: {
+    fontFamily: fonts.regular,
     fontSize: 17,
   },
   deleteButtonText: {
     color: '#EF4444',
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
 });

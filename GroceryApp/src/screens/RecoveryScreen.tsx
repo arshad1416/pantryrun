@@ -33,6 +33,7 @@ import { confirmKeyReplacement } from './confirmKeyReplacement';
 import { updateSettings } from '../config/settings';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/deepLinks';
+import { fonts } from '../components/typography';
 
 // ─── Props ──────────────────────────────────────────────────────────────────
 
@@ -466,12 +467,13 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     marginTop: 12,
+    fontFamily: fonts.regular,
     fontSize: 16,
     color: '#666',
   },
   title: {
     fontSize: 28,
-    fontWeight: 'bold',
+    fontFamily: fonts.bold,
     color: '#333',
     padding: 20,
     paddingBottom: 8,
@@ -490,7 +492,7 @@ const styles = StyleSheet.create({
   backText: {
     fontSize: 16,
     color: '#4CAF50',
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   section: {
     margin: 12,
@@ -506,17 +508,19 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 16,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     color: '#333',
     marginBottom: 8,
   },
   sectionDescription: {
+    fontFamily: fonts.regular,
     fontSize: 13,
     color: '#666',
     marginBottom: 12,
     lineHeight: 18,
   },
   warningText: {
+    fontFamily: fonts.regular,
     fontSize: 13,
     color: '#f44336',
     lineHeight: 18,
@@ -543,7 +547,7 @@ const styles = StyleSheet.create({
   },
   wordNumber: {
     fontSize: 13,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     color: '#FF9800',
     width: 24,
   },
@@ -565,7 +569,7 @@ const styles = StyleSheet.create({
   copyButtonText: {
     fontSize: 14,
     color: '#555',
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   confirmButton: {
     backgroundColor: '#4CAF50',
@@ -576,7 +580,7 @@ const styles = StyleSheet.create({
   confirmButtonText: {
     color: '#fff',
     fontSize: 16,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
   confirmedContainer: {
     backgroundColor: '#e8f5e9',
@@ -587,7 +591,7 @@ const styles = StyleSheet.create({
   confirmedText: {
     fontSize: 14,
     color: '#2E7D32',
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   supportLink: {
     minHeight: 48,
@@ -596,10 +600,11 @@ const styles = StyleSheet.create({
   supportLinkText: {
     fontSize: 15,
     color: '#2E7D32',
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     textDecorationLine: 'underline',
   },
   helpText: {
+    fontFamily: fonts.regular,
     fontSize: 13,
     color: '#666',
     lineHeight: 20,
@@ -621,6 +626,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff5f5',
   },
   errorText: {
+    fontFamily: fonts.regular,
     fontSize: 12,
     color: '#f44336',
     marginTop: 6,
@@ -636,7 +642,7 @@ const styles = StyleSheet.create({
   pasteButtonText: {
     color: '#fff',
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   recoverButton: {
     backgroundColor: '#FF9800',
@@ -651,7 +657,7 @@ const styles = StyleSheet.create({
   recoverButtonText: {
     color: '#fff',
     fontSize: 16,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
   bottomSpacer: {
     height: 40,

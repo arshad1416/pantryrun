@@ -7,6 +7,7 @@ import React from 'react';
 import { TouchableOpacity, Text, StyleSheet } from 'react-native';
 import { useActiveTheme } from '../state/useThemeStore';
 import { themeColors } from './groceryTheme';
+import { fonts, fontFor } from './typography';
 
 interface CategoryPillProps {
   label: string;
@@ -25,12 +26,10 @@ export default function CategoryPill({ label, isActive, onPress }: CategoryPillP
         styles.pill,
         isActive
           ? {
-              backgroundColor: isDark ? '#00E676' : '#7CB342',
+              backgroundColor: theme.primary,
             }
           : {
-              backgroundColor: isDark ? 'rgba(0, 230, 118, 0.1)' : '#F5F0E8',
-              borderWidth: 1,
-              borderColor: isDark ? 'rgba(0, 230, 118, 0.15)' : 'rgba(0, 0, 0, 0.06)',
+              backgroundColor: theme.chipBg,
             },
       ]}
       onPress={onPress}
@@ -40,14 +39,8 @@ export default function CategoryPill({ label, isActive, onPress }: CategoryPillP
         style={[
           styles.label,
           {
-            color: isActive
-              ? isDark
-                ? '#0B0F12'
-                : '#FFFFFF'
-              : isDark
-                ? '#00E676'
-                : '#6B7B6F',
-            fontWeight: isActive ? '600' : '400',
+            color: isActive ? theme.onPrimary : theme.text,
+            fontFamily: fontFor(isActive ? '600' : '400'),
           },
         ]}
       >
@@ -66,6 +59,6 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 13,
-    fontWeight: '500',
+    fontFamily: fonts.semibold,
   },
 });

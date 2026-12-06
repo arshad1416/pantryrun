@@ -7,6 +7,7 @@ import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-nati
 import { useActiveTheme } from '../state/useThemeStore';
 import { themeColors } from './groceryTheme';
 import { StoreLogo } from '../pricing/store-branding';
+import { fonts } from './typography';
 
 export interface StoreTotal {
   storeId: string;
@@ -139,7 +140,7 @@ const styles = StyleSheet.create({
   storeTotalPillText: {
     fontSize: 12,
     color: '#555',
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   storeTotalBadge: {
     backgroundColor: '#f0f0f0',
@@ -150,6 +151,6 @@ const styles = StyleSheet.create({
   storeTotalBadgeText: {
     fontSize: 11,
     color: '#333',
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
 });

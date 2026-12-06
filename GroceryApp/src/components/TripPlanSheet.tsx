@@ -37,6 +37,7 @@ interface TripPlanSheetProps {
 }
 
 import { themeColors } from './groceryTheme';
+import { fonts } from './typography';
 
 export default function TripPlanSheet({
   visible,
@@ -144,7 +145,7 @@ export default function TripPlanSheet({
                     <Text style={[styles.stopStore, { color: theme.primary, marginLeft: 6 }]}>
                       {stop.storeName}
                     </Text>
-                    <Text style={{ fontSize: 14, marginLeft: 4, color: theme.primary }}>📍</Text>
+                    <Text style={{ fontFamily: fonts.regular, fontSize: 14, marginLeft: 4, color: theme.primary }}>📍</Text>
                   </TouchableOpacity>
                 </View>
 
@@ -312,9 +313,10 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 18,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
   headerSubtitle: {
+    fontFamily: fonts.regular,
     fontSize: 13,
     marginTop: 2,
   },
@@ -323,7 +325,7 @@ const styles = StyleSheet.create({
   },
   closeText: {
     fontSize: 18,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   body: {
     flex: 1,
@@ -348,13 +350,13 @@ const styles = StyleSheet.create({
   },
   stopLabel: {
     fontSize: 11,
-    fontWeight: '800',
+    fontFamily: fonts.extrabold,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   stopStore: {
     fontSize: 15,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     flex: 1,
   },
   itemRow: {
@@ -369,15 +371,17 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   itemName: {
+    fontFamily: fonts.regular,
     fontSize: 13,
   },
   itemEvidence: {
+    fontFamily: fonts.regular,
     fontSize: 11,
     marginTop: 1,
   },
   itemPrice: {
     fontSize: 13,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     fontVariant: ['tabular-nums'],
   },
   subtotalRow: {
@@ -390,11 +394,11 @@ const styles = StyleSheet.create({
   },
   subtotalLabel: {
     fontSize: 12,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   subtotalValue: {
     fontSize: 14,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     fontVariant: ['tabular-nums'],
   },
   unassignedCard: {
@@ -405,10 +409,11 @@ const styles = StyleSheet.create({
   },
   unassignedTitle: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     marginBottom: 6,
   },
   unassignedItem: {
+    fontFamily: fonts.regular,
     fontSize: 12,
     lineHeight: 18,
   },
@@ -425,11 +430,11 @@ const styles = StyleSheet.create({
   },
   totalLabel: {
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   totalValue: {
     fontSize: 20,
-    fontWeight: '800',
+    fontFamily: fonts.extrabold,
     fontVariant: ['tabular-nums'],
   },
   savingsRow: {
@@ -442,11 +447,11 @@ const styles = StyleSheet.create({
   },
   savingsLabel: {
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   savingsValue: {
     fontSize: 16,
-    fontWeight: '800',
+    fontFamily: fonts.extrabold,
     fontVariant: ['tabular-nums'],
   },
   doneBtn: {
@@ -460,7 +465,7 @@ const styles = StyleSheet.create({
   doneText: {
     color: '#FFFFFF',
     fontSize: 16,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
   handleContainer: {
     alignItems: 'center',

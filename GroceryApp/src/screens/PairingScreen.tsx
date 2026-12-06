@@ -28,6 +28,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/deepLinks';
 
 import CameraScanner from '../components/CameraScanner';
+import { fonts } from '../components/typography';
 
 // ─── Props ──────────────────────────────────────────────────────────────────
 
@@ -481,7 +482,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 28,
-    fontWeight: 'bold',
+    fontFamily: fonts.bold,
     color: '#333',
     padding: 20,
     paddingBottom: 8,
@@ -500,11 +501,12 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 16,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     color: '#333',
     marginBottom: 8,
   },
   sectionDescription: {
+    fontFamily: fonts.regular,
     fontSize: 13,
     color: '#666',
     marginBottom: 12,
@@ -530,6 +532,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   scannerText: {
+    fontFamily: fonts.regular,
     fontSize: 13,
     color: '#666',
     marginTop: 8,
@@ -543,7 +546,7 @@ const styles = StyleSheet.create({
   scanButtonText: {
     color: '#fff',
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   cancelButton: {
     marginTop: 8,
@@ -552,12 +555,14 @@ const styles = StyleSheet.create({
   },
   cancelText: {
     color: '#f44336',
+    fontFamily: fonts.regular,
     fontSize: 14,
   },
   inputRow: {
     marginBottom: 12,
   },
   inputLabel: {
+    fontFamily: fonts.regular,
     fontSize: 13,
     color: '#666',
     marginBottom: 4,
@@ -567,6 +572,7 @@ const styles = StyleSheet.create({
     borderColor: '#ddd',
     borderRadius: 8,
     padding: 10,
+    fontFamily: fonts.regular,
     fontSize: 14,
     color: '#333',
     backgroundColor: '#fafafa',
@@ -587,7 +593,7 @@ const styles = StyleSheet.create({
   testButtonText: {
     color: '#fff',
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   statusRow: {
     flexDirection: 'row',
@@ -604,17 +610,18 @@ const styles = StyleSheet.create({
   statusIcon: {
     color: '#fff',
     fontSize: 18,
-    fontWeight: 'bold',
+    fontFamily: fonts.bold,
   },
   statusInfo: {
     flex: 1,
   },
   statusLabel: {
     fontSize: 16,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     color: '#333',
   },
   statusMessage: {
+    fontFamily: fonts.regular,
     fontSize: 13,
     color: '#666',
     marginTop: 2,
@@ -626,6 +633,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   parsedLabel: {
+    fontFamily: fonts.regular,
     fontSize: 11,
     color: '#999',
     marginTop: 6,
@@ -655,7 +663,7 @@ const styles = StyleSheet.create({
   backText: {
     fontSize: 16,
     color: '#4CAF50',
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   recoverButton: {
     backgroundColor: '#FF9800',
@@ -668,6 +676,6 @@ const styles = StyleSheet.create({
   recoverButtonText: {
     color: '#fff',
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
 });

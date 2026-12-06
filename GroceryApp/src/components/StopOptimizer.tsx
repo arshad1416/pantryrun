@@ -20,6 +20,7 @@ import { useActiveTheme } from '../state/useThemeStore';
 import MaxStopsStepper from './MaxStopsStepper';
 import TripPlanSheet from './TripPlanSheet';
 import { themeColors } from './groceryTheme';
+import { fonts } from './typography';
 
 export type ShoppingDay = 'today' | 'tomorrow' | 'week';
 
@@ -342,7 +343,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   savingBadgeHeader: {
     marginLeft: 8,
@@ -352,9 +353,10 @@ const styles = StyleSheet.create({
   },
   savingBadgeTextHeader: {
     fontSize: 10,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
   chevron: {
+    fontFamily: fonts.regular,
     fontSize: 10,
   },
   body: {
@@ -386,26 +388,28 @@ const styles = StyleSheet.create({
   },
   bestValueText: {
     fontSize: 8,
-    fontWeight: '900',
+    fontFamily: fonts.extrabold,
   },
   cardTitle: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     letterSpacing: 0.5,
     marginBottom: 4,
   },
   cardTotal: {
+    fontFamily: fonts.regular,
     fontSize: 13,
     marginBottom: 4,
   },
   cardStores: {
+    fontFamily: fonts.regular,
     fontSize: 11,
     lineHeight: 14,
     marginBottom: 6,
     flex: 1,
   },
   bold: {
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
   savingsBadge: {
     paddingHorizontal: 6,
@@ -415,7 +419,7 @@ const styles = StyleSheet.create({
   },
   savingsText: {
     fontSize: 10,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
   planSection: {
     alignItems: 'center',
@@ -425,6 +429,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   notice: {
+    fontFamily: fonts.regular,
     fontSize: 12,
     lineHeight: 16,
     paddingHorizontal: 14,
@@ -444,11 +449,11 @@ const styles = StyleSheet.create({
   },
   chipText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   planLabel: {
     fontSize: 12,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   planButton: {
     paddingVertical: 10,
@@ -460,6 +465,6 @@ const styles = StyleSheet.create({
   planButtonText: {
     color: '#FFFFFF',
     fontSize: 14,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
 });

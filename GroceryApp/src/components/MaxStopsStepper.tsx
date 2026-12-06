@@ -17,6 +17,7 @@ interface MaxStopsStepperProps {
 }
 
 import { themeColors } from './groceryTheme';
+import { fonts } from './typography';
 
 export default function MaxStopsStepper({
   value,
@@ -114,7 +115,7 @@ const styles = StyleSheet.create({
   },
   buttonText: {
     fontSize: 18,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     lineHeight: 20,
   },
   step: {
@@ -127,6 +128,6 @@ const styles = StyleSheet.create({
   },
   stepText: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
 });

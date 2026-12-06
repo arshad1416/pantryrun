@@ -94,6 +94,7 @@ const QUICK_ITEMS: Record<string, QuickItem[]> = Object.fromEntries(
 const CATEGORY_TABS = [...BUILT_IN_CATEGORIES];
 
 import { themeColors } from '../components/groceryTheme';
+import { fonts, fontFor } from '../components/typography';
 
 // ─── Main Component ─────────────────────────────────────────────────────────
 
@@ -588,7 +589,7 @@ export default function AddItemSheet({
                     styles.tabText,
                     {
                       color: activeTab === cat ? theme.tabActiveText : theme.tabInactiveText,
-                      fontWeight: activeTab === cat ? '600' : '500',
+                      fontFamily: fontFor(activeTab === cat ? '600' : '500'),
                     },
                   ]}
                 >
@@ -707,7 +708,7 @@ export default function AddItemSheet({
                   Scanned: {scanResult.product.productName}
                   {scanResult.product.brand ? ` (${scanResult.product.brand})` : ''}
                 </Text>
-                <Text style={[styles.voiceResultText, { color: theme.secondaryText, fontSize: 12, marginTop: 2 }]}>
+                <Text style={[styles.voiceResultText, { color: theme.secondaryText, fontFamily: fonts.regular, fontSize: 12, marginTop: 2 }]}>
                   from {scanResult.product.source.replace(/_/g, ' ')}
                 </Text>
               </View>
@@ -839,11 +840,11 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 18,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
   closeText: {
     fontSize: 16,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   scroll: {
     flex: 1,
@@ -853,7 +854,7 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     fontSize: 11,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 8,
@@ -874,6 +875,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 8,
     padding: 10,
+    fontFamily: fonts.regular,
     fontSize: 15,
     height: 44,
   },
@@ -885,7 +887,7 @@ const styles = StyleSheet.create({
   },
   inputLabel: {
     fontSize: 10,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     letterSpacing: 0.5,
     marginBottom: 6,
   },
@@ -905,13 +907,13 @@ const styles = StyleSheet.create({
   },
   qtyBtnText: {
     fontSize: 18,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   customQtyInputText: {
     flex: 1,
     height: '100%',
     fontSize: 15,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     padding: 0,
   },
   customUnitInput: {
@@ -919,6 +921,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingHorizontal: 12,
     height: 44,
+    fontFamily: fonts.regular,
     fontSize: 15,
   },
   addBtn: {
@@ -932,7 +935,7 @@ const styles = StyleSheet.create({
   },
   addBtnText: {
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   tabScroll: {
     marginBottom: 8,
@@ -948,6 +951,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   tabText: {
+    fontFamily: fonts.regular,
     fontSize: 13,
   },
   quickGrid: {
@@ -970,10 +974,11 @@ const styles = StyleSheet.create({
   },
   quickName: {
     fontSize: 13,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     marginBottom: 2,
   },
   quickMeta: {
+    fontFamily: fonts.regular,
     fontSize: 11,
   },
   voiceSection: {
@@ -999,7 +1004,7 @@ const styles = StyleSheet.create({
   },
   importBtnText: {
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   voiceBtnDisabled: {
     flex: 1,
@@ -1013,12 +1018,12 @@ const styles = StyleSheet.create({
   },
   voiceBtnText: {
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     color: '#fff',
   },
   voiceBadge: {
     fontSize: 10,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     textTransform: 'uppercase',
   },
   voiceResult: {
@@ -1028,7 +1033,7 @@ const styles = StyleSheet.create({
   },
   voiceResultText: {
     fontSize: 13,
-    fontWeight: '500',
+    fontFamily: fonts.semibold,
   },
   // ── Voice Modal (Android) ─────────────────────────────────────────────
   voiceOverlay: {
@@ -1050,10 +1055,11 @@ const styles = StyleSheet.create({
   },
   voiceDialogTitle: {
     fontSize: 18,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     marginBottom: 8,
   },
   voiceDialogHint: {
+    fontFamily: fonts.regular,
     fontSize: 13,
     marginBottom: 12,
     lineHeight: 18,
@@ -1063,6 +1069,7 @@ const styles = StyleSheet.create({
     borderColor: '#ddd',
     borderRadius: 10,
     padding: 12,
+    fontFamily: fonts.regular,
     fontSize: 15,
     minHeight: 80,
     textAlignVertical: 'top',
@@ -1080,7 +1087,7 @@ const styles = StyleSheet.create({
   },
   voiceDialogCancelText: {
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   voiceDialogParse: {
     paddingVertical: 10,
@@ -1093,6 +1100,6 @@ const styles = StyleSheet.create({
   voiceDialogParseText: {
     fontSize: 14,
     color: '#fff',
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
 });

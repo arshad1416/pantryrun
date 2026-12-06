@@ -30,6 +30,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/deepLinks';
 
 import { themeColors } from '../components/groceryTheme';
+import { fonts } from '../components/typography';
 
 // ─── Section Component ───────────────────────────────────────────────────────
 
@@ -323,13 +324,13 @@ export default function PrivacyScreen({ navigation }: Props) {
         </Text>
         <View style={styles.bulletList}>
           <Text style={[styles.bulletItem, { color: theme.secondaryText }]}>
-            • <Text style={{ fontWeight: '600', color: theme.text }}>Delete local data:</Text> Settings → Delete All Data. Some secure-storage entries may remain after deletion or uninstalling. Copies on other family devices or your relay are not erased.
+            • <Text style={{ fontFamily: fonts.semibold, color: theme.text }}>Delete local data:</Text> Settings → Delete All Data. Some secure-storage entries may remain after deletion or uninstalling. Copies on other family devices or your relay are not erased.
           </Text>
           <Text style={[styles.bulletItem, { color: theme.secondaryText }]}>
-            • <Text style={{ fontWeight: '600', color: theme.text }}>Clear price data:</Text> Settings → Pricing → Clear Local Prices
+            • <Text style={{ fontFamily: fonts.semibold, color: theme.text }}>Clear price data:</Text> Settings → Pricing → Clear Local Prices
           </Text>
           <Text style={[styles.bulletItem, { color: theme.secondaryText }]}>
-            • <Text style={{ fontWeight: '600', color: theme.text }}>Leave family:</Text> Unpair your device — the relay's encrypted copies expire automatically within 30 days
+            • <Text style={{ fontFamily: fonts.semibold, color: theme.text }}>Leave family:</Text> Unpair your device — the relay's encrypted copies expire automatically within 30 days
           </Text>
         </View>
       </Section>
@@ -375,6 +376,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   loadingText: {
+    fontFamily: fonts.regular,
     fontSize: 16,
     textAlign: 'center',
     marginTop: 40,
@@ -392,13 +394,14 @@ const styles = StyleSheet.create({
   },
   backText: {
     fontSize: 16,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   title: {
     fontSize: 28,
-    fontWeight: 'bold',
+    fontFamily: fonts.bold,
   },
   tagline: {
+    fontFamily: fonts.regular,
     fontSize: 14,
     paddingHorizontal: 20,
     paddingBottom: 12,
@@ -417,7 +420,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 16,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     marginBottom: 12,
   },
   infoRow: {
@@ -426,6 +429,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   infoIcon: {
+    fontFamily: fonts.regular,
     fontSize: 20,
     marginRight: 12,
     marginTop: 1,
@@ -435,10 +439,11 @@ const styles = StyleSheet.create({
   },
   infoLabel: {
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     marginBottom: 2,
   },
   infoDescription: {
+    fontFamily: fonts.regular,
     fontSize: 13,
     lineHeight: 18,
   },
@@ -454,9 +459,10 @@ const styles = StyleSheet.create({
   },
   toggleLabel: {
     fontSize: 15,
-    fontWeight: '500',
+    fontFamily: fonts.semibold,
   },
   toggleDescription: {
+    fontFamily: fonts.regular,
     fontSize: 12,
     lineHeight: 16,
     marginTop: 2,
@@ -471,13 +477,14 @@ const styles = StyleSheet.create({
   linkLabel: {
     flex: 1,
     fontSize: 15,
-    fontWeight: '500',
+    fontFamily: fonts.semibold,
   },
   linkArrow: {
     fontSize: 20,
-    fontWeight: '300',
+    fontFamily: fonts.regular,
   },
   bodyText: {
+    fontFamily: fonts.regular,
     fontSize: 14,
     lineHeight: 20,
     marginBottom: 10,
@@ -486,6 +493,7 @@ const styles = StyleSheet.create({
     paddingLeft: 4,
   },
   bulletItem: {
+    fontFamily: fonts.regular,
     fontSize: 13,
     lineHeight: 20,
     marginBottom: 6,
@@ -495,6 +503,7 @@ const styles = StyleSheet.create({
     paddingTop: 16,
   },
   versionText: {
+    fontFamily: fonts.regular,
     fontSize: 12,
   },
   bottomSpacer: {

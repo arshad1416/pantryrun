@@ -1,14 +1,15 @@
 /**
- * StoreCard — Horizontal scroll card for store selection.
- * Shows store name, the total for the items this store can supply, and how
- * many of the basket's items that total covers. Selected card has green
- * glow/highlight. No logo: the strip stays compact.
+ * StoreCard — a slim store chip for the list screen's store row, as in the
+ * "This week" mockup: "Walmart $66.85", with "Cheapest:" on the lowest full
+ * total. A store missing some items shows how many it covers. The selected
+ * chip turns deep green.
  */
 
 import React from 'react';
-import { TouchableOpacity, Text, StyleSheet, View } from 'react-native';
+import { TouchableOpacity, Text, StyleSheet } from 'react-native';
 import { useActiveTheme } from '../state/useThemeStore';
 import { themeColors } from './groceryTheme';
+import { fonts } from './typography';
 
 interface StoreCardProps {
   storeName: string;
@@ -20,9 +21,10 @@ interface StoreCardProps {
   /** Basket items in total */
   totalCount: number;
   isSelected: boolean;
+  /** Lowest total among stores that cover the whole basket. */
+  isCheapest?: boolean;
   onPress: () => void;
 }
-
 
 export default function StoreCard({
   storeName,
@@ -30,93 +32,53 @@ export default function StoreCard({
   coveredCount,
   totalCount,
   isSelected,
+  isCheapest = false,
   onPress,
 }: StoreCardProps) {
-  const activeTheme = useActiveTheme();
-  const isDark = activeTheme === 'dark';
+  const isDark = useActiveTheme() === 'dark';
   const theme = isDark ? themeColors.dark : themeColors.light;
+
+  const price = coveredCount > 0 ? `$${total.toFixed(2)}` : 'No prices';
+  const partial = coveredCount > 0 && coveredCount < totalCount ? ` · ${coveredCount} of ${totalCount}` : '';
+  const fg = isSelected ? theme.onPrimary : theme.text;
 
   return (
     <TouchableOpacity
-      style={[
-        styles.card,
-        isSelected
-          ? {
-              backgroundColor: theme.bestValueBg,
-              borderColor: theme.bestValueBorder,
-              shadowColor: theme.primary,
-              shadowOpacity: isDark ? 0.15 : 0.08,
-            }
-          : {
-              backgroundColor: theme.cardBg,
-              borderColor: theme.border,
-              shadowOpacity: 0,
-            },
-      ]}
+      style={[styles.chip, { backgroundColor: isSelected ? theme.primary : theme.chipBg }]}
       onPress={onPress}
       activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityState={{ selected: isSelected }}
+      accessibilityLabel={`${isCheapest ? 'Cheapest: ' : ''}${storeName}, ${price}${
+        partial ? `, ${coveredCount} of ${totalCount} items` : ''
+      }`}
     >
-      <View style={styles.nameRow}>
-        <Text
-          style={[
-            styles.storeName,
-            { color: theme.text },
-            isSelected && { fontWeight: '700' },
-          ]}
-          numberOfLines={1}
-        >
-          {storeName}
-        </Text>
-        {isSelected && (
-          <View style={[styles.selectedDot, { backgroundColor: theme.primary }]} />
-        )}
-      </View>
-      <Text style={[styles.total, { color: isSelected ? theme.primary : theme.secondaryText }]}>
-        {coveredCount > 0 ? `$${total.toFixed(2)}` : 'No prices'}
-      </Text>
-      <Text style={[styles.itemCount, { color: theme.secondaryText }]}>
-        {coveredCount === totalCount
-          ? `${totalCount} item${totalCount !== 1 ? 's' : ''}`
-          : `${coveredCount} of ${totalCount} items`}
+      <Text style={[styles.text, { color: fg }]} numberOfLines={1}>
+        {isCheapest && <Text style={styles.cheapest}>Cheapest: </Text>}
+        {storeName} {price}
+        {partial ? <Text style={[styles.partial, { color: isSelected ? fg : theme.secondaryText }]}>{partial}</Text> : null}
       </Text>
     </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    width: 116,
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    marginRight: 10,
-    borderWidth: 1,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 8,
-    elevation: 2,
+  chip: {
+    minHeight: 44,
+    borderRadius: 22,
+    paddingHorizontal: 16,
+    marginRight: 8,
+    justifyContent: 'center',
   },
-  nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 2,
-  },
-  selectedDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  storeName: {
-    flexShrink: 1,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  total: {
+  text: {
+    fontFamily: fonts.semibold,
     fontSize: 16,
-    fontWeight: '700',
-    marginBottom: 2,
   },
-  itemCount: {
-    fontSize: 11,
+  cheapest: {
+    fontFamily: fonts.extrabold,
+  },
+  partial: {
+    fontFamily: fonts.regular,
+    fontSize: 14,
   },
 });

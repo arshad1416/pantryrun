@@ -33,6 +33,7 @@ import { relayExtractor } from '../pricing/relay-extractor';
 import { flyerScanAdapter } from '../pricing/flyer-scan';
 import type { ScannedFlyerPrice } from '../pricing/flyer-types';
 import { themeColors } from './groceryTheme';
+import { fonts } from './typography';
 
 // ─── Props ──────────────────────────────────────────────────────────────────
 
@@ -241,10 +242,11 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 20,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     textAlign: 'center',
   },
   subtitle: {
+    fontFamily: fonts.regular,
     fontSize: 14,
     textAlign: 'center',
     marginTop: 8,
@@ -261,9 +263,10 @@ const styles = StyleSheet.create({
   },
   storeName: {
     fontSize: 16,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   privacyNote: {
+    fontFamily: fonts.regular,
     fontSize: 12,
     marginTop: 16,
     lineHeight: 16,
@@ -278,7 +281,7 @@ const styles = StyleSheet.create({
   primaryBtnText: {
     color: '#fff',
     fontSize: 16,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
   cancelBtn: {
     marginTop: 12,
@@ -289,6 +292,6 @@ const styles = StyleSheet.create({
   },
   cancelText: {
     fontSize: 15,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
 });

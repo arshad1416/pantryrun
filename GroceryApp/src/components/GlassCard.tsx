@@ -27,8 +27,8 @@ export default function GlassCard({ children, style, glowColor, noPadding }: Gla
         styles.card,
         isDark ? styles.darkCard : styles.lightCard,
         isDark && {
-          borderColor: glowColor ?? 'rgba(0, 230, 118, 0.15)',
-          shadowColor: glowColor ?? '#00E676',
+          borderColor: glowColor ?? 'rgba(21, 128, 61, 0.15)',
+          shadowColor: glowColor ?? '#15803D',
         },
         !isDark && {
           borderColor: 'rgba(0, 0, 0, 0.06)',
@@ -51,8 +51,8 @@ const styles = StyleSheet.create({
   darkCard: {
     backgroundColor: 'rgba(255, 255, 255, 0.06)',
     borderWidth: 1,
-    borderColor: 'rgba(0, 230, 118, 0.15)',
-    shadowColor: '#00E676',
+    borderColor: 'rgba(21, 128, 61, 0.15)',
+    shadowColor: '#15803D',
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.15,
     shadowRadius: 12,
