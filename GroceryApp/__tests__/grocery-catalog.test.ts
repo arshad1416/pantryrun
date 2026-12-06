@@ -25,7 +25,7 @@ describe('grocery catalog', () => {
   it('puts milk in dairy, sold in litres', () => {
     expect(inferCategory('Milk')).toBe('dairy');
     expect(inferCategory('2% milk')).toBe('dairy');
-    expect(findCatalogItem('Milk')).toMatchObject({ unit: 'L', quantity: 4 });
+    expect(findCatalogItem('Milk')).toMatchObject({ unit: 'L', quantity: 2 });
   });
 
   it('sells onions by the 3 lb bag', () => {

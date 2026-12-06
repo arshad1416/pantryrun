@@ -46,7 +46,7 @@ describe('1. seed / demo prices', () => {
   it("a real report replaces the seeds instead of blending with them", async () => {
     const dev = new CrowdsourcedAdapter({ seedDemo: true });
     const seeded = await dev.getPrice('Milk', 'no-frills');
-    expect(seeded).toMatchObject({ price: 6.29, isDemo: true });
+    expect(seeded).toMatchObject({ price: 5.79, isDemo: true });
 
     await dev.submitPrice(submission(2.99));
     const pr = await dev.getPrice('Milk', 'no-frills');

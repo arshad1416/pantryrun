@@ -3,9 +3,10 @@
  * its aisle (category), how Ontario grocers sell it (default unit and
  * quantity), its icon, and the brands people usually choose between.
  *
- * Units follow how No Frills, Loblaws, Metro and Walmart.ca list the item
- * (milk by the 4 L bag/jug, onions by the 3 lb bag, chicken by the kg), so a
- * new line can be priced against real offers instead of a bare "1 pcs".
+ * Units, sizes and brands are calibrated against the StopHop scrape (the
+ * Turso tables the relay serves: Loblaw banners, Dec 2026): milk by the 2 L
+ * carton, onions by the 3 lb bag, produce and meat by weight. A new line can
+ * then be priced against real offers instead of a bare "1 pcs".
  * Every unit here is one src/pricing/quantity.ts understands.
  *
  * Matching is by whole words only: "Toilet Paper" must never match "oil",
@@ -40,8 +41,8 @@ const c = (
 
 export const GROCERY_CATALOG: CatalogItem[] = [
   // ─── Produce ───────────────────────────────────────────────────────────
-  c('Apples', 'produce', 3, 'lb', '🍎', ['apple', 'gala', 'mcintosh', 'honeycrisp', 'granny smith']),
-  c('Bananas', 'produce', 1, 'bunch', '🍌', ['banana']),
+  c('Apples', 'produce', 4, 'lb', '🍎', ['apple', 'gala', 'mcintosh', 'honeycrisp', 'granny smith']),
+  c('Bananas', 'produce', 2, 'lb', '🍌', ['banana']),
   c('Oranges', 'produce', 3, 'lb', '🍊', ['orange', 'navel orange']),
   c('Clementines', 'produce', 1, 'box', '🍊', ['clementine', 'mandarin', 'mandarins', 'cuties']),
   c('Grapes', 'produce', 2, 'lb', '🍇', ['grape', 'green grapes', 'red grapes']),
@@ -59,20 +60,20 @@ export const GROCERY_CATALOG: CatalogItem[] = [
   c('Kiwi', 'produce', 1, 'pack', '🥝', ['kiwis', 'kiwifruit']),
   c('Avocados', 'produce', 2, 'pcs', '🥑', ['avocado']),
   c('Tomatoes', 'produce', 2, 'lb', '🍅', ['tomato', 'roma tomatoes', 'cherry tomatoes', 'tomatoes on the vine']),
-  c('Potatoes', 'produce', 10, 'lb', '🥔', ['potato', 'russet potatoes', 'yellow potatoes']),
+  c('Potatoes', 'produce', 5, 'lb', '🥔', ['potato', 'russet potatoes', 'yellow potatoes']),
   c('Sweet Potatoes', 'produce', 2, 'lb', '🍠', ['sweet potato', 'yam', 'yams']),
   c('Onions', 'produce', 3, 'lb', '🧅', ['onion', 'yellow onions', 'red onions', 'cooking onions']),
   c('Green Onions', 'produce', 1, 'bunch', '🧅', ['green onion', 'scallions', 'scallion']),
   c('Garlic', 'produce', 1, 'pack', '🧄', []),
   c('Ginger', 'produce', 0.25, 'lb', '🌿', ['ginger root']),
-  c('Carrots', 'produce', 2, 'lb', '🥕', ['carrot', 'baby carrots']),
+  c('Carrots', 'produce', 454, 'g', '🥕', ['carrot', 'baby carrots']),
   c('Celery', 'produce', 1, 'pcs', '🥬', []),
   c('Cucumber', 'produce', 1, 'pcs', '🥒', ['cucumbers', 'english cucumber']),
   c('Bell Peppers', 'produce', 3, 'pcs', '🫑', ['bell pepper', 'red pepper', 'green pepper', 'sweet peppers']),
   c('Hot Peppers', 'produce', 0.25, 'lb', '🌶️', ['chili', 'chilies', 'jalapeno', 'jalapenos']),
   c('Broccoli', 'produce', 1, 'pcs', '🥦', []),
   c('Cauliflower', 'produce', 1, 'pcs', '🥦', []),
-  c('Lettuce', 'produce', 1, 'pcs', '🥬', ['romaine', 'iceberg lettuce']),
+  c('Lettuce', 'produce', 1, 'pcs', '🥬', ['romaine', 'iceberg lettuce'], ["President's Choice", "PC Organics", "GoodLeaf", "Inspired Leaves", "Vision Greens"]),
   c('Spinach', 'produce', 1, 'pack', '🥬', ['baby spinach']),
   c('Salad Mix', 'produce', 1, 'pack', '🥗', ['salad', 'spring mix', 'caesar salad kit', 'salad kit'], ['Dole', 'Fresh Express', 'Earthbound Farm']),
   c('Kale', 'produce', 1, 'bunch', '🥬', []),
@@ -83,41 +84,38 @@ export const GROCERY_CATALOG: CatalogItem[] = [
   c('Fresh Herbs', 'produce', 1, 'bunch', '🌿', ['herbs', 'basil', 'parsley', 'cilantro', 'dill', 'mint', 'rosemary', 'thyme']),
 
   // ─── Dairy & eggs ──────────────────────────────────────────────────────
-  c('Milk', 'dairy', 4, 'L', '🥛', ['2% milk', 'skim milk', 'whole milk', 'homo milk', '1% milk', 'lactose free milk', 'lactose-free milk'],
-    ['Neilson', 'Natrel', 'Beatrice', 'Sealtest', 'Lactantia', 'Dairyland', ...HOUSE]),
+  c('Milk', 'dairy', 2, 'L', '🥛', ['2% milk', 'skim milk', 'whole milk', 'homo milk', '1% milk', 'lactose free milk', 'lactose-free milk'], ["Lactantia", "President's Choice", "Dairyland", "Neilson", "Beatrice", "Natrel", "Fairlife", "No Name", "Sealtest", "Great Value"]),
   c('Cream', 'dairy', 473, 'ml', '🥛', ['coffee cream', 'whipping cream', 'half and half', 'table cream', 'sour cream'],
     ['Natrel', 'Neilson', 'Lactantia', 'Gay Lea', 'Sealtest']),
-  c('Eggs', 'dairy', 1, 'dozen', '🥚', ['egg', 'dozen eggs'], ['Burnbrae Farms', 'Gray Ridge', 'Naturegg', 'Golden Valley', ...HOUSE]),
-  c('Butter', 'dairy', 454, 'g', '🧈', ['salted butter', 'unsalted butter'], ['Gay Lea', 'Lactantia', 'Stirling', 'Natrel', ...HOUSE]),
-  c('Cheese', 'dairy', 400, 'g', '🧀', ['cheddar', 'mozzarella', 'marble cheese', 'shredded cheese', 'cheese slices', 'parmesan', 'feta'],
-    ['Black Diamond', 'Cracker Barrel', 'Kraft', 'Balderson', 'Armstrong', 'Saputo', 'Tre Stelle', ...HOUSE]),
+  c('Eggs', 'dairy', 1, 'dozen', '🥚', ['egg', 'dozen eggs'], ["Burnbrae Farms", "No Name", "PC Blue Menu", "PC Organics", "Gray Ridge", "President's Choice", "Conestoga Eggs", "Foremost"]),
+  c('Butter', 'dairy', 454, 'g', '🧈', ['salted butter', 'unsalted butter'], ["Lactantia", "President's Choice", "Gay Lea", "No Name", "PC Organics", "Stirling"]),
+  c('Cheese', 'dairy', 400, 'g', '🧀', ['cheddar', 'mozzarella', 'marble cheese', 'shredded cheese', 'cheese slices', 'parmesan', 'feta'], ["Saputo", "No Name", "Armstrong", "Kraft", "Balderson", "Cracker Barrel", "Black Diamond", "PC Black Label", "President's Choice"]),
   c('Cream Cheese', 'dairy', 250, 'g', '🧀', [], ['Philadelphia', 'Black Diamond', ...HOUSE]),
   c('Yogurt', 'dairy', 650, 'g', '🥣', ['yoghurt', 'greek yogurt'], ['Oikos', 'Liberté', 'Astro', 'Activia', 'iÖGO', 'Danone', 'Olympic', ...HOUSE]),
 
   // ─── Meat & seafood ────────────────────────────────────────────────────
-  c('Chicken Breast', 'meat', 1, 'kg', '🍗', ['chicken breasts', 'chicken'], ['Maple Leaf Prime', 'Janes', ...HOUSE]),
+  c('Chicken Breast', 'meat', 1, 'kg', '🍗', ['chicken breasts', 'chicken'], ["President's Choice", "Maple Leaf", "PC Blue Menu", "No Name", "Sufra", "Watson Ridge", "Olymel", "Yorkshire Valley Farms"]),
   c('Chicken Thighs', 'meat', 1, 'kg', '🍗', ['chicken thigh']),
   c('Chicken Wings', 'meat', 1, 'kg', '🍗', ['wings', 'chicken wing']),
   c('Whole Chicken', 'meat', 1, 'pcs', '🍗', ['rotisserie chicken', 'roast chicken']),
-  c('Ground Beef', 'meat', 454, 'g', '🥩', ['lean ground beef', 'extra lean ground beef', 'minced beef', 'hamburger meat']),
+  c('Ground Beef', 'meat', 450, 'g', '🥩', ['lean ground beef', 'extra lean ground beef', 'minced beef', 'hamburger meat'], ["Butcher's Choice", "President's Choice", "Fontaine Family", "Silvo", "Shefa"]),
   c('Steak', 'meat', 500, 'g', '🥩', ['beef steak', 'striploin', 'ribeye', 'sirloin', 'beef']),
   c('Pork Chops', 'meat', 1, 'kg', '🥩', ['pork chop', 'pork', 'pork loin', 'pork tenderloin']),
   c('Ground Turkey', 'meat', 454, 'g', '🍗', ['turkey']),
-  c('Bacon', 'meat', 375, 'g', '🥓', [], ['Maple Leaf', 'Schneiders', 'Olymel', 'Lilydale', ...HOUSE]),
+  c('Bacon', 'meat', 375, 'g', '🥓', [], ["President's Choice", "Schneiders", "Maple Leaf", "No Name", "Maple Lodge Farms", "Hormel", "Lafleur", "Mitchell's Gourmet Foods"]),
   c('Ham', 'meat', 175, 'g', '🥓', ['sliced ham', 'deli ham', 'deli meat', 'cold cuts'], ['Maple Leaf', 'Schneiders', 'Olymel', 'Piller\'s']),
   c('Sausages', 'meat', 500, 'g', '🌭', ['sausage', 'italian sausage', 'breakfast sausage'], ['Schneiders', 'Maple Leaf', 'Piller\'s', "Johnsonville"]),
   c('Hot Dogs', 'meat', 450, 'g', '🌭', ['hot dog', 'wieners', 'wiener', 'franks'], ['Schneiders', 'Maple Leaf', 'Shopsy\'s']),
-  c('Salmon', 'meat', 450, 'g', '🐟', ['salmon fillet', 'salmon fillets', 'atlantic salmon']),
+  c('Salmon', 'meat', 450, 'g', '🐟', ['salmon fillet', 'salmon fillets', 'atlantic salmon'], ["President's Choice", "Seaquest", "High Liner", "No Name", "Nanuk", "PC Blue Menu"]),
   c('Fish Fillets', 'meat', 400, 'g', '🐟', ['fish', 'tilapia', 'cod', 'haddock', 'basa', 'trout'], ['High Liner', ...HOUSE]),
   c('Shrimp', 'meat', 340, 'g', '🦐', ['prawns', 'prawn'], ['Clearwater', 'High Liner', ...HOUSE]),
   c('Tofu', 'meat', 454, 'g', '🧊', [], ['Sunrise', 'Soyganic', 'Unisoya']),
 
   // ─── Bakery ────────────────────────────────────────────────────────────
-  c('Bread', 'bakery', 1, 'loaf', '🍞', ['white bread', 'whole wheat bread', 'sandwich bread', 'loaf', 'sourdough'],
-    ["Dempster's", 'Wonder', 'Villaggio', 'Silver Hills', 'Country Harvest', "Stonemill", ...HOUSE]),
+  c('Bread', 'bakery', 1, 'loaf', '🍞', ['white bread', 'whole wheat bread', 'sandwich bread', 'loaf', 'sourdough'], ["Country Harvest", "No Name", "President's Choice", "Wonder", "D'Italiano", "Dempster's", "Rudolphs", "Silver Hills"]),
   c('Bagels', 'bakery', 1, 'pack', '🥯', ['bagel'], ["Dempster's", 'St-Viateur', 'Montreal', ...HOUSE]),
   c('Croissants', 'bakery', 1, 'pack', '🥐', ['croissant']),
-  c('Tortillas', 'bakery', 1, 'pack', '🫓', ['tortilla', 'wraps', 'wrap'], ['Old El Paso', "Dempster's", 'Mission', 'Casa Mendosa', ...HOUSE]),
+  c('Tortillas', 'bakery', 1, 'pack', '🫓', ['tortilla', 'wraps', 'wrap'], ["President's Choice", "Casa Mendosa", "Old El Paso", "Mission"]),
   c('Buns', 'bakery', 1, 'pack', '🍞', ['hamburger buns', 'hot dog buns', 'dinner rolls', 'rolls', 'bun'], ["Dempster's", 'Wonder', 'Ace', ...HOUSE]),
   c('Muffins', 'bakery', 1, 'pack', '🧁', ['muffin', 'english muffins'], ["Dempster's", "McGavin's", ...HOUSE]),
   c('Pita', 'bakery', 1, 'pack', '🫓', ['pita bread', 'naan']),
@@ -132,19 +130,19 @@ export const GROCERY_CATALOG: CatalogItem[] = [
   c('Chicken Nuggets', 'frozen', 800, 'g', '🍗', ['nuggets', 'chicken strips'], ['Maple Leaf', 'Janes', 'Pinty\'s', ...HOUSE]),
 
   // ─── Pantry ────────────────────────────────────────────────────────────
-  c('Rice', 'pantry', 2, 'kg', '🍚', ['basmati rice', 'jasmine rice', 'white rice', 'brown rice'], ['Tilda', 'Uncle Ben\'s', 'Dainty', 'Mahatma', ...HOUSE]),
-  c('Pasta', 'pantry', 900, 'g', '🍝', ['spaghetti', 'penne', 'fusilli', 'macaroni', 'noodles', 'linguine', 'rotini', 'lasagna'], ['Barilla', 'Catelli', 'Primo', 'Lancia', ...HOUSE]),
+  c('Rice', 'pantry', 2, 'kg', '🍚', ['basmati rice', 'jasmine rice', 'white rice', 'brown rice'], ["Ben's Original", "Tilda", "Rooster", "Suraj", "Jasmine Gold", "No Name", "Dainty", "President's Choice"]),
+  c('Pasta', 'pantry', 410, 'g', '🍝', ['spaghetti', 'penne', 'fusilli', 'macaroni', 'noodles', 'linguine', 'rotini', 'lasagna'], ["Barilla", "Catelli", "No Name", "De Cecco", "President's Choice", "Rummo", "Italpasta", "PC Black Label"]),
   c('Pasta Sauce', 'pantry', 650, 'ml', '🥫', ['tomato sauce', 'marinara', 'spaghetti sauce'], ['Ragú', 'Classico', 'Prego', 'Primo', 'Unico', ...HOUSE]),
-  c('Olive Oil', 'pantry', 1, 'L', '🫒', ['extra virgin olive oil', 'evoo'], ['Bertolli', 'Gallo', 'Colavita', 'Unico', ...HOUSE]),
+  c('Olive Oil', 'pantry', 1, 'L', '🫒', ['extra virgin olive oil', 'evoo'], ["Bertolli", "Terra Delyssa", "President's Choice", "No Name", "PC Splendido", "Gallo", "Colavita"]),
   c('Vegetable Oil', 'pantry', 1.89, 'L', '🛢️', ['canola oil', 'cooking oil', 'sunflower oil'], ['Mazola', 'Crisco', ...HOUSE]),
-  c('Flour', 'pantry', 2.5, 'kg', '🌾', ['all purpose flour', 'all-purpose flour'], ['Robin Hood', 'Five Roses', ...HOUSE]),
-  c('Sugar', 'pantry', 2, 'kg', '🍬', ['white sugar', 'brown sugar', 'granulated sugar'], ['Redpath', 'Lantic', ...HOUSE]),
+  c('Flour', 'pantry', 2.5, 'kg', '🌾', ['all purpose flour', 'all-purpose flour'], ["Robin Hood", "No Name", "President's Choice", "Five Roses", "Aashirvaad", "Bob's Red Mill", "PC Organics"]),
+  c('Sugar', 'pantry', 1, 'kg', '🍬', ['white sugar', 'brown sugar', 'granulated sugar'], ["Lantic", "Rogers", "PC Organics", "No Name", "Redpath", "In The Raw"]),
   c('Salt', 'pantry', 1, 'kg', '🧂', ['sea salt', 'table salt'], ['Windsor', 'Sifto', ...HOUSE]),
   c('Black Pepper', 'pantry', 100, 'g', '🧂', ['pepper', 'ground pepper', 'peppercorns'], ['Club House', 'Kirkland Signature', ...HOUSE]),
   c('Spices', 'pantry', 1, 'jar', '🧂', ['spice', 'cinnamon', 'paprika', 'cumin', 'oregano', 'chili powder', 'garlic powder'], ['Club House', 'Simply Organic', ...HOUSE]),
-  c('Cereal', 'pantry', 1, 'box', '🥣', ['cheerios', 'corn flakes', 'granola'], ["Kellogg's", 'General Mills', 'Post', 'Nature\'s Path', 'Quaker', ...HOUSE]),
+  c('Cereal', 'pantry', 1, 'box', '🥣', ['cheerios', 'corn flakes', 'granola'], ["Kellogg's", "General Mills", "Post", "Quaker", "Cap'n Crunch", "Nestlé", "Kashi", "President's Choice"]),
   c('Oatmeal', 'pantry', 1, 'kg', '🥣', ['oats', 'rolled oats', 'quick oats'], ['Quaker', 'Robin Hood', ...HOUSE]),
-  c('Peanut Butter', 'pantry', 1, 'kg', '🥜', ['nut butter', 'almond butter'], ['Kraft', 'Skippy', 'Adams', 'Kirkland Signature', ...HOUSE]),
+  c('Peanut Butter', 'pantry', 1, 'kg', '🥜', ['nut butter', 'almond butter'], ["Kraft", "No Name", "PC Blue Menu", "Adams", "Nuts to You", "PC Organics", "Fatso", "Skippy"]),
   c('Jam', 'pantry', 500, 'ml', '🍓', ['jelly', 'preserves', 'strawberry jam'], ['E.D. Smith', "Smucker's", 'Kraft', ...HOUSE]),
   c('Honey', 'pantry', 500, 'g', '🍯', [], ['Billy Bee', 'Western Family', ...HOUSE]),
   c('Maple Syrup', 'pantry', 540, 'ml', '🍁', ['syrup', 'pancake syrup'], ['Aunt Jemima', 'Uncle Luke\'s', ...HOUSE]),
@@ -169,19 +167,19 @@ export const GROCERY_CATALOG: CatalogItem[] = [
 
   // ─── Beverages ─────────────────────────────────────────────────────────
   c('Water', 'beverages', 1, 'case', '💧', ['bottled water', 'spring water', 'sparkling water', 'water bottles'], ['Nestlé Pure Life', 'Eska', 'Naya', 'Perrier', 'San Pellegrino', 'Kirkland Signature', ...HOUSE]),
-  c('Orange Juice', 'beverages', 1.75, 'L', '🧃', ['oj', 'juice', 'apple juice'], ['Tropicana', 'Oasis', 'Simply', 'Minute Maid', 'Allen\'s', ...HOUSE]),
-  c('Coffee', 'beverages', 925, 'g', '☕', ['ground coffee', 'coffee beans', 'k-cups', 'coffee pods'], ['Tim Hortons', 'Maxwell House', 'Nabob', 'Folgers', 'Starbucks', 'Kicking Horse', "McCafé", ...HOUSE]),
+  c('Orange Juice', 'beverages', 1.36, 'L', '🧃', ['oj', 'juice', 'apple juice'], ["Tropicana", "President's Choice", "Simply", "Oasis", "No Name", "Del Monte", "SunRype", "Dole"]),
+  c('Coffee', 'beverages', 930, 'g', '☕', ['ground coffee', 'coffee beans', 'k-cups', 'coffee pods'], ["President's Choice", "Maxwell House", "Starbucks", "Tim Hortons", "Kicking Horse", "Nescafé", "Lavazza", "No Name"]),
   c('Tea', 'beverages', 1, 'box', '🍵', ['tea bags', 'green tea', 'black tea'], ['Red Rose', 'Tetley', 'Lipton', 'Twinings', 'Salada', ...HOUSE]),
   c('Soda', 'beverages', 1, 'case', '🥤', ['pop', 'soft drinks', 'cola', 'coke', 'pepsi', 'ginger ale', 'sprite'], ['Coca-Cola', 'Pepsi', 'Canada Dry', 'Schweppes', '7UP', ...HOUSE]),
   c('Beer', 'beverages', 1, 'case', '🍺', [], ['Molson', 'Labatt', 'Sleeman', 'Corona', 'Stella Artois']),
   c('Wine', 'beverages', 750, 'ml', '🍷', []),
 
   // ─── Household & personal care ("other") ───────────────────────────────
-  c('Toilet Paper', 'other', 1, 'pack', '🧻', ['bathroom tissue', 'toilet tissue', 'tp'], ['Cashmere', 'Royale', 'Charmin', 'Purex', 'Cottonelle', 'Kirkland Signature', ...HOUSE]),
-  c('Paper Towels', 'other', 1, 'pack', '🧻', ['paper towel', 'kitchen towels'], ['Bounty', 'SpongeTowels', 'Scott', 'Kirkland Signature', ...HOUSE]),
+  c('Toilet Paper', 'other', 1, 'pack', '🧻', ['bathroom tissue', 'toilet tissue', 'tp'], ["Royale", "Charmin", "Cottonelle", "President's Choice", "Cashmere", "Purex", "No Name"]),
+  c('Paper Towels', 'other', 1, 'pack', '🧻', ['paper towel', 'kitchen towels'], ["Royale", "President's Choice", "No Name", "Bounty", "SpongeTowels"]),
   c('Facial Tissue', 'other', 1, 'box', '🧻', ['tissues', 'tissue', 'kleenex'], ['Kleenex', 'Scotties', 'Royale', ...HOUSE]),
   c('Napkins', 'other', 1, 'pack', '🧻', ['napkin', 'serviettes']),
-  c('Dish Soap', 'other', 740, 'ml', '🧴', ['dishwashing liquid', 'dish detergent'], ['Dawn', 'Palmolive', 'Sunlight', 'Method', ...HOUSE]),
+  c('Dish Soap', 'other', 828, 'ml', '🧴', ['dishwashing liquid', 'dish detergent'], ["Dawn", "Palmolive", "The Unscented Company", "Mrs. Meyer's Clean Day", "Ivory", "Sunlight", "No Name"]),
   c('Dishwasher Pods', 'other', 1, 'box', '🧼', ['dishwasher detergent', 'dishwasher tabs'], ['Finish', 'Cascade', 'Sunlight', ...HOUSE]),
   c('Laundry Detergent', 'other', 1, 'bottle', '🧺', ['detergent', 'laundry pods', 'laundry soap'], ['Tide', 'Gain', 'Persil', 'Arm & Hammer', 'Sunlight', 'Kirkland Signature', ...HOUSE]),
   c('Fabric Softener', 'other', 1, 'bottle', '🧺', ['dryer sheets'], ['Downy', 'Bounce', 'Snuggle', ...HOUSE]),
