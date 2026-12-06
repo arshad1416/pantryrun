@@ -38,6 +38,7 @@ import UndoToast from '../components/UndoToast';
 import GlassCard from '../components/GlassCard';
 import SearchBar from '../components/SearchBar';
 import { pickShopList } from '../navigation/pickShopList';
+import { isRecoveryPromptDeferred } from '../navigation/shouldShowWelcome';
 import BottomTabBar, { useTabBarHeight, type TabName } from '../components/BottomTabBar';
 import { extractItems } from '../sync/yjs-adapter';
 import { formatItemMatches, searchLists } from '../utils/searchLists';
@@ -187,6 +188,25 @@ export default function HomeScreen({ navigation }: Props) {
     const refresh = async () => {
       try {
         if (getSettings().recoveryPhraseAcknowledged) {
+          setShowRecoveryPrompt(false);
+          return;
+        }
+        // Not on day one: right after Welcome the banner waits until the first
+        // item is added or 24 hours pass. Settings → Security always has it.
+        const hasAnyItem = Object.values(useListStore.getState().lists).some((l) => {
+          try {
+            return extractItems(l.id).some((i) => !i.isDeleted);
+          } catch {
+            return false;
+          }
+        });
+        if (
+          isRecoveryPromptDeferred({
+            welcomeCompletedAt: getSettings().welcomeCompletedAt,
+            hasAnyItem,
+            now: Date.now(),
+          })
+        ) {
           setShowRecoveryPrompt(false);
           return;
         }

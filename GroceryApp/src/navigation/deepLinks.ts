@@ -20,6 +20,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 // ─── Root Stack Param List ──────────────────────────────────────────────────
 
 export type RootStackParamList = {
+  Welcome: undefined;
   Home: undefined;
   GroceryList: { listId: string; initialTab?: 'lists' | 'shop' };
   ItemEdit: { listId: string; itemId?: string };

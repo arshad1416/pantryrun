@@ -29,6 +29,7 @@ import SettingsScreen from './src/screens/SettingsScreen';
 import RecoveryScreen from './src/screens/RecoveryScreen';
 import PrivacyScreen from './src/screens/PrivacyScreen';
 import HelpScreen from './src/screens/HelpScreen';
+import WelcomeScreen from './src/screens/WelcomeScreen';
 import { linkingConfig } from './src/navigation/deepLinks';
 
 const Stack = createNativeStackNavigator();
@@ -54,6 +55,8 @@ function App() {
   const [keyUnreadable, setKeyUnreadable] = useState(false);
   const [startRoute, setStartRoute] = useState<'Home' | 'Recovery'>('Home');
   const [showErrorDetails, setShowErrorDetails] = useState(false);
+  // First route of the stack: new users start at Welcome, everyone else at Home.
+  const [initialRoute, setInitialRoute] = useState<'Welcome' | 'Home'>('Home');
   const [Screens, setScreens] = useState<any>(null);
   // Status-bar icons must contrast with the theme: light icons on dark, dark
   // icons on light. Previously hardcoded "light", so icons vanished in light mode.
@@ -69,6 +72,7 @@ function App() {
     Recovery: RecoveryScreen,
     Privacy: PrivacyScreen,
     Help: HelpScreen,
+    Welcome: WelcomeScreen,
     linkingConfig: linkingConfig,
   };
 
@@ -76,6 +80,7 @@ function App() {
     setError(null);
     setKeyUnreadable(false);
     setStartRoute('Home');
+    setInitialRoute('Home');
     async function init() {
       try {
         // 1. Init services (crypto, database)
@@ -183,6 +188,33 @@ function App() {
         } catch {
           // Sentry init failure is non-fatal
         }
+
+        // Decide the first route. Existing users (any list, or a multi-member
+        // family) are marked as having completed Welcome so they never see it.
+        // Any failure here falls back to Home.
+        let route: 'Welcome' | 'Home' = 'Home';
+        try {
+          const { getSettings, updateSettings } = await import('./src/config/settings');
+          const { shouldShowWelcome } = await import('./src/navigation/shouldShowWelcome');
+          const { useListStore } = await import('./src/state/useListStore');
+          const { extractFamilyMembers } = await import('./src/sync/yjs-adapter');
+          const flag = getSettings().hasCompletedWelcome;
+          if (flag !== true) {
+            await useListStore.getState().loadLists();
+            const listCount = Object.values(useListStore.getState().lists).filter(
+              (l) => !l.isDeleted,
+            ).length;
+            const familyMemberCount = extractFamilyMembers().length;
+            if (shouldShowWelcome({ hasCompletedWelcome: flag, listCount, familyMemberCount })) {
+              route = 'Welcome';
+            } else {
+              await updateSettings({ hasCompletedWelcome: true });
+            }
+          }
+        } catch (e) {
+          console.warn('[init] Welcome check failed:', e);
+        }
+        setInitialRoute(route);
 
         setScreens(screens);
         setReady(true);
@@ -404,7 +436,11 @@ function App() {
               .catch(() => {});
           }}
         >
-          <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+          <Stack.Navigator
+            initialRouteName={initialRoute}
+            screenOptions={{ headerShown: false, animation: 'slide_from_right' }}
+          >
+            <Stack.Screen name="Welcome" component={Screens.Welcome} options={{ gestureEnabled: false }} />
             <Stack.Screen name="Home" component={Screens.Home} />
             <Stack.Screen name="GroceryList" component={Screens.GroceryList} />
             <Stack.Screen name="ItemEdit" component={Screens.ItemEdit} />
