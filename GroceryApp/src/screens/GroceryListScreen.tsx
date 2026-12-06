@@ -33,6 +33,7 @@ import { useGroceryStore } from '../state/useGroceryStore';
 import { getListMeta, yjsSweepExpiredClaims } from '../sync/yjs-adapter';
 import type { RootStackParamList } from '../navigation/deepLinks';
 import AddItemSheet from './AddItemSheet';
+import AddBar, { ADD_BAR_TOTAL_HEIGHT } from '../components/AddBar';
 import ImportListSheet from './ImportListSheet';
 import FlyerScanFlow from '../components/FlyerScanFlow';
 import StopOptimizer from '../components/StopOptimizer';
@@ -98,7 +99,7 @@ type ToastUndoAction =
   | { kind: 'deleteImported'; itemIds: string[] };
 
 export default function GroceryListScreen({ route, navigation }: Props) {
-  const { listId } = route.params;
+  const { listId, initialTab } = route.params;
   const insets = useSafeAreaInsets();
   const isFocused = useIsFocused();
 
@@ -140,11 +141,11 @@ export default function GroceryListScreen({ route, navigation }: Props) {
   // Local state
   const [searchQuery, setSearchQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
-  // The + button floats just above the tab bar, whose height follows the
-  // phone's own navigation inset; the Undo toast sits above the button.
+  // The add bar sits in flow directly above the tab bar, whose height follows
+  // the phone's own navigation inset; the Undo toast floats above both.
   const tabBarHeight = useTabBarHeight();
-  const fabBottom = tabBarHeight + 16;
   const [showAddSheet, setShowAddSheet] = useState(false);
+  const [addWithVoice, setAddWithVoice] = useState(false);
   const [showImportSheet, setShowImportSheet] = useState(false);
   const [showFlyerScan, setShowFlyerScan] = useState(false);
   const [listName, setListName] = useState('Grocery List');
@@ -163,7 +164,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
   const [liveStatus, setLiveStatus] = useState(getLivePriceStatus);
   const [priceSummaryItem, setPriceSummaryItem] = useState<{ id: string; name: string } | null>(null);
   const [activeCategory, setActiveCategory] = useState<string>('All');
-  const [activeTab, setActiveTab] = useState<TabName>('lists');
+  const [activeTab, setActiveTab] = useState<'lists' | 'shop' | 'deals'>(initialTab ?? 'lists');
 
   // Flyer deals states & matched calculation
   const [fsaDeals, setFsaDeals] = useState<FlippDealRow[]>([]);
@@ -905,28 +906,14 @@ export default function GroceryListScreen({ route, navigation }: Props) {
   }, [activeTab, loadFsaDeals]);
 
   const handleTabPress = useCallback((tab: TabName) => {
-    if (tab === 'account') {
-      navigation.navigate('Settings');
+    if (tab === 'family') {
+      navigation.navigate('Settings', { section: 'family' });
+    } else if (tab === 'shop' || tab === 'deals') {
+      setActiveTab(tab);
+    } else if (activeTab === 'lists') {
+      navigation.goBack();
+    } else {
       setActiveTab('lists');
-      return;
-    }
-    
-    if (tab === 'scan') {
-      setShowAddSheet(true);
-      return;
-    }
-    
-    if (tab === 'deals') {
-      setActiveTab('deals');
-      return;
-    }
-    
-    if (tab === 'home' || tab === 'lists') {
-      if (activeTab === 'deals') {
-        setActiveTab('lists');
-      } else {
-        navigation.goBack();
-      }
     }
   }, [activeTab, navigation]);
 
@@ -955,6 +942,71 @@ export default function GroceryListScreen({ route, navigation }: Props) {
       </View>
     );
   }
+
+  // Shop tab — trip planning. Plus users get the Trip Optimizer; everyone else
+  // sees what it does and a way to find the Plus section in Settings.
+  const renderTripOptimizer = () => (
+    <>
+      {TRIP_OPTIMIZER_ENABLED && isPlus && (
+        <StopOptimizer
+          items={basketItems}
+          analysis={analysis}
+          proposals={stopProposals}
+          storeNameMap={storeNameMap}
+          options={planOptions}
+          onChangeOptions={handlePlanOptionsChange}
+          membershipStores={membershipStoresFor(availableStores)}
+          radiusNotice={radiusExclusion
+            ? `Prices nearby come from stores about ${Math.round(radiusExclusion.distanceKm)} km away, outside your ${radiusExclusion.radiusKm} km radius, so they're left out.`
+            : null}
+          now={clock}
+          selectedRouteNumStops={effectiveRouteNumStops}
+          onSelectRouteNumStops={(numStops) => {
+            setSelectedRouteNumStops(numStops);
+            setSelectedStoreId(null);
+            if (numStops === null) {
+              setAutoSortByRoute(false);
+              updateSettings({ autoSortByRoute: false }).catch(() => {});
+            }
+          }}
+        />
+      )}
+    </>
+  );
+
+  const renderShopView = () => {
+    if (!(TRIP_OPTIMIZER_ENABLED && isPlus)) {
+      return (
+        <View style={styles.emptyContainer}>
+          <Ionicons name="cart-outline" size={48} color={theme.secondaryText} />
+          <Text style={[styles.emptyTitle, { color: theme.text, marginTop: 12 }]}>
+            Plan your shopping trip
+          </Text>
+          <Text style={[styles.emptySubtitle, { color: theme.secondaryText, marginBottom: 16 }]}>
+            Trip planning compares stores to find the cheapest way to shop your list, and it is part of PantryRun Plus.
+          </Text>
+          <TouchableOpacity
+            style={[styles.createBtn, { backgroundColor: theme.primary }]}
+            onPress={handleSettings}
+            accessibilityRole="button"
+            accessibilityLabel="See PantryRun Plus in Settings"
+          >
+            <Text style={styles.createBtnText}>See PantryRun Plus</Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+    return (
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingBottom: 24 }}
+        showsVerticalScrollIndicator={false}
+      >
+        <Text style={[styles.shopTitle, { color: theme.text }]}>Plan my trip</Text>
+        {renderTripOptimizer()}
+      </ScrollView>
+    );
+  };
 
   const renderMatchedDealsView = () => {
     const settings = getSettings();
@@ -1031,7 +1083,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
     const visibleDealsFor = (matches: DealMatch[]) => (isPlus ? matches : matches.slice(0, 1));
 
     return (
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
         <View style={{ paddingHorizontal: 20, paddingVertical: 12 }}>
           <Text style={{ fontSize: 13, color: theme.secondaryText }}>
             Matched flyer deals for your shopping list items (FSA: <Text style={{ color: theme.primary, fontWeight: 'bold' }}>{fsa}</Text>)
@@ -1304,34 +1356,6 @@ export default function GroceryListScreen({ route, navigation }: Props) {
             </ScrollView>
           </View>
 
-          {/* Trip Optimizer — PantryRun Plus. The render gate is the flag
-              (feature exists in this build) AND the entitlement (family
-              paid), computed solely by src/config/entitlements.ts. */}
-          {TRIP_OPTIMIZER_ENABLED && isPlus && (
-            <StopOptimizer
-              items={basketItems}
-              analysis={analysis}
-              proposals={stopProposals}
-              storeNameMap={storeNameMap}
-              options={planOptions}
-              onChangeOptions={handlePlanOptionsChange}
-              membershipStores={membershipStoresFor(availableStores)}
-              radiusNotice={radiusExclusion
-                ? `Prices nearby come from stores about ${Math.round(radiusExclusion.distanceKm)} km away, outside your ${radiusExclusion.radiusKm} km radius, so they're left out.`
-                : null}
-              now={clock}
-              selectedRouteNumStops={effectiveRouteNumStops}
-              onSelectRouteNumStops={(numStops) => {
-                setSelectedRouteNumStops(numStops);
-                setSelectedStoreId(null);
-                if (numStops === null) {
-                  setAutoSortByRoute(false);
-                  updateSettings({ autoSortByRoute: false }).catch(() => {});
-                }
-              }}
-            />
-          )}
-
           {/* Auto-sort by best store route pill (Plus) */}
           {TRIP_OPTIMIZER_ENABLED && isPlus && stopProposals.length > 0 && !selectedStoreId && (
             <TouchableOpacity
@@ -1542,31 +1566,30 @@ export default function GroceryListScreen({ route, navigation }: Props) {
             );
           })()}
         </>
+      ) : activeTab === 'shop' ? (
+        renderShopView()
       ) : (
         renderMatchedDealsView()
+      )}
+
+      {/* Add bar — in flow directly above the tab bar, lists view only */}
+      {activeTab === 'lists' && (
+        <AddBar
+          onPress={() => {
+            setAddWithVoice(false);
+            setShowAddSheet(true);
+          }}
+          onVoicePress={() => {
+            setAddWithVoice(true);
+            setShowAddSheet(true);
+          }}
+        />
       )}
 
       {/* Bottom Tab Bar */}
       <BottomTabBar activeTab={activeTab} onTabPress={handleTabPress} />
 
-      {/* FAB Add button — in overlay for touch passthrough */}
-      <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-        <TouchableOpacity
-          style={[styles.fab, {
-            bottom: fabBottom,
-            backgroundColor: theme.primary,
-            shadowColor: isDark ? '#00E676' : '#7CB342',
-          }]}
-          onPress={() => setShowAddSheet(true)}
-          activeOpacity={0.8}
-          accessibilityRole="button"
-          accessibilityLabel="Add grocery item"
-        >
-          <Ionicons name="add" size={28} color={isDark ? '#0B0F12' : '#FFFFFF'} />
-        </TouchableOpacity>
-      </View>
-
-      {/* Undo Toast — rendered after FAB overlay so it sits topmost in z-order */}
+      {/* Undo Toast — rendered last so it sits topmost in z-order */}
       {toastState?.visible && (
         <UndoToast
           key={toastState.toastKey}
@@ -1574,7 +1597,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
           onUndo={handleUndo}
           duration={5000}
           onDismiss={handleDismissToast}
-          bottomOffset={fabBottom + 56 + 12}
+          bottomOffset={tabBarHeight + ADD_BAR_TOTAL_HEIGHT + 12}
         />
       )}
 
@@ -1582,13 +1605,14 @@ export default function GroceryListScreen({ route, navigation }: Props) {
       <AddItemSheet
         visible={showAddSheet}
         listId={listId}
+        startWithVoice={addWithVoice}
         onClose={() => {
           setShowAddSheet(false);
-          setActiveTab('lists');
+          setAddWithVoice(false);
         }}
         onItemAdded={() => {
           setShowAddSheet(false);
-          setActiveTab('lists');
+          setAddWithVoice(false);
         }}
         onImportList={() => {
           setShowAddSheet(false);
@@ -1703,7 +1727,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   listContent: {
-    paddingBottom: 160,
+    paddingBottom: 16,
   },
   emptyContainer: {
     flex: 1,
@@ -1721,20 +1745,13 @@ const styles = StyleSheet.create({
     fontSize: 14,
     textAlign: 'center',
   },
-  fab: {
-      position: 'absolute',
-      right: 20,
-      width: 56,
-      height: 56,
-      borderRadius: 28,
-      justifyContent: 'center',
-      alignItems: 'center',
-      elevation: 10,
-      zIndex: 999,
-      shadowOffset: { width: 0, height: 3 },
-      shadowOpacity: 0.3,
-      shadowRadius: 6,
-    },
+  shopTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 8,
+  },
   findPricesBtn: {
     marginHorizontal: 16,
     marginBottom: 8,

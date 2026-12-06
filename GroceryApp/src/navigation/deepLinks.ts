@@ -21,11 +21,12 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 export type RootStackParamList = {
   Home: undefined;
-  GroceryList: { listId: string };
+  GroceryList: { listId: string; initialTab?: 'lists' | 'shop' };
   ItemEdit: { listId: string; itemId?: string };
   // token is present when opened from an invite deep link (groceryapp://invite?token=)
   Pairing: { token?: string } | undefined;
-  Settings: undefined;
+  // section: 'family' scrolls Settings to the Family Sharing & Invite section
+  Settings: { section?: 'family' } | undefined;
   Privacy: undefined;
   Help: undefined;
   Recovery: { mode: 'show' | 'recover' } | undefined;

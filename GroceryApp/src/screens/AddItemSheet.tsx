@@ -8,7 +8,7 @@
  *  - Parsed voice text pre-fills the name/quantity/unit fields
  */
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -45,6 +45,8 @@ interface AddItemSheetProps {
   onItemAdded?: () => void;
   /** Open the Google Keep import sheet */
   onImportList?: () => void;
+  /** Open straight into voice input when the sheet becomes visible (mic on the add bar) */
+  startWithVoice?: boolean;
 }
 
 // ─── Common Quick-Add Items ──────────────────────────────────────────────────
@@ -101,6 +103,7 @@ export default function AddItemSheet({
   onClose,
   onItemAdded,
   onImportList,
+  startWithVoice = false,
 }: AddItemSheetProps) {
   // Store
   const addItem = useGroceryStore((s) => s.addItem);
@@ -301,6 +304,20 @@ export default function AddItemSheet({
       setVoiceModalVisible(true);
     }
   }, [processVoiceText]);
+
+  // Mic on the add bar: open voice input once per opening of the sheet; the
+  // guard resets when the sheet closes so the next opening can start again.
+  const voiceStartedRef = useRef(false);
+  useEffect(() => {
+    if (!visible) {
+      voiceStartedRef.current = false;
+      return;
+    }
+    if (startWithVoice && !voiceStartedRef.current) {
+      voiceStartedRef.current = true;
+      openVoiceInput();
+    }
+  }, [visible, startWithVoice, openVoiceInput]);
 
   /**
    * Confirm voice-parsed item from Android modal.

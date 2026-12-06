@@ -1,7 +1,8 @@
 /**
  * BottomTabBar — Custom bottom navigation bar.
- * Dark mode: 5 tabs with glassmorphism effect.
- * Light mode: 5 tabs with white background.
+ * Three tabs: Lists, Shop, Family (plus Deals when DEALS_TAB_ENABLED).
+ * Settings lives behind the gear in each screen header.
+ * Dark mode: glassmorphism effect. Light mode: white background.
  */
 
 import React from 'react';
@@ -11,7 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useActiveTheme } from '../state/useThemeStore';
 import { themeColors } from './groceryTheme';
 
-export type TabName = 'home' | 'lists' | 'scan' | 'deals' | 'account';
+export type TabName = 'lists' | 'shop' | 'family' | 'deals';
 
 /**
  * The Deals tab is Turso-backed (flyer deals queried from a Turso database).
@@ -30,13 +31,12 @@ interface TabConfig {
 }
 
 const TABS: TabConfig[] = [
-  { name: 'home', label: 'Home', icon: 'home-outline', iconFocused: 'home' },
   { name: 'lists', label: 'Lists', icon: 'list-outline', iconFocused: 'list' },
-  { name: 'scan', label: 'Scan', icon: 'scan-outline', iconFocused: 'scan' },
+  { name: 'shop', label: 'Shop', icon: 'cart-outline', iconFocused: 'cart' },
   ...(DEALS_TAB_ENABLED
     ? [{ name: 'deals', label: 'Deals', icon: 'pricetag-outline', iconFocused: 'pricetag' } as TabConfig]
     : []),
-  { name: 'account', label: 'Account', icon: 'person-outline', iconFocused: 'person' },
+  { name: 'family', label: 'Family', icon: 'people-outline', iconFocused: 'people' },
 ];
 
 /** Height of the tab row itself (icon + label + top padding), without the inset. */
@@ -52,7 +52,7 @@ export function tabBarBottomPadding(insetBottom: number, os: string = Platform.O
   return os === 'android' ? Math.max(inset + 12, 48) : inset + 8;
 }
 
-/** Total height of the tab bar, for placing things (the + button) above it. */
+/** Total height of the tab bar, for placing things (the add bar) above it. */
 export function useTabBarHeight(): number {
   const insets = useSafeAreaInsets();
   return TAB_BAR_CONTENT_HEIGHT + tabBarBottomPadding(insets.bottom);
@@ -100,7 +100,7 @@ export default function BottomTabBar({ activeTab, onTabPress }: BottomTabBarProp
               {isActive && isDark && (
                 <View style={[styles.glowDot, { backgroundColor: theme.primary + '4d' }]} />
               )}
-              <Ionicons name={iconName as any} size={22} color={iconColor} />
+              <Ionicons name={iconName as any} size={24} color={iconColor} />
               <Text
                 style={[
                   styles.tabLabel,
@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   tabLabel: {
-    fontSize: 11,
+    fontSize: 13,
   },
   glowDot: {
     position: 'absolute',
