@@ -28,7 +28,7 @@ import {
   RecoveryOverwriteError,
 } from '../identity/recovery';
 import { setupMasterKey, getMasterKey } from '../crypto/index';
-import { afterFamilyKeyRecovered } from '../identity/postRecovery';
+import { afterFamilyKeyRecovered, rejoinAfterRecovery, restoreOutcomeCopy } from '../identity/postRecovery';
 import { confirmKeyReplacement } from './confirmKeyReplacement';
 import { updateSettings } from '../config/settings';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -158,23 +158,24 @@ export default function RecoveryScreen({ navigation, route }: Props) {
         return;
       }
 
+      // Rejoin the same family on the server when this phone can tell which
+      // family the words belong to (the Apple / Google account backup holds
+      // the same phrase). Finishes first, so sync connects with it.
+      const outcome = await rejoinAfterRecovery(trimmed);
+
       // Now that the key exists, hydrate/connect sync immediately (also runs
       // on every app start) and back the restored family's words up to the
       // phone's Apple / Google account. Both fire-and-forget so recovery UX
       // isn't blocked; shared with Welcome's restore (identity/postRecovery).
       afterFamilyKeyRecovered();
 
-      // Success — the master key has been recovered
-      Alert.alert(
-        'Recovery Successful',
-        'Your family key has been recovered. You can now access your shared lists.',
-        [
-          {
-            text: 'Continue',
-            onPress: () => navigation.navigate('Home'),
-          },
-        ],
-      );
+      const copy = restoreOutcomeCopy(outcome, 'recovery');
+      Alert.alert(copy.title, copy.message, [
+        {
+          text: 'Continue',
+          onPress: () => navigation.navigate('Home'),
+        },
+      ]);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Recovery failed';
       setValidationError(message);

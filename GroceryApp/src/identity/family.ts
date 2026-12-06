@@ -99,6 +99,26 @@ export async function createFamilyInvite(
   const familyId = existingFamilyId ?? (await generateUUID());
   const exp = expiresAt ?? Date.now() + MAX_INVITE_AGE_MS;
 
+  // Derive Ed25519 sign keypair deterministically from the device's box secret key
+  const signKp = sodium.crypto_sign_seed_keypair(inviterKeypair.privateKey.slice(0, 32));
+  return createFamilyInviteSignedBy(signKp, familyId, exp);
+}
+
+/**
+ * Sign an invite for `familyId` with an explicit Ed25519 keypair. Normally
+ * that is the device's own signing key (createFamilyInvite); a restored
+ * device uses the family recovery key instead (familyRejoin.ts). The relay
+ * accepts either only if that key is registered for the family.
+ */
+export async function createFamilyInviteSignedBy(
+  signKp: { publicKey: Uint8Array; privateKey: Uint8Array },
+  familyId: string,
+  expiresAt: number,
+): Promise<FamilyInviteToken> {
+  await initCrypto();
+  const sodium = require('react-native-libsodium');
+  await sodium.ready;
+
   // Generate a random nonce for one-time-use enforcement.
   // The nonce is included in the signed payload, so each invite token is
   // cryptographically unique even if created with the same familyId and expiry.
@@ -107,14 +127,12 @@ export async function createFamilyInvite(
   const nonceBytes = sodium.randombytes_buf(16);
   const nonce = uint8ArrayToBase64(nonceBytes);
 
-  // Derive Ed25519 sign keypair deterministically from the device's box secret key
-  const signKp = sodium.crypto_sign_seed_keypair(inviterKeypair.privateKey.slice(0, 32));
   const edDeviceId = uint8ArrayToBase64(signKp.publicKey);
 
-  const tokenPayload = { familyId, deviceId: edDeviceId, expiresAt: exp, nonce };
+  const tokenPayload = { familyId, deviceId: edDeviceId, expiresAt, nonce };
   const serialized = serializeTokenPayload(tokenPayload);
 
-  // Sign with the inviter's Ed25519 key
+  // Sign with the given Ed25519 key
   const signature = sodium.crypto_sign_detached(
     new TextEncoder().encode(serialized),
     signKp.privateKey,
@@ -123,7 +141,7 @@ export async function createFamilyInvite(
   return {
     familyId,
     deviceId: edDeviceId,
-    expiresAt: exp,
+    expiresAt,
     nonce,
     signature: uint8ArrayToBase64(signature),
   };
@@ -304,6 +322,32 @@ export async function ensureFamilyMembership(
   );
   cachedMembership = membership;
 
+  return { ...membership };
+}
+
+/**
+ * Make `familyId` this device's family — used only after a restore proved the
+ * device holds that family's key (recovery.ts adoptRecoveredFamily). Replaces
+ * the throwaway family-of-one a fresh install founds on first launch.
+ */
+export async function adoptFamilyId(
+  familyId: string,
+  deviceKeypair: DeviceKeypair,
+): Promise<FamilyMembership> {
+  const existing = await getFamilyMembership();
+  if (existing && existing.familyId === familyId) return existing;
+
+  await initCrypto();
+  const membership: FamilyMembership = {
+    familyId,
+    deviceId: uint8ArrayToBase64(deviceKeypair.publicKey),
+    joinedAt: Date.now(),
+  };
+  await (await getSecureStore()).setItemAsync(
+    FAMILY_MEMBERSHIP_ALIAS,
+    JSON.stringify(membership),
+  );
+  cachedMembership = membership;
   return { ...membership };
 }
 

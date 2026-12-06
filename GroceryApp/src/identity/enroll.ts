@@ -25,6 +25,10 @@ async function getSecureStore(): Promise<any> {
 
 const RELAY_TOKEN_ALIAS = 'groceryapp.relay_token';
 const RELAY_URL_ALIAS = 'groceryapp.relay_url';
+/** A restore that could not rejoin its family yet: { familyId, server }. */
+const PENDING_REJOIN_ALIAS = 'groceryapp.relay_pending_rejoin';
+/** Whether this family's recovery key is registered on the server (familyRejoin.ts). */
+const RECOVERY_AUTH_ALIAS = 'groceryapp.relay_recovery_auth';
 
 /**
  * Enroll this device with the relay server.
@@ -45,34 +49,75 @@ export async function enrollWithRelay(
   familyInviteToken: string,
   deviceKeypair?: DeviceKeypair,
 ): Promise<string> {
-  // Strip trailing slashes
-  const baseUrl = relayBaseUrl.replace(/\/+$/, '');
-  const url = `${baseUrl}/enroll`;
-  let signing: { signingKey?: string; signingProof?: string } = {};
+  let signing: { signingKey: string; signingProof: string } | undefined;
   if (deviceKeypair) {
     const { createEnrollmentSigningProof } = await import('./family');
     signing = await createEnrollmentSigningProof(deviceKeypair, JSON.parse(familyInviteToken), deviceToken);
   }
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    signal: AbortSignal.timeout(10_000),
-    body: JSON.stringify({
-      deviceToken,
-      familyInviteToken,
-      ...signing,
-    }),
-  });
+  return enrollWithRelaySigned(relayBaseUrl, deviceToken, familyInviteToken, signing);
+}
+
+/**
+ * A failed POST /enroll. `status` is the HTTP status, or null when the relay
+ * could not be reached at all (offline, DNS, timeout).
+ */
+export class RelayEnrollmentError extends Error {
+  readonly status: number | null;
+  constructor(message: string, status: number | null) {
+    super(message);
+    this.name = 'RelayEnrollmentError';
+    this.status = status;
+  }
+}
+
+/**
+ * The enrollment request itself, with an already-computed signing key and
+ * proof of possession (see createEnrollmentSigningProof). enrollWithRelay is
+ * the normal entry point; this one exists for callers that register a key
+ * other than this device's own (the family recovery key, familyRejoin.ts).
+ *
+ * @param opts.persist - Store the returned relay token + URL (default true).
+ *   false returns the token without touching this device's stored
+ *   credentials, so a working enrollment can never be lost to this call.
+ */
+export async function enrollWithRelaySigned(
+  relayBaseUrl: string,
+  deviceToken: string,
+  familyInviteToken: string,
+  signing?: { signingKey: string; signingProof: string },
+  { persist = true }: { persist?: boolean } = {},
+): Promise<string> {
+  // Strip trailing slashes
+  const baseUrl = relayBaseUrl.replace(/\/+$/, '');
+  const url = `${baseUrl}/enroll`;
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(10_000),
+      body: JSON.stringify({
+        deviceToken,
+        familyInviteToken,
+        ...(signing ?? {}),
+      }),
+    });
+  } catch (err) {
+    // Same message the raw fetch error carried before, now with a status.
+    throw new RelayEnrollmentError(err instanceof Error ? err.message : String(err), null);
+  }
 
   if (!res.ok) {
     const body = await res.text().catch(() => '');
-    throw new Error(`Enrollment failed (${res.status}): ${body}`);
+    throw new RelayEnrollmentError(`Enrollment failed (${res.status}): ${body}`, res.status);
   }
 
   const { relayToken } = (await res.json()) as RelayEnrollmentResponse;
   if (!relayToken) {
     throw new Error('Enrollment response missing relayToken');
   }
+
+  if (!persist) return relayToken;
 
   // Persist atomically — write both, or clean up if either fails
   try {
@@ -115,6 +160,8 @@ export async function getRelayUrl(): Promise<string | null> {
 
 /**
  * Clear stored relay credentials (e.g. on family leave or key rotation).
+ * Also forgets a pending rejoin and the recovery-key registration record, so
+ * Leave Family and Delete All Data leave nothing that could rejoin later.
  */
 export async function clearRelayCredentials(): Promise<void> {
   try {
@@ -123,5 +170,80 @@ export async function clearRelayCredentials(): Promise<void> {
   } catch {
     // Best-effort cleanup — swallow errors since this is called during family leave
     // and the device may already be in a degraded state.
+  }
+  await clearPendingRejoin();
+  await clearRecoveryAuthRecord();
+}
+
+// ─── Rejoin bookkeeping (see familyRejoin.ts) ───────────────────────────────
+
+export interface PendingRejoin {
+  familyId: string;
+  server: string;
+}
+
+export interface RecoveryAuthRecord {
+  familyId: string;
+  server: string;
+  /** base64 recovery public key (not secret). */
+  key: string;
+  /** Set when the last registration attempt failed. */
+  lastFailedAt?: number;
+}
+
+async function readJson(alias: string): Promise<Record<string, unknown> | null> {
+  try {
+    const raw = await (await getSecureStore()).getItemAsync(alias);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function getPendingRejoin(): Promise<PendingRejoin | null> {
+  const o = await readJson(PENDING_REJOIN_ALIAS);
+  if (!o || typeof o.familyId !== 'string' || typeof o.server !== 'string') return null;
+  return { familyId: o.familyId, server: o.server };
+}
+
+export async function setPendingRejoin(pending: PendingRejoin): Promise<void> {
+  await (await getSecureStore()).setItemAsync(
+    PENDING_REJOIN_ALIAS,
+    JSON.stringify({ familyId: pending.familyId, server: pending.server }),
+  );
+}
+
+export async function clearPendingRejoin(): Promise<void> {
+  try {
+    await (await getSecureStore()).deleteItemAsync(PENDING_REJOIN_ALIAS);
+  } catch {
+    // best effort
+  }
+}
+
+export async function getRecoveryAuthRecord(): Promise<RecoveryAuthRecord | null> {
+  const o = await readJson(RECOVERY_AUTH_ALIAS);
+  if (!o || typeof o.familyId !== 'string' || typeof o.server !== 'string' || typeof o.key !== 'string') {
+    return null;
+  }
+  return {
+    familyId: o.familyId,
+    server: o.server,
+    key: o.key,
+    ...(typeof o.lastFailedAt === 'number' ? { lastFailedAt: o.lastFailedAt } : {}),
+  };
+}
+
+export async function setRecoveryAuthRecord(record: RecoveryAuthRecord): Promise<void> {
+  await (await getSecureStore()).setItemAsync(RECOVERY_AUTH_ALIAS, JSON.stringify(record));
+}
+
+export async function clearRecoveryAuthRecord(): Promise<void> {
+  try {
+    await (await getSecureStore()).deleteItemAsync(RECOVERY_AUTH_ALIAS);
+  } catch {
+    // best effort
   }
 }

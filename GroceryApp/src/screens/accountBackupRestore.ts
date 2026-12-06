@@ -14,7 +14,11 @@ import {
   type FamilyKeyBackupPayload,
   type KeyBackupProvider,
 } from '../identity/keyBackup';
-import { afterFamilyKeyRecovered } from '../identity/postRecovery';
+import { afterFamilyKeyRecovered, rejoinAfterRecovery, restoreOutcomeCopy } from '../identity/postRecovery';
+
+// Re-exported so the Welcome screen imports nothing recovery-named.
+export { restoreOutcomeCopy };
+import type { RejoinOutcome } from '../identity/familyRejoin';
 import { confirmKeyReplacement } from './confirmKeyReplacement';
 
 /** A backup worth offering, or null (none, invalid, ours, or lists exist). */
@@ -70,23 +74,28 @@ export async function restoreFamilyKeyFromBackup(phrase: string): Promise<boolea
 }
 
 /**
- * "Restore my lists": restore the key, finish Welcome, and run the same
- * after-restore steps RecoveryScreen runs.
+ * "Restore my lists": restore the key, finish Welcome, rejoin the same family
+ * on the server (so the lists come back), then run the same after-restore
+ * steps RecoveryScreen runs.
  *
  * recoveryPhraseAcknowledged is set only AFTER a successful restore: the
  * words are already safe in the phone's account, so the Home banner has
  * nothing to ask for.
  *
- * @returns false when the user declined the key replacement.
+ * @returns null when the user declined the key replacement; otherwise what
+ *   happened with the lists (restoreOutcomeCopy turns it into words).
  */
-export async function restoreFromAccountBackup(phrase: string): Promise<boolean> {
+export async function restoreFromAccountBackup(phrase: string): Promise<RejoinOutcome | null> {
   const restored = await restoreFamilyKeyFromBackup(phrase);
-  if (!restored) return false;
+  if (!restored) return null;
   await updateSettings({
     hasCompletedWelcome: true,
     welcomeCompletedAt: Date.now(),
     recoveryPhraseAcknowledged: true,
   });
+  // Before afterFamilyKeyRecovered: sync must connect with the new enrollment
+  // and the backup refresh must write the rejoined family.
+  const outcome = await rejoinAfterRecovery(phrase);
   afterFamilyKeyRecovered();
-  return true;
+  return outcome;
 }
