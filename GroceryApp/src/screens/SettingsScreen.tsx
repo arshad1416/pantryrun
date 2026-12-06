@@ -261,7 +261,19 @@ function ToggleRow({ label, value, onValueChange, disabled, info, theme }: Toggl
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Settings'>;
 
-export default function SettingsScreen({ navigation }: Props) {
+export default function SettingsScreen({ navigation, route }: Props) {
+  // Family tab: scroll to the Family Sharing & Invite section once it has laid out.
+  const scrollRef = useRef<ScrollView>(null);
+  const scrolledToSectionRef = useRef(false);
+  const scrollToFamilySection = useCallback(
+    (y: number) => {
+      if (route.params?.section !== 'family' || scrolledToSectionRef.current) return;
+      scrolledToSectionRef.current = true;
+      scrollRef.current?.scrollTo({ y: Math.max(0, y - 8), animated: true });
+    },
+    [route.params?.section],
+  );
+
   const [settings, setSettingsState] = useState<AppSettings | null>(null);
   const [connectionStatus, setConnectionStatus] =
     useState<ConnectionStatus>('disconnected');
@@ -583,7 +595,7 @@ export default function SettingsScreen({ navigation }: Props) {
   const isSelfHosted = !MANAGED_TIER_ENABLED || settings.hostingTier === 'self_hosted';
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.bg }]}>
+    <ScrollView ref={scrollRef} style={[styles.container, { backgroundColor: theme.bg }]}>
       <View style={styles.headerBar}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Text style={[styles.backText, { color: theme.primary }]}>← Back</Text>
@@ -699,7 +711,10 @@ export default function SettingsScreen({ navigation }: Props) {
 
       {/* ── Family Sharing & Invite — needed on either tier ────────────── */}
       {(isSelfHosted || MANAGED_TIER_ENABLED) && (
-        <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
+        <View
+          style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}
+          onLayout={(e) => scrollToFamilySection(e.nativeEvent.layout.y)}
+        >
           <Text style={[styles.sectionTitle, { color: theme.text }]}>Family Sharing & Invite</Text>
           <Text style={[styles.sectionDescription, { color: theme.secondaryText }]}>
             {isSelfHosted

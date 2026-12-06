@@ -286,7 +286,7 @@ describe('ItemRow, UndoToast, and GroceryListScreen swipe/undo wiring', () => {
     expect(undoToastSrc).toMatch(/elevation:\s*16/);
   });
 
-  it('GroceryListScreen passes onDelete={handleSwipeDelete}, renders UndoToast above FAB, and applies idempotent undoAction', () => {
+  it('GroceryListScreen passes onDelete={handleSwipeDelete}, renders UndoToast after the AddBar, and applies idempotent undoAction', () => {
     const matches = screenSrc.match(/onDelete=\{handleSwipeDelete\}/g) ?? [];
     expect(matches.length).toBe(2);
     expect(screenSrc).toContain('restoreItem(action.itemId)');
@@ -294,9 +294,9 @@ describe('ItemRow, UndoToast, and GroceryListScreen swipe/undo wiring', () => {
     expect(screenSrc).toContain('current.isChecked !== action.targetChecked');
     expect(screenSrc).toContain('key={toastState.toastKey}');
 
-    const fabIdx = screenSrc.indexOf('styles.fab');
+    const addBarIdx = screenSrc.indexOf('<AddBar');
     const undoToastIdx = screenSrc.indexOf('<UndoToast');
-    expect(fabIdx).toBeGreaterThan(-1);
-    expect(undoToastIdx).toBeGreaterThan(fabIdx);
+    expect(addBarIdx).toBeGreaterThan(-1);
+    expect(undoToastIdx).toBeGreaterThan(addBarIdx);
   });
 });

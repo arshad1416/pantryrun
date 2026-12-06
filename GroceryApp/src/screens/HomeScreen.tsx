@@ -37,6 +37,7 @@ import DeleteConfirmationModal from '../components/DeleteConfirmationModal';
 import UndoToast from '../components/UndoToast';
 import GlassCard from '../components/GlassCard';
 import SearchBar from '../components/SearchBar';
+import { pickShopList } from '../navigation/pickShopList';
 import BottomTabBar, { useTabBarHeight, type TabName } from '../components/BottomTabBar';
 import { extractItems } from '../sync/yjs-adapter';
 import { formatItemMatches, searchLists } from '../utils/searchLists';
@@ -86,7 +87,9 @@ export default function HomeScreen({ navigation }: Props) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<TabName>('home');
+  const [activeTab, setActiveTab] = useState<TabName>('lists');
+  // Barcode scanner takes over the body but is not a tab (reached from the header).
+  const [scanMode, setScanMode] = useState(false);
   const tabBarHeight = useTabBarHeight();
 
   // Delete flow state
@@ -407,7 +410,7 @@ export default function HomeScreen({ navigation }: Props) {
       }
     } catch (err) {
       Alert.alert('Scan Error', err instanceof Error ? err.message : 'Failed to look up barcode');
-      setActiveTab('home');
+      setScanMode(false);
     } finally {
       setLookupLoading(false);
     }
@@ -474,7 +477,7 @@ export default function HomeScreen({ navigation }: Props) {
       setShowListSelector(false);
       setShowNewProductForm(false);
       setScanResult(null);
-      setActiveTab('home');
+      setScanMode(false);
     } catch (err) {
       Alert.alert('Error', err instanceof Error ? err.message : 'Failed to add item');
     }
@@ -525,22 +528,35 @@ export default function HomeScreen({ navigation }: Props) {
     }
   }, [pendingDealToAdd, scanResult, handleAddDealToList, handleAddProductToList]);
 
+  const openScanner = useCallback(() => {
+    // Barcode lookups send the scanned barcode to Open Food Facts — get
+    // consent (persisted as barcodeScanningEnabled) before opening the camera.
+    void ensureBarcodeLookupConsent().then((granted) => {
+      if (!granted) return;
+      setScanMode(true);
+      setScanResult(null);
+      setPendingDealToAdd(null);
+      setShowListSelector(false);
+      setShowNewProductForm(false);
+    });
+  }, []);
+
   const handleTabPress = useCallback((tab: TabName) => {
-    if (tab === 'account') {
-      navigation.navigate('Settings');
-      setActiveTab('home');
-    } else if (tab === 'scan') {
-      // Barcode lookups send the scanned barcode to Open Food Facts — get
-      // consent (persisted as barcodeScanningEnabled) before opening the camera.
-      void ensureBarcodeLookupConsent().then((granted) => {
-        if (!granted) return;
-        setActiveTab('scan');
-        setScanResult(null);
-        setPendingDealToAdd(null);
-        setShowListSelector(false);
-        setShowNewProductForm(false);
-      });
+    if (tab === 'family') {
+      navigation.navigate('Settings', { section: 'family' });
+    } else if (tab === 'shop') {
+      // Shop plans a trip for one list: open the most recently updated one.
+      const list = pickShopList(lists);
+      if (list) {
+        navigation.navigate('GroceryList', { listId: list.id, initialTab: 'shop' });
+      } else {
+        Alert.alert(
+          'Make a list first',
+          'Shop plans your trip for a list. Create a grocery list, then tap Shop to plan the run.',
+        );
+      }
     } else {
+      setScanMode(false);
       setActiveTab(tab);
       // Reset scan & deals pending state when switching tabs
       setScanResult(null);
@@ -548,7 +564,7 @@ export default function HomeScreen({ navigation }: Props) {
       setShowListSelector(false);
       setShowNewProductForm(false);
     }
-  }, [navigation]);
+  }, [navigation, lists]);
 
   const activeLists = Object.values(lists).filter(
     (l) => !l.isDeleted,
@@ -856,34 +872,33 @@ export default function HomeScreen({ navigation }: Props) {
   };
 
   const renderBody = () => {
-    switch (activeTab) {
-      case 'scan':
-        return (
-          <View style={styles.tabBodyContainer}>
-            <BarcodeScannerScreen
-              onScan={handleBarcodeScanned}
-              onCancel={() => setActiveTab('home')}
-            />
-            {lookupLoading && (
-              <View style={StyleSheet.absoluteFill}>
-                <View style={[styles.loadingOverlay, { backgroundColor: 'rgba(0,0,0,0.7)' }]}>
-                  <ActivityIndicator size="large" color={theme.primary} />
-                  <Text style={{ color: '#fff', marginTop: 12, fontSize: 16 }}>Looking up barcode...</Text>
-                </View>
+    if (scanMode) {
+      return (
+        <View style={styles.tabBodyContainer}>
+          <BarcodeScannerScreen
+            onScan={handleBarcodeScanned}
+            onCancel={() => setScanMode(false)}
+          />
+          {lookupLoading && (
+            <View style={StyleSheet.absoluteFill}>
+              <View style={[styles.loadingOverlay, { backgroundColor: 'rgba(0,0,0,0.7)' }]}>
+                <ActivityIndicator size="large" color={theme.primary} />
+                <Text style={{ color: '#fff', marginTop: 12, fontSize: 16 }}>Looking up barcode...</Text>
               </View>
-            )}
-          </View>
-        );
-      case 'deals':
-        return renderDealsFeed();
-      default:
-        return renderListsView();
+            </View>
+          )}
+        </View>
+      );
     }
+    if (activeTab === 'deals') {
+      return renderDealsFeed();
+    }
+    return renderListsView();
   };
 
   return (
     <View style={[styles.container, { backgroundColor: theme.bg }]}>
-      {(activeTab === 'home' || activeTab === 'lists') && (
+      {!scanMode && activeTab === 'lists' && (
         <>
           {/* Header */}
           <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
@@ -898,6 +913,15 @@ export default function HomeScreen({ navigation }: Props) {
                 accessibilityState={{ expanded: searchOpen }}
               >
                 <Ionicons name="search" size={20} color={searchOpen || searchQuery ? theme.primary : theme.text} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={openScanner}
+                style={[styles.iconBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#F5F0E8' }]}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="Scan a barcode"
+              >
+                <Ionicons name="scan-outline" size={20} color={theme.text} />
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => navigation.navigate('Pairing')}
@@ -1181,14 +1205,14 @@ export default function HomeScreen({ navigation }: Props) {
         onRequestClose={() => {
           setShowNewProductForm(false);
           setScanResult(null);
-          setActiveTab('home');
+          setScanMode(false);
         }}
         statusBarTranslucent
       >
         <TouchableWithoutFeedback onPress={() => {
           setShowNewProductForm(false);
           setScanResult(null);
-          setActiveTab('home');
+          setScanMode(false);
         }}>
           <View style={styles.modalOverlay}>
             <TouchableWithoutFeedback>
@@ -1274,7 +1298,7 @@ export default function HomeScreen({ navigation }: Props) {
                     onPress={() => {
                       setShowNewProductForm(false);
                       setScanResult(null);
-                      setActiveTab('home');
+                      setScanMode(false);
                     }}
                   >
                     <Text style={{ color: theme.secondaryText, fontSize: 16 }}>Cancel</Text>
