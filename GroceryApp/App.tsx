@@ -28,6 +28,7 @@ import PairingScreen from './src/screens/PairingScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import RecoveryScreen from './src/screens/RecoveryScreen';
 import PrivacyScreen from './src/screens/PrivacyScreen';
+import HelpScreen from './src/screens/HelpScreen';
 import { linkingConfig } from './src/navigation/deepLinks';
 
 const Stack = createNativeStackNavigator();
@@ -67,6 +68,7 @@ function App() {
     Settings: SettingsScreen,
     Recovery: RecoveryScreen,
     Privacy: PrivacyScreen,
+    Help: HelpScreen,
     linkingConfig: linkingConfig,
   };
 
@@ -409,6 +411,7 @@ function App() {
             <Stack.Screen name="Pairing" component={Screens.Pairing} />
             <Stack.Screen name="Settings" component={Screens.Settings} />
             <Stack.Screen name="Privacy" component={Screens.Privacy} />
+            <Stack.Screen name="Help" component={Screens.Help} />
             <Stack.Screen name="Recovery" component={Screens.Recovery} />
           </Stack.Navigator>
         </NavigationContainer>

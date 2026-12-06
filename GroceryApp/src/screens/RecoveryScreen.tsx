@@ -282,6 +282,7 @@ export default function RecoveryScreen({ navigation, route }: Props) {
           onRecover={handleRecover}
           validationError={validationError}
           recovering={recovering}
+          onContactSupport={() => navigation.navigate('Help')}
         />
       )}
 
@@ -375,6 +376,7 @@ interface RecoverModeProps {
   onRecover: () => void;
   validationError: string;
   recovering: boolean;
+  onContactSupport: () => void;
 }
 
 function RecoverMode({
@@ -384,6 +386,7 @@ function RecoverMode({
   onRecover,
   validationError,
   recovering,
+  onContactSupport,
 }: RecoverModeProps) {
   return (
     <>
@@ -448,6 +451,14 @@ function RecoverMode({
           If you don't have your recovery phrase, you will need to ask an existing
           family member to generate a new invite for you.
         </Text>
+        <TouchableOpacity
+          onPress={onContactSupport}
+          style={styles.supportLink}
+          accessibilityRole="button"
+          accessibilityLabel="Contact support"
+        >
+          <Text style={styles.supportLinkText}>Contact support</Text>
+        </TouchableOpacity>
       </View>
     </>
   );
@@ -590,6 +601,16 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#2E7D32',
     fontWeight: '600',
+  },
+  supportLink: {
+    minHeight: 48,
+    justifyContent: 'center',
+  },
+  supportLinkText: {
+    fontSize: 15,
+    color: '#2E7D32',
+    fontWeight: '600',
+    textDecorationLine: 'underline',
   },
   helpText: {
     fontSize: 13,

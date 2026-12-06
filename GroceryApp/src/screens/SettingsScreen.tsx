@@ -12,7 +12,7 @@
  * Uses expo-secure-store via the settings module for persistence.
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -39,6 +39,8 @@ import {
 import { getRelayHttpBaseUrl } from '../pricing/relay-client';
 import { getDeviceId } from '../identity/device';
 import type { AppSettings, HostingTier, ConnectionStatus } from '../types';
+import InfoButton from '../components/InfoButton';
+import type { SettingsHelpKey } from '../content/settingsHelp';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/deepLinks';
 import { generatePairingCode, pairingCodeToString } from '../setup/self-host';
@@ -150,6 +152,7 @@ interface SettingsRowProps {
   placeholder?: string;
   secureTextEntry?: boolean;
   keyboardType?: 'default' | 'url' | 'numeric';
+  info?: SettingsHelpKey;
   theme: typeof themeColors.light;
   isDark: boolean;
 }
@@ -161,12 +164,16 @@ function SettingsRow({
   placeholder,
   secureTextEntry,
   keyboardType,
+  info,
   theme,
   isDark,
 }: SettingsRowProps) {
   return (
     <View style={styles.settingsRow}>
-      <Text style={[styles.settingsLabel, { color: theme.secondaryText }]}>{label}</Text>
+      <View style={styles.labelWithInfo}>
+        <Text style={[styles.settingsLabel, { color: theme.secondaryText }]}>{label}</Text>
+        {info ? <InfoButton helpKey={info} /> : null}
+      </View>
       {onChangeText ? (
         <TextInput
           style={[
@@ -195,6 +202,30 @@ function SettingsRow({
   );
 }
 
+const SUPPORT_HINT = ' If this keeps happening, contact support from Help & Contact.';
+
+// ─── Info helpers ────────────────────────────────────────────────────────────
+
+/** Section heading with an optional info button next to it. */
+function SectionTitle({ title, info, color }: { title: string; info: SettingsHelpKey; color: string }) {
+  return (
+    <View style={[styles.labelWithInfo, { marginBottom: 12 }]}>
+      <Text style={[styles.sectionTitle, { color, marginBottom: 0 }]}>{title}</Text>
+      <InfoButton helpKey={info} />
+    </View>
+  );
+}
+
+/** Puts an info button beside a full-width control (usually a button). */
+function WithInfo({ info, children }: { info: SettingsHelpKey; children: React.ReactNode }) {
+  return (
+    <View style={styles.withInfoRow}>
+      <View style={{ flex: 1 }}>{children}</View>
+      <InfoButton helpKey={info} />
+    </View>
+  );
+}
+
 // ─── Toggle Row ──────────────────────────────────────────────────────────────
 
 interface ToggleRowProps {
@@ -202,15 +233,19 @@ interface ToggleRowProps {
   value: boolean;
   onValueChange: (value: boolean) => void;
   disabled?: boolean;
+  info?: SettingsHelpKey;
   theme: typeof themeColors.light;
 }
 
-function ToggleRow({ label, value, onValueChange, disabled, theme }: ToggleRowProps) {
+function ToggleRow({ label, value, onValueChange, disabled, info, theme }: ToggleRowProps) {
   return (
     <View style={styles.toggleRow}>
-      <Text style={[styles.toggleLabel, { color: theme.text }, disabled && styles.disabled]}>
-        {label}
-      </Text>
+      <View style={styles.labelWithInfo}>
+        <Text style={[styles.toggleLabel, { color: theme.text }, disabled && styles.disabled]}>
+          {label}
+        </Text>
+        {info ? <InfoButton helpKey={info} /> : null}
+      </View>
       <Switch
         value={value}
         onValueChange={onValueChange}
@@ -249,6 +284,43 @@ export default function SettingsScreen({ navigation }: Props) {
   // Ephemeral QR token including the family master key for 1-scan in-person joins
   // (never persisted to settings or shared via remote SMS/WhatsApp links).
   const [inPersonQrToken, setInPersonQrToken] = useState<string | null>(null);
+  // The key-bearing QR is never rendered automatically: it is revealed on
+  // request and hides itself again after 2 minutes.
+  const [showFamilyQr, setShowFamilyQr] = useState(false);
+  const familyQrTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hideFamilyQr = useCallback(() => {
+    if (familyQrTimerRef.current) {
+      clearTimeout(familyQrTimerRef.current);
+      familyQrTimerRef.current = null;
+    }
+    setShowFamilyQr(false);
+  }, []);
+  const revealFamilyQr = useCallback(() => {
+    Alert.alert(
+      'Only show this in person',
+      "This QR code lets anyone who scans or photographs it read your family's lists. Only show it to people you trust, in person.",
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Show',
+          onPress: () => {
+            if (familyQrTimerRef.current) clearTimeout(familyQrTimerRef.current);
+            setShowFamilyQr(true);
+            familyQrTimerRef.current = setTimeout(() => {
+              familyQrTimerRef.current = null;
+              setShowFamilyQr(false);
+            }, 2 * 60 * 1000);
+          },
+        },
+      ],
+    );
+  }, []);
+  useEffect(
+    () => () => {
+      if (familyQrTimerRef.current) clearTimeout(familyQrTimerRef.current);
+    },
+    [],
+  );
 
   const [voicePairingCode, setVoicePairingCode] = useState('');
   const [linkingVoice, setLinkingVoice] = useState(false);
@@ -361,7 +433,11 @@ export default function SettingsScreen({ navigation }: Props) {
       const { linkGoogleHomeWithCode } = await import('../voice/voiceLinkHandler');
       const result = await linkGoogleHomeWithCode(voicePairingCode, getRelayHttpUrl());
       if (!result.ok) {
-        Alert.alert('Error Linking Assistant', result.error);
+        console.warn('[SettingsScreen:LinkVoice] link failed:', result.error);
+        Alert.alert(
+          'Error Linking Assistant',
+          "We couldn't link your voice assistant. Check the pairing code and try again." + SUPPORT_HINT,
+        );
         return;
       }
       Alert.alert(
@@ -371,7 +447,10 @@ export default function SettingsScreen({ navigation }: Props) {
       );
     } catch (err) {
       console.error('[SettingsScreen:LinkVoice]', err);
-      Alert.alert('Error Linking Assistant', err instanceof Error ? err.message : String(err));
+      Alert.alert(
+        'Error Linking Assistant',
+        "We couldn't link your voice assistant. Please try again." + SUPPORT_HINT,
+      );
     } finally {
       setLinkingVoice(false);
     }
@@ -385,7 +464,7 @@ export default function SettingsScreen({ navigation }: Props) {
 
     Alert.alert(
       'Link Google Home / Voice Assistant?',
-      'Privacy notice: linking a cloud voice assistant seals a copy of your family encryption key for the voice assistant webhook so it can decrypt and add items to your shared list. The relay still cannot decrypt your lists, and you can unlink anytime.',
+      'Privacy notice: linking a cloud voice assistant seals a copy of your family encryption key for the voice assistant webhook so it can decrypt and add items to your shared list. The relay still cannot decrypt your lists. To stop voice access later, leave the family and set up a new one, or contact support.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -413,7 +492,7 @@ export default function SettingsScreen({ navigation }: Props) {
       } catch {
         Alert.alert(
           'Open Google Home',
-          'Open the Google Home app on your phone, tap + Add → Works with Google → PantryRun to get your 6-digit code.',
+          'Open the Google Home app on your phone, tap + Add → Works with Google → PantryRun to get your pairing code.',
         );
       }
     }
@@ -512,10 +591,22 @@ export default function SettingsScreen({ navigation }: Props) {
         <Text style={[styles.title, { color: theme.text }]}>Settings</Text>
       </View>
 
+      {/* ── Help & Contact ───────────────────────────────────────────── */}
+      <TouchableOpacity
+        style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border, minHeight: 48 }]}
+        onPress={() => navigation.navigate('Help')}
+        accessibilityRole="button"
+        accessibilityLabel="Help and Contact"
+      >
+        <Text style={[styles.sectionTitle, { color: theme.text, marginBottom: 0 }]}>
+          💬 Help & Contact ›
+        </Text>
+      </TouchableOpacity>
+
       {/* ── Tier Selector (see MANAGED_TIER_ENABLED) ─────────────────── */}
       {MANAGED_TIER_ENABLED && (
       <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>Sync Server</Text>
+        <SectionTitle title="Sync Server" info="syncServer" color={theme.text} />
         <SegmentedControl
           options={[
             { label: 'PantryRun (Free)', value: 'managed' },
@@ -530,7 +621,7 @@ export default function SettingsScreen({ navigation }: Props) {
 
       {/* ── Appearance Selector ─────────────────────────────────────────── */}
       <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>Appearance</Text>
+        <SectionTitle title="Appearance" info="appearance" color={theme.text} />
         <SegmentedControl
           options={[
             { label: 'System Default', value: 'system' },
@@ -546,12 +637,12 @@ export default function SettingsScreen({ navigation }: Props) {
       {/* ── Device Info ──────────────────────────────────────────────── */}
       <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
         <Text style={[styles.sectionTitle, { color: theme.text }]}>Device</Text>
-        <SettingsRow label="Device ID" value={deviceId} theme={theme} isDark={isDark} />
+        <SettingsRow label="Device ID" info="deviceId" value={deviceId} theme={theme} isDark={isDark} />
       </View>
 
       {/* ── Relay Configuration ──────────────────────────────────────── */}
       <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>Relay Server</Text>
+        <SectionTitle title="Relay Server" info="relayServer" color={theme.text} />
 
         {/* Hosted tier: the URL is ours and shown read-only (no onChangeText).
             Self-hosted: free-form, e.g. ws://relay.home.arpa + 8080, or a
@@ -580,28 +671,30 @@ export default function SettingsScreen({ navigation }: Props) {
           />
         )}
 
-        <TouchableOpacity
-          style={[
-            styles.testButton,
-            testingConnection && styles.testButtonDisabled,
-            connectionStatus === 'connected' && styles.testButtonSuccess,
-            connectionStatus === 'error' && styles.testButtonError,
-          ]}
-          onPress={handleTestConnection}
-          disabled={testingConnection}
-        >
-          {testingConnection ? (
-            <ActivityIndicator size="small" color="#fff" />
-          ) : (
-            <Text style={styles.testButtonText}>
-              {connectionStatus === 'connected'
-                ? '✓ Connected'
-                : connectionStatus === 'error'
-                  ? '✗ Retry Connection'
-                  : 'Test Connection'}
-            </Text>
-          )}
-        </TouchableOpacity>
+        <WithInfo info="testConnection">
+          <TouchableOpacity
+            style={[
+              styles.testButton,
+              testingConnection && styles.testButtonDisabled,
+              connectionStatus === 'connected' && styles.testButtonSuccess,
+              connectionStatus === 'error' && styles.testButtonError,
+            ]}
+            onPress={handleTestConnection}
+            disabled={testingConnection}
+          >
+            {testingConnection ? (
+              <ActivityIndicator size="small" color="#fff" />
+            ) : (
+              <Text style={styles.testButtonText}>
+                {connectionStatus === 'connected'
+                  ? '✓ Connected'
+                  : connectionStatus === 'error'
+                    ? '✗ Retry Connection'
+                    : 'Test Connection'}
+              </Text>
+            )}
+          </TouchableOpacity>
+        </WithInfo>
       </View>
 
       {/* ── Family Sharing & Invite — needed on either tier ────────────── */}
@@ -643,42 +736,72 @@ export default function SettingsScreen({ navigation }: Props) {
           </TouchableOpacity>
           {settings.pairingCode && (
             <View style={styles.qrCodeContainer}>
-              <Text style={[styles.qrCodeLabel, { color: theme.secondaryText }]}>
-                Scan in PantryRun → Settings → Join a Family
-              </Text>
-              <QRCode
-                data={`pantryrun://invite?token=${encodeURIComponent(inPersonQrToken ?? settings.pairingCode)}`}
-                size={220}
-                testID="pairing-qr-code"
-              />
-              <TouchableOpacity
-                style={styles.shareInviteBtn}
-                onPress={() =>
-                  shareInvite(
-                    `pantryrun://invite?token=${encodeURIComponent(settings.pairingCode)}`,
-                  )
-                }
-              >
-                <Text style={styles.shareInviteBtnText}>Share Invite Link</Text>
-              </TouchableOpacity>
+              {showFamilyQr ? (
+                <>
+                  <View style={styles.labelWithInfo}>
+                    <Text style={[styles.qrCodeLabel, { color: theme.secondaryText }]}>
+                      Scan in PantryRun → Settings → Join a Family
+                    </Text>
+                    <InfoButton helpKey="familyQr" />
+                  </View>
+                  <QRCode
+                    data={`pantryrun://invite?token=${encodeURIComponent(inPersonQrToken ?? settings.pairingCode)}`}
+                    size={220}
+                    testID="pairing-qr-code"
+                  />
+                  <TouchableOpacity
+                    style={styles.shareInviteBtn}
+                    onPress={hideFamilyQr}
+                    accessibilityRole="button"
+                    accessibilityLabel="Hide family QR code"
+                  >
+                    <Text style={styles.shareInviteBtnText}>Hide</Text>
+                  </TouchableOpacity>
+                </>
+              ) : (
+                <WithInfo info="familyQr">
+                  <TouchableOpacity
+                    style={[styles.generateQrBtn, { backgroundColor: theme.primary }]}
+                    onPress={revealFamilyQr}
+                    accessibilityRole="button"
+                    accessibilityLabel="Show family QR code"
+                  >
+                    <Text style={styles.generateQrBtnText}>Show family QR code</Text>
+                  </TouchableOpacity>
+                </WithInfo>
+              )}
+              <WithInfo info="shareInvite">
+                <TouchableOpacity
+                  style={styles.shareInviteBtn}
+                  onPress={() =>
+                    shareInvite(
+                      `pantryrun://invite?token=${encodeURIComponent(settings.pairingCode)}`,
+                    )
+                  }
+                >
+                  <Text style={styles.shareInviteBtnText}>Share Invite Link</Text>
+                </TouchableOpacity>
+              </WithInfo>
             </View>
           )}
-          <TouchableOpacity
-            style={[
-              styles.generateQrBtn,
-              {
-                backgroundColor: 'transparent',
-                borderWidth: 1.5,
-                borderColor: theme.primary,
-                marginTop: 12,
-              },
-            ]}
-            onPress={() => navigation.navigate('Pairing')}
-          >
-            <Text style={[styles.generateQrBtnText, { color: theme.primary }]}>
-              Join a Family (Scan QR or Paste Invite)
-            </Text>
-          </TouchableOpacity>
+          <WithInfo info="joinFamily">
+            <TouchableOpacity
+              style={[
+                styles.generateQrBtn,
+                {
+                  backgroundColor: 'transparent',
+                  borderWidth: 1.5,
+                  borderColor: theme.primary,
+                  marginTop: 12,
+                },
+              ]}
+              onPress={() => navigation.navigate('Pairing')}
+            >
+              <Text style={[styles.generateQrBtnText, { color: theme.primary }]}>
+                Join a Family (Scan QR or Paste Invite)
+              </Text>
+            </TouchableOpacity>
+          </WithInfo>
         </View>
       )}
 
@@ -705,6 +828,7 @@ export default function SettingsScreen({ navigation }: Props) {
           <Text style={[styles.sectionTitle, { color: theme.text }]}>AI Endpoint</Text>
           <SettingsRow
             label="Local AI URL"
+            info="localAi"
             value={settings.localAiEndpoint}
             onChangeText={(v) => handleUpdate({ localAiEndpoint: v })}
             placeholder="http://localhost:1234"
@@ -721,6 +845,7 @@ export default function SettingsScreen({ navigation }: Props) {
 
         <ToggleRow
           label="Price Service"
+          info="priceService"
           value={settings.priceServiceEnabled}
           onValueChange={(v) => handleUpdate({ priceServiceEnabled: v })}
           theme={theme}
@@ -729,6 +854,7 @@ export default function SettingsScreen({ navigation }: Props) {
         {/* Pricing Opt-In Toggle with Privacy Disclosure */}
         <ToggleRow
           label="Pricing Lookups (Opt-In)"
+          info="pricingLookups"
           value={pricingOptedIn}
           onValueChange={async (v) => {
             if (v && !pricingDisclosureShown) {
@@ -769,6 +895,7 @@ export default function SettingsScreen({ navigation }: Props) {
             voice is an on-device text modal, nothing to gate.) */}
         <ToggleRow
           label="Barcode Lookups (Opt-In)"
+          info="barcodeLookups"
           value={(settings as any).barcodeScanningEnabled ?? false}
           onValueChange={(v) => handleUpdate({ barcodeScanningEnabled: v } as any)}
           theme={theme}
@@ -783,16 +910,16 @@ export default function SettingsScreen({ navigation }: Props) {
       {/* ── Google Home & Voice Assistant Linking ── */}
       {VOICE_ASSISTANT_LINKING_ENABLED && (
       <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>Google Home & Voice Assistant</Text>
+        <SectionTitle title="Google Home & Voice Assistant" info="googleHome" color={theme.text} />
         <Text style={[styles.sectionDescription, { color: theme.secondaryText }]}>
           On Android, say “Hey Google, add milk to PantryRun” anytime — it works right away with zero setup. To add items from a Google Home / Nest speaker, follow the 2 steps below:
         </Text>
 
         <Text style={{ fontSize: 13, fontWeight: '700', color: theme.text, marginBottom: 6 }}>
-          Step 1 · Get your 6-digit code in Google Home
+          Step 1 · Get your pairing code in Google Home
         </Text>
         <Text style={[styles.privacyNote, { color: theme.secondaryText, marginBottom: 10 }]}>
-          Open Google Home → + Add → Works with Google → PantryRun to generate a temporary 6-digit linking code.
+          Open Google Home → + Add → Works with Google → PantryRun to generate a temporary pairing code.
         </Text>
         <TouchableOpacity
           style={[styles.securityButton, styles.securityButtonSecondary, { marginBottom: 14 }]}
@@ -849,6 +976,7 @@ export default function SettingsScreen({ navigation }: Props) {
           <>
             <ToggleRow
               label="Learn preferred brands"
+              info="brandLearning"
               value={settings.brandLearningEnabled !== false}
               onValueChange={(v) => handleUpdate({ brandLearningEnabled: v })}
               theme={theme}
@@ -926,7 +1054,7 @@ export default function SettingsScreen({ navigation }: Props) {
           subscription-key field — the two must never ship together
           (Guideline 3.1.1: no dead purchase path). */}
       <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>PantryRun Plus</Text>
+        <SectionTitle title="PantryRun Plus" info="plus" color={theme.text} />
         {isPlus ? (
           <>
             <Text style={[styles.sectionDescription, { color: theme.secondaryText }]}>
@@ -972,7 +1100,8 @@ export default function SettingsScreen({ navigation }: Props) {
                         'Your PantryRun Plus purchase is waiting for the store to confirm payment. Plus unlocks automatically once it goes through.',
                       );
                     } else if (lastError) {
-                      Alert.alert('Restore failed', lastError);
+                      console.warn('[SettingsScreen:RestorePlus] restore failed:', lastError);
+                      Alert.alert('Restore failed', "We couldn't restore your purchase. Please try again." + SUPPORT_HINT);
                     }
                   }
                 });
@@ -994,76 +1123,83 @@ export default function SettingsScreen({ navigation }: Props) {
           Manage your recovery phrase and key backup options.
         </Text>
 
-        <TouchableOpacity
-          style={[styles.securityButton, { backgroundColor: theme.primary }]}
-          onPress={() => {
-            Alert.alert(
-              'View Recovery Phrase',
-              'Your recovery phrase gives access to your family data. Only view this in a private setting.',
-              [
-                { text: 'Cancel', style: 'cancel' },
-                {
-                  text: 'View Phrase',
-                  onPress: () => navigation.navigate('Recovery', { mode: 'show' }),
-                },
-              ],
-            );
-          }}
-        >
-          <Text style={styles.securityButtonText}>
-            🔐 View Recovery Phrase
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.securityButton, styles.securityButtonSecondary]}
-          onPress={() =>
-            navigation.navigate('Recovery', { mode: 'recover' })
-          }
-        >
-          <Text style={styles.securityButtonTextSecondary}>
-            🔑 Recover from Backup
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.securityButton, { backgroundColor: 'transparent', borderWidth: 1, borderColor: '#f44336' }]}
-          onPress={() => {
-            Alert.alert(
-              'Leave Family',
-              'This unpairs the device: your family membership and relay enrollment are removed, and syncing stops.\n\n' +
-                'Grocery data already on this device stays here (delete lists or uninstall the app to remove it). ' +
-                'Other family members keep their copies.',
-              [
-                { text: 'Cancel', style: 'cancel' },
-                {
-                  text: 'Leave Family',
-                  style: 'destructive',
-                  onPress: async () => {
-                    try {
-                      const { leaveFamily } = await import('../identity/family');
-                      const { clearRelayCredentials } = await import('../identity/enroll');
-                      const { syncManager } = await import('../sync/sync-manager');
-                      syncManager.disconnect();
-                      await leaveFamily();
-                      await clearRelayCredentials();
-                      Alert.alert(
-                        'Left Family',
-                        'This device is no longer paired. You can join a family again anytime from the pairing screen.',
-                      );
-                    } catch (err) {
-                      Alert.alert('Error', err instanceof Error ? err.message : String(err));
-                    }
+        <WithInfo info="recoveryPhrase">
+          <TouchableOpacity
+            style={[styles.securityButton, { backgroundColor: theme.primary }]}
+            onPress={() => {
+              Alert.alert(
+                'View Recovery Phrase',
+                'Your recovery phrase gives access to your family data. Only view this in a private setting.',
+                [
+                  { text: 'Cancel', style: 'cancel' },
+                  {
+                    text: 'View Phrase',
+                    onPress: () => navigation.navigate('Recovery', { mode: 'show' }),
                   },
-                },
-              ],
-            );
-          }}
-        >
-          <Text style={[styles.securityButtonTextSecondary, { color: '#f44336' }]}>
-            🚪 Leave Family (Unpair Device)
-          </Text>
-        </TouchableOpacity>
+                ],
+              );
+            }}
+          >
+            <Text style={styles.securityButtonText}>
+              🔐 View Recovery Phrase
+            </Text>
+          </TouchableOpacity>
+        </WithInfo>
+
+        <WithInfo info="recoverBackup">
+          <TouchableOpacity
+            style={[styles.securityButton, styles.securityButtonSecondary]}
+            onPress={() =>
+              navigation.navigate('Recovery', { mode: 'recover' })
+            }
+          >
+            <Text style={styles.securityButtonTextSecondary}>
+              🔑 Recover from Backup
+            </Text>
+          </TouchableOpacity>
+        </WithInfo>
+
+        <WithInfo info="leaveFamily">
+          <TouchableOpacity
+            style={[styles.securityButton, { backgroundColor: 'transparent', borderWidth: 1, borderColor: '#f44336' }]}
+            onPress={() => {
+              Alert.alert(
+                'Leave Family',
+                'This unpairs the device: your family membership and relay enrollment are removed, and syncing stops.\n\n' +
+                  'Grocery data already on this device stays here (delete lists or uninstall the app to remove it). ' +
+                  'Other family members keep their copies.',
+                [
+                  { text: 'Cancel', style: 'cancel' },
+                  {
+                    text: 'Leave Family',
+                    style: 'destructive',
+                    onPress: async () => {
+                      try {
+                        const { leaveFamily } = await import('../identity/family');
+                        const { clearRelayCredentials } = await import('../identity/enroll');
+                        const { syncManager } = await import('../sync/sync-manager');
+                        syncManager.disconnect();
+                        await leaveFamily();
+                        await clearRelayCredentials();
+                        Alert.alert(
+                          'Left Family',
+                          'This device is no longer paired. You can join a family again anytime from the pairing screen.',
+                        );
+                      } catch (err) {
+                        console.error('[SettingsScreen:LeaveFamily]', err);
+                      Alert.alert('Could not leave family', "Something went wrong while leaving the family. Please try again." + SUPPORT_HINT);
+                      }
+                    },
+                  },
+                ],
+              );
+            }}
+          >
+            <Text style={[styles.securityButtonTextSecondary, { color: '#f44336' }]}>
+              🚪 Leave Family (Unpair Device)
+            </Text>
+          </TouchableOpacity>
+        </WithInfo>
       </View>
 
       {/* ── Privacy ──────────────────────────────────────────────────────── */}
@@ -1094,6 +1230,7 @@ export default function SettingsScreen({ navigation }: Props) {
 
         <ToggleRow
           label="Use community flyer prices"
+          info="communityFlyers"
           value={settings.cloudFlyerEnabled ?? false}
           onValueChange={(v) => handleUpdate({ cloudFlyerEnabled: v })}
           theme={theme}
@@ -1106,6 +1243,7 @@ export default function SettingsScreen({ navigation }: Props) {
 
         <ToggleRow
           label="Contribute my scans"
+          info="contributeScans"
           value={contributeEnabled}
           onValueChange={async (v) => {
             if (v && !contributeConsentShown) {
@@ -1124,7 +1262,10 @@ export default function SettingsScreen({ navigation }: Props) {
         )}
 
         <View style={styles.toggleRow}>
-          <Text style={[styles.toggleLabel, { color: theme.text }]}>Crowd-Sourced</Text>
+          <View style={styles.labelWithInfo}>
+            <Text style={[styles.toggleLabel, { color: theme.text }]}>Crowd-Sourced</Text>
+            <InfoButton helpKey="crowdSourced" />
+          </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text style={{ fontSize: 11, color: crowdEnabled ? '#10B981' : theme.secondaryText }}>
               {crowdEnabled ? '● On (this device)' : '○ Off'}
@@ -1142,7 +1283,10 @@ export default function SettingsScreen({ navigation }: Props) {
         </View>
 
         <View style={styles.toggleRow}>
-          <Text style={[styles.toggleLabel, { color: theme.text }]}>Instacart</Text>
+          <View style={styles.labelWithInfo}>
+            <Text style={[styles.toggleLabel, { color: theme.text }]}>Instacart</Text>
+            <InfoButton helpKey="instacart" />
+          </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text style={{
               fontSize: 11,
@@ -1163,9 +1307,12 @@ export default function SettingsScreen({ navigation }: Props) {
         </View>
 
         <View style={styles.toggleRow}>
-          <Text style={[styles.toggleLabel, { color: theme.text }, !isSelfHosted && styles.disabled]}>
-            Scraping (Self-Host Only)
-          </Text>
+          <View style={styles.labelWithInfo}>
+            <Text style={[styles.toggleLabel, { color: theme.text }, !isSelfHosted && styles.disabled]}>
+              Scraping (Self-Host Only)
+            </Text>
+            <InfoButton helpKey="scraping" />
+          </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text style={{ fontSize: 11, color: theme.secondaryText }}>
               {!isSelfHosted
@@ -1210,6 +1357,7 @@ export default function SettingsScreen({ navigation }: Props) {
 
           <SettingsRow
             label="Your FSA (postal code prefix)"
+            info="fsa"
             value={(settings as any).flippFsa}
             onChangeText={(v) => handleUpdate({ flippFsa: v.toUpperCase().slice(0, 3) } as any)}
             placeholder="L0R"
@@ -1219,6 +1367,7 @@ export default function SettingsScreen({ navigation }: Props) {
 
           <ToggleRow
             label="Flipp Flyer Deals"
+            info="flipp"
             value={settings.flyerScanEnabled ?? false}
             onValueChange={(v) => handleUpdate({ flyerScanEnabled: v })}
             theme={theme}
@@ -1226,38 +1375,40 @@ export default function SettingsScreen({ navigation }: Props) {
         </View>
 
         {/* Clear local price database */}
-        <TouchableOpacity
-          style={[styles.clearPricesBtn, { borderColor: '#f44336' }]}
-          onPress={() => {
-            Alert.alert(
-              'Clear Price Data',
-              'Remove all locally submitted crowd-sourced prices?',
-              [
-                { text: 'Cancel', style: 'cancel' },
-                {
-                  text: 'Clear',
-                  style: 'destructive',
-                  onPress: async () => {
-                    crowdsourcedAdapter.clearAllPrices();
-                    const { flyerScanAdapter } = await import('../pricing/flyer-scan');
-                    flyerScanAdapter.clearAllPrices();
-                    const { usePriceStore } = await import('../pricing/price-store');
-                    usePriceStore.getState().clearPrices();
-                    usePriceStore.getState().clearPerStorePrices();
-                    Alert.alert('Done', 'Local price data cleared.');
+        <WithInfo info="clearPrices">
+          <TouchableOpacity
+            style={[styles.clearPricesBtn, { borderColor: '#f44336' }]}
+            onPress={() => {
+              Alert.alert(
+                'Clear Price Data',
+                'Remove all locally submitted crowd-sourced prices?',
+                [
+                  { text: 'Cancel', style: 'cancel' },
+                  {
+                    text: 'Clear',
+                    style: 'destructive',
+                    onPress: async () => {
+                      crowdsourcedAdapter.clearAllPrices();
+                      const { flyerScanAdapter } = await import('../pricing/flyer-scan');
+                      flyerScanAdapter.clearAllPrices();
+                      const { usePriceStore } = await import('../pricing/price-store');
+                      usePriceStore.getState().clearPrices();
+                      usePriceStore.getState().clearPerStorePrices();
+                      Alert.alert('Done', 'Local price data cleared.');
+                    },
                   },
-                },
-              ],
-            );
-          }}
-        >
-          <Text style={styles.clearPricesText}>Clear Local Prices</Text>
-        </TouchableOpacity>
+                ],
+              );
+            }}
+          >
+            <Text style={styles.clearPricesText}>Clear Local Prices</Text>
+          </TouchableOpacity>
+        </WithInfo>
       </View>
 
       {/* ── Notifications ───────────────────────────────────────────────── */}
       <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>Notifications</Text>
+        <SectionTitle title="Notifications" info="notifications" color={theme.text} />
         <Text style={[styles.sectionDescription, { color: theme.secondaryText }]}>
           {notificationStatus === 'granted'
             ? 'Allowed — new family items appear in your notification bar and badge the app icon.'
@@ -1348,15 +1499,17 @@ export default function SettingsScreen({ navigation }: Props) {
         <Text style={[styles.sectionDescription, { color: theme.secondaryText }]}>
           PantryRun checks automatically for over-the-air updates and prompts you when a new version is ready.
         </Text>
-        <TouchableOpacity
-          style={[styles.generateQrBtn, { backgroundColor: theme.primary }]}
-          onPress={async () => {
-            const { checkAndPromptForUpdate } = await import('../updates/otaUpdates');
-            await checkAndPromptForUpdate({ silent: false });
-          }}
-        >
-          <Text style={styles.generateQrBtnText}>Check for Updates</Text>
-        </TouchableOpacity>
+        <WithInfo info="updates">
+          <TouchableOpacity
+            style={[styles.generateQrBtn, { backgroundColor: theme.primary }]}
+            onPress={async () => {
+              const { checkAndPromptForUpdate } = await import('../updates/otaUpdates');
+              await checkAndPromptForUpdate({ silent: false });
+            }}
+          >
+            <Text style={styles.generateQrBtnText}>Check for Updates</Text>
+          </TouchableOpacity>
+        </WithInfo>
       </View>
 
       {/* ── Danger Zone: Delete All Data (store-required deletion path) ── */}
@@ -1365,46 +1518,49 @@ export default function SettingsScreen({ navigation }: Props) {
         <Text style={[styles.sectionDescription, { color: theme.secondaryText }]}>
           Deletes the lists, settings, encryption keys, and device identity stored on this device. A few secure-storage entries from earlier families or passkeys may remain, and copies on other family devices or the relay are not affected.
         </Text>
-        <TouchableOpacity
-          style={[styles.clearPricesBtn, { borderColor: '#f44336', backgroundColor: '#f44336' }]}
-          accessibilityRole="button"
-          accessibilityLabel="Delete all data"
-          onPress={() => {
-            Alert.alert(
-              'Delete All Data?',
-              'This attempts to delete local grocery lists, settings, and encryption keys this install can address. Without your 12-word recovery phrase (or another family device), deleted data is UNRECOVERABLE — there is no account and no server-side reset. This does not erase copies on other family devices or your relay. Forgotten recovery or passkey entries may remain in secure storage.',
-              [
-                { text: 'Cancel', style: 'cancel' },
-                {
-                  text: 'Delete Everything',
-                  style: 'destructive',
-                  onPress: async () => {
-                    try {
-                      const { deleteAllLocalData } = await import('../services/dataWipe');
-                      const result = await deleteAllLocalData();
-                      const failed = Object.keys(result.errors);
-                      if (failed.length === 0) {
-                        Alert.alert(
-                          'Local Deletion Finished',
-                          'The app finished its local deletion steps. Some secure-storage cleanup failures may not be reported, and forgotten recovery or passkey entries may remain. Copies on other family devices or your relay were not erased. Restart the app to start fresh.',
-                        );
-                      } else {
-                        Alert.alert(
-                          'Deleted With Warnings',
-                          `Some local data or encryption keys may remain because these steps failed: ${failed.join(', ')}. Restart the app and retry deletion. Copies on other family devices or your relay were not erased.`,
-                        );
+        <WithInfo info="deleteAll">
+          <TouchableOpacity
+            style={[styles.clearPricesBtn, { borderColor: '#f44336', backgroundColor: '#f44336' }]}
+            accessibilityRole="button"
+            accessibilityLabel="Delete all data"
+            onPress={() => {
+              Alert.alert(
+                'Delete All Data?',
+                'This attempts to delete local grocery lists, settings, and encryption keys this install can address. Without your 12-word recovery phrase (or another family device), deleted data is UNRECOVERABLE — there is no account and no server-side reset. This does not erase copies on other family devices or your relay. Forgotten recovery or passkey entries may remain in secure storage.',
+                [
+                  { text: 'Cancel', style: 'cancel' },
+                  {
+                    text: 'Delete Everything',
+                    style: 'destructive',
+                    onPress: async () => {
+                      try {
+                        const { deleteAllLocalData } = await import('../services/dataWipe');
+                        const result = await deleteAllLocalData();
+                        const failed = Object.keys(result.errors);
+                        if (failed.length === 0) {
+                          Alert.alert(
+                            'Local Deletion Finished',
+                            'The app finished its local deletion steps. Some secure-storage cleanup failures may not be reported, and forgotten recovery or passkey entries may remain. Copies on other family devices or your relay were not erased. Restart the app to start fresh.',
+                          );
+                        } else {
+                          Alert.alert(
+                            'Deleted With Warnings',
+                            `Some local data or encryption keys may remain because these steps failed: ${failed.join(', ')}. Restart the app and retry deletion. Copies on other family devices or your relay were not erased.`,
+                          );
+                        }
+                      } catch (err) {
+                        console.error('[SettingsScreen:DeleteAll]', err);
+                        Alert.alert('Delete Failed', 'We could not finish deleting your data. Please try again.' + SUPPORT_HINT);
                       }
-                    } catch (err) {
-                      Alert.alert('Delete Failed', err instanceof Error ? err.message : 'Please try again.');
-                    }
+                    },
                   },
-                },
-              ],
-            );
-          }}
-        >
-          <Text style={[styles.clearPricesText, { color: '#fff' }]}>Delete All Data</Text>
-        </TouchableOpacity>
+                ],
+              );
+            }}
+          >
+            <Text style={[styles.clearPricesText, { color: '#fff' }]}>Delete All Data</Text>
+          </TouchableOpacity>
+        </WithInfo>
       </View>
 
       {/* ── Version & OTA Info Footer ───────────────────────────────── */}
@@ -1536,6 +1692,15 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#555',
     fontFamily: 'monospace',
+  },
+  labelWithInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 1,
+  },
+  withInfoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   toggleRow: {
     flexDirection: 'row',

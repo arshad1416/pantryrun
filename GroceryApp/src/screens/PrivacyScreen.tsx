@@ -236,6 +236,13 @@ export default function PrivacyScreen({ navigation }: Props) {
         />
       </Section>
 
+      {/* ── Voice Assistants ────────────────────────────────────────── */}
+      <Section title="Voice assistants (optional)" theme={theme}>
+        <Text style={[styles.bodyText, { color: theme.secondaryText }]}>
+          If you link Google Home, PantryRun's voice service receives a copy of your family's encryption key so it can add items you speak. It is only used to add items. If you never link a voice assistant, no server can read your lists.
+        </Text>
+      </Section>
+
       {/* ── Permissions ─────────────────────────────────────────────── */}
       <Section title="Device Permissions" theme={theme}>
         <InfoRow
