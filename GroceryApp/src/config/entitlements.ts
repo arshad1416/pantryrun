@@ -366,8 +366,19 @@ function isQaBetaBuild(): boolean {
  * family document for grants made by other family devices.
  * Call once during app init, after the database is available.
  */
+/**
+ * Internal test builds made with the EAS `preview` profile set
+ * EXPO_PUBLIC_PLUS_TEST_UNLOCK=1 (eas.json), so the owner can try Plus
+ * features. The value is inlined into the bundle embedded at build time only:
+ * the `production` profile never sets it, and OTA updates published without
+ * it re-lock Plus, so it can't reach store builds.
+ */
+export function isPlusTestUnlockBuild(env: Record<string, string | undefined> = process.env): boolean {
+  return env.EXPO_PUBLIC_PLUS_TEST_UNLOCK === '1';
+}
+
 export async function resolveEntitlement(): Promise<boolean> {
-  if (isQaBetaBuild()) {
+  if (isQaBetaBuild() || isPlusTestUnlockBuild()) {
     useEntitlementStore.setState({ isPlus: true, resolution: 'resolved' });
     return true;
   }
