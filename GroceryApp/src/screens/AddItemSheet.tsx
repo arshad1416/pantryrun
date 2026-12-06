@@ -24,6 +24,8 @@ import {
   Platform,
 } from 'react-native';
 import { BUILT_IN_CATEGORIES } from '../types';
+import { findCatalogItem } from '../data/groceryCatalog';
+import { inferCategory } from '../utils/inferCategory';
 import { useGroceryStore } from '../state/useGroceryStore';
 import { useFamilyStore } from '../state/useFamilyStore';
 import { parseVoiceText } from '../voice/nlp';
@@ -54,65 +56,36 @@ interface QuickItem {
   quantity: number;
 }
 
-const QUICK_ITEMS: Record<string, QuickItem[]> = {
-  produce: [
-    { name: 'Apples', category: 'produce', unit: 'pcs', quantity: 6 },
-    { name: 'Bananas', category: 'produce', unit: 'bunch', quantity: 1 },
-    { name: 'Lettuce', category: 'produce', unit: 'pcs', quantity: 1 },
-    { name: 'Tomatoes', category: 'produce', unit: 'pcs', quantity: 4 },
-    { name: 'Carrots', category: 'produce', unit: 'bag', quantity: 1 },
-    { name: 'Potatoes', category: 'produce', unit: 'lb', quantity: 5 },
-    { name: 'Onions', category: 'produce', unit: 'pcs', quantity: 3 },
-    { name: 'Avocados', category: 'produce', unit: 'pcs', quantity: 2 },
-  ],
-  dairy: [
-    { name: 'Milk', category: 'dairy', unit: 'L', quantity: 1 },
-    { name: 'Eggs', category: 'dairy', unit: 'pcs', quantity: 12 },
-    { name: 'Butter', category: 'dairy', unit: 'lb', quantity: 1 },
-    { name: 'Cheese', category: 'dairy', unit: 'oz', quantity: 8 },
-    { name: 'Yogurt', category: 'dairy', unit: 'pcs', quantity: 4 },
-    { name: 'Cream', category: 'dairy', unit: 'ml', quantity: 250 },
-  ],
-  meat: [
-    { name: 'Chicken Breast', category: 'meat', unit: 'lb', quantity: 2 },
-    { name: 'Ground Beef', category: 'meat', unit: 'lb', quantity: 1 },
-    { name: 'Bacon', category: 'meat', unit: 'oz', quantity: 12 },
-    { name: 'Salmon', category: 'meat', unit: 'lb', quantity: 1 },
-    { name: 'Ground Turkey', category: 'meat', unit: 'lb', quantity: 1 },
-  ],
-  bakery: [
-    { name: 'Bread', category: 'bakery', unit: 'pcs', quantity: 1 },
-    { name: 'Bagels', category: 'bakery', unit: 'pcs', quantity: 4 },
-    { name: 'Croissants', category: 'bakery', unit: 'pcs', quantity: 2 },
-    { name: 'Tortillas', category: 'bakery', unit: 'pcs', quantity: 8 },
-  ],
-  frozen: [
-    { name: 'Frozen Pizza', category: 'frozen', unit: 'pcs', quantity: 1 },
-    { name: 'Ice Cream', category: 'frozen', unit: 'pcs', quantity: 1 },
-    { name: 'Frozen Veggies', category: 'frozen', unit: 'bag', quantity: 2 },
-    { name: 'Frozen Fruit', category: 'frozen', unit: 'bag', quantity: 1 },
-  ],
-  pantry: [
-    { name: 'Rice', category: 'pantry', unit: 'lb', quantity: 2 },
-    { name: 'Pasta', category: 'pantry', unit: 'oz', quantity: 16 },
-    { name: 'Olive Oil', category: 'pantry', unit: 'ml', quantity: 500 },
-    { name: 'Salt', category: 'pantry', unit: 'oz', quantity: 16 },
-    { name: 'Pepper', category: 'pantry', unit: 'oz', quantity: 4 },
-    { name: 'Flour', category: 'pantry', unit: 'lb', quantity: 5 },
-    { name: 'Sugar', category: 'pantry', unit: 'lb', quantity: 2 },
-  ],
-  beverages: [
-    { name: 'Water', category: 'beverages', unit: 'L', quantity: 6 },
-    { name: 'Orange Juice', category: 'beverages', unit: 'L', quantity: 1 },
-    { name: 'Coffee', category: 'beverages', unit: 'oz', quantity: 12 },
-    { name: 'Tea', category: 'beverages', unit: 'pcs', quantity: 20 },
-  ],
-  other: [
-    { name: 'Paper Towels', category: 'other', unit: 'pcs', quantity: 1 },
-    { name: 'Dish Soap', category: 'other', unit: 'pcs', quantity: 1 },
-    { name: 'Trash Bags', category: 'other', unit: 'pcs', quantity: 1 },
-  ],
+/**
+ * Quick-add items per tab. Category, unit and quantity come from the grocery
+ * catalog so they match how stores sell each item (milk in L, onions by the
+ * 3 lb bag), which is also what lets them be priced.
+ */
+const QUICK_ITEM_NAMES: Record<string, string[]> = {
+  produce: ['Apples', 'Bananas', 'Lettuce', 'Tomatoes', 'Carrots', 'Potatoes', 'Onions', 'Avocados'],
+  dairy: ['Milk', 'Eggs', 'Butter', 'Cheese', 'Yogurt', 'Cream'],
+  meat: ['Chicken Breast', 'Ground Beef', 'Bacon', 'Salmon', 'Ground Turkey'],
+  bakery: ['Bread', 'Bagels', 'Croissants', 'Tortillas'],
+  frozen: ['Frozen Pizza', 'Ice Cream', 'Frozen Vegetables', 'Frozen Fruit'],
+  pantry: ['Rice', 'Pasta', 'Olive Oil', 'Salt', 'Black Pepper', 'Flour', 'Sugar'],
+  beverages: ['Water', 'Orange Juice', 'Coffee', 'Tea'],
+  other: ['Toilet Paper', 'Paper Towels', 'Dish Soap', 'Trash Bags'],
 };
+
+const QUICK_ITEMS: Record<string, QuickItem[]> = Object.fromEntries(
+  Object.entries(QUICK_ITEM_NAMES).map(([tab, list]) => [
+    tab,
+    list.map((name): QuickItem => {
+      const entry = findCatalogItem(name);
+      return {
+        name,
+        category: entry?.category ?? tab,
+        unit: entry?.unit ?? 'pcs',
+        quantity: entry?.quantity ?? 1,
+      };
+    }),
+  ]),
+);
 
 // ─── Category Tabs ──────────────────────────────────────────────────────────
 
@@ -143,6 +116,8 @@ export default function AddItemSheet({
   const [customName, setCustomName] = useState('');
   const [customQty, setCustomQty] = useState('1');
   const [customUnit, setCustomUnit] = useState('pcs');
+  /** Set once the person edits quantity or unit; catalog defaults stop applying. */
+  const [amountTouched, setAmountTouched] = useState(false);
   const [adding, setAdding] = useState(false);
 
   // Barcode scanner state
@@ -165,6 +140,7 @@ export default function AddItemSheet({
     setCustomName('');
     setCustomQty('1');
     setCustomUnit('pcs');
+    setAmountTouched(false);
     setActiveTab('produce');
     setAdding(false);
     setVoiceText('');
@@ -242,11 +218,26 @@ export default function AddItemSheet({
   );
 
   // Handle custom item add
+  // Typing a known item fills in how it's sold (Milk → 4 L) until the
+  // person sets quantity or unit themselves.
+  const handleCustomNameChange = useCallback((text: string) => {
+    setCustomName(text);
+    if (amountTouched) return;
+    const entry = findCatalogItem(text);
+    setCustomQty(String(entry?.quantity ?? 1));
+    setCustomUnit(entry?.unit ?? 'pcs');
+  }, [amountTouched]);
+
+  // Handle custom item add. The aisle comes from the item itself, never from
+  // whichever quick-add tab happens to be open (a typed "Milk" used to land
+  // in Produce).
   const handleAddCustom = useCallback(() => {
-    if (!customName.trim()) return;
-    const qty = parseInt(customQty, 10) || 1;
-    handleAddItem(customName.trim(), activeTab, customUnit, qty, pendingImageUrl);
-  }, [customName, customQty, activeTab, customUnit, handleAddItem, pendingImageUrl]);
+    const name = customName.trim();
+    if (!name) return;
+    const parsedQty = parseFloat(customQty);
+    const qty = Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 1;
+    handleAddItem(name, inferCategory(name), customUnit.trim() || 'pcs', qty, pendingImageUrl);
+  }, [customName, customQty, customUnit, handleAddItem, pendingImageUrl]);
 
   // ── Voice Input Handlers ───────────────────────────────────────────────
 
@@ -469,7 +460,7 @@ export default function AddItemSheet({
             <TextInput
               style={[styles.customNameInput, { backgroundColor: theme.inputBg, color: theme.text, borderColor: theme.border }]}
               value={customName}
-              onChangeText={setCustomName}
+              onChangeText={handleCustomNameChange}
               placeholder="Type item name..."
               placeholderTextColor={activeTheme === 'dark' ? '#64748B' : '#94A3B8'}
               autoCapitalize="sentences"
@@ -486,7 +477,8 @@ export default function AddItemSheet({
                   <TouchableOpacity
                     style={styles.qtyBtn}
                     onPress={() => {
-                      const currentVal = parseInt(customQty, 10) || 1;
+                      const currentVal = parseFloat(customQty) || 1;
+                      setAmountTouched(true);
                       if (currentVal > 1) {
                         setCustomQty(String(currentVal - 1));
                       }
@@ -498,7 +490,7 @@ export default function AddItemSheet({
                   <TextInput
                     style={[styles.customQtyInputText, { color: theme.text }]}
                     value={customQty}
-                    onChangeText={setCustomQty}
+                    onChangeText={(v) => { setAmountTouched(true); setCustomQty(v); }}
                     keyboardType="numeric"
                     textAlign="center"
                     returnKeyType="done"
@@ -508,7 +500,8 @@ export default function AddItemSheet({
                   <TouchableOpacity
                     style={styles.qtyBtn}
                     onPress={() => {
-                      const currentVal = parseInt(customQty, 10) || 1;
+                      const currentVal = parseFloat(customQty) || 1;
+                      setAmountTouched(true);
                       setCustomQty(String(currentVal + 1));
                     }}
                     activeOpacity={0.6}
@@ -523,7 +516,7 @@ export default function AddItemSheet({
                 <TextInput
                   style={[styles.customUnitInput, { backgroundColor: theme.inputBg, color: theme.text, borderColor: theme.border }]}
                   value={customUnit}
-                  onChangeText={setCustomUnit}
+                  onChangeText={(v) => { setAmountTouched(true); setCustomUnit(v); }}
                   placeholder="Unit"
                   placeholderTextColor={activeTheme === 'dark' ? '#64748B' : '#94A3B8'}
                   autoCapitalize="none"

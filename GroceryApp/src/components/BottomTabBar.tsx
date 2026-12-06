@@ -39,6 +39,25 @@ const TABS: TabConfig[] = [
   { name: 'account', label: 'Account', icon: 'person-outline', iconFocused: 'person' },
 ];
 
+/** Height of the tab row itself (icon + label + top padding), without the inset. */
+export const TAB_BAR_CONTENT_HEIGHT = 56;
+
+/**
+ * Space under the tabs so they sit clearly above the phone's own navigation
+ * (Android draws edge-to-edge, so its buttons overlap the app). Always the
+ * full system inset plus a gap; a floor for devices that report no inset.
+ */
+export function tabBarBottomPadding(insetBottom: number, os: string = Platform.OS): number {
+  const inset = Number.isFinite(insetBottom) && insetBottom > 0 ? insetBottom : 0;
+  return os === 'android' ? Math.max(inset + 12, 48) : inset + 8;
+}
+
+/** Total height of the tab bar, for placing things (the + button) above it. */
+export function useTabBarHeight(): number {
+  const insets = useSafeAreaInsets();
+  return TAB_BAR_CONTENT_HEIGHT + tabBarBottomPadding(insets.bottom);
+}
+
 interface BottomTabBarProps {
   activeTab: TabName;
   onTabPress: (tab: TabName) => void;
@@ -55,7 +74,8 @@ export default function BottomTabBar({ activeTab, onTabPress }: BottomTabBarProp
       style={[
         styles.container,
         {
-          paddingBottom: Math.max(insets.bottom, 48),
+          height: TAB_BAR_CONTENT_HEIGHT + tabBarBottomPadding(insets.bottom),
+          paddingBottom: tabBarBottomPadding(insets.bottom),
           backgroundColor: isDark ? 'rgba(17, 28, 21, 0.95)' : '#FFFFFF',
           borderTopColor: theme.border,
         },

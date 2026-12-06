@@ -134,14 +134,16 @@ export class CrowdsourcedAdapter implements PriceAdapter {
       { id: 'food-basics', name: 'Food Basics' },
     ];
     const items = [
-      { name: 'Apples', unit: 'pcs', quantity: 6, prices: { 'no-frills': 1.99, 'loblaws': 3.49, 'freshco': 2.29, 'metro': 2.99, 'walmart': 2.49, 'food-basics': 2.09 } },
-      { name: 'Bananas', unit: 'bunch', quantity: 1, prices: { 'no-frills': 1.19, 'loblaws': 1.79, 'freshco': 1.25, 'metro': 1.49, 'walmart': 1.29, 'food-basics': 1.15 } },
-      { name: 'Milk', unit: 'L', quantity: 1, prices: { 'no-frills': 3.89, 'loblaws': 4.49, 'freshco': 3.95, 'metro': 4.29, 'walmart': 3.99, 'food-basics': 3.79 } },
-      { name: 'Tomatoes', unit: 'pcs', quantity: 4, prices: { 'no-frills': 2.49, 'loblaws': 3.99, 'freshco': 2.79, 'metro': 3.29, 'walmart': 2.99, 'food-basics': 2.59 } },
-      { name: 'Carrots', unit: 'bag', quantity: 1, prices: { 'no-frills': 1.99, 'loblaws': 2.99, 'freshco': 2.29, 'metro': 2.49, 'walmart': 2.49, 'food-basics': 1.79 } },
-      { name: 'Potatoes', unit: 'lb', quantity: 5, prices: { 'no-frills': 2.49, 'loblaws': 4.49, 'freshco': 2.99, 'metro': 3.99, 'walmart': 3.49, 'food-basics': 2.29 } },
-      { name: 'Onions', unit: 'pcs', quantity: 3, prices: { 'no-frills': 1.49, 'loblaws': 2.49, 'freshco': 1.79, 'metro': 2.29, 'walmart': 1.99, 'food-basics': 1.59 } },
-      { name: 'Avocados', unit: 'pcs', quantity: 2, prices: { 'no-frills': 1.99, 'loblaws': 2.99, 'freshco': 2.29, 'metro': 2.79, 'walmart': 2.49, 'food-basics': 1.89 } },
+      // Package sizes and typical Ontario shelf prices (late 2026) for how
+      // each item is actually sold — onions by the 3 lb bag, milk by 4 L.
+      { name: 'Apples', unit: 'lb', quantity: 3, prices: { 'no-frills': 4.99, 'loblaws': 5.99, 'freshco': 4.99, 'metro': 5.99, 'walmart': 4.97, 'food-basics': 4.99 } },
+      { name: 'Bananas', unit: 'bunch', quantity: 1, prices: { 'no-frills': 1.75, 'loblaws': 2.10, 'freshco': 1.75, 'metro': 2.10, 'walmart': 1.70, 'food-basics': 1.75 } },
+      { name: 'Milk', unit: 'L', quantity: 4, prices: { 'no-frills': 6.29, 'loblaws': 6.79, 'freshco': 6.29, 'metro': 6.99, 'walmart': 6.27, 'food-basics': 6.29 } },
+      { name: 'Tomatoes', unit: 'lb', quantity: 2, prices: { 'no-frills': 3.98, 'loblaws': 5.98, 'freshco': 3.98, 'metro': 5.58, 'walmart': 3.94, 'food-basics': 3.98 } },
+      { name: 'Carrots', unit: 'lb', quantity: 2, prices: { 'no-frills': 2.29, 'loblaws': 2.99, 'freshco': 2.29, 'metro': 2.99, 'walmart': 2.27, 'food-basics': 2.29 } },
+      { name: 'Potatoes', unit: 'lb', quantity: 10, prices: { 'no-frills': 5.99, 'loblaws': 7.99, 'freshco': 5.99, 'metro': 7.99, 'walmart': 5.97, 'food-basics': 5.99 } },
+      { name: 'Onions', unit: 'lb', quantity: 3, prices: { 'no-frills': 2.99, 'loblaws': 3.99, 'freshco': 2.99, 'metro': 3.49, 'walmart': 2.97, 'food-basics': 2.99 } },
+      { name: 'Avocados', unit: 'pcs', quantity: 1, prices: { 'no-frills': 1.49, 'loblaws': 1.99, 'freshco': 1.49, 'metro': 1.99, 'walmart': 1.47, 'food-basics': 1.49 } },
     ];
 
     for (const store of stores) {

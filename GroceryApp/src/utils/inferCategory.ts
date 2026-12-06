@@ -1,6 +1,8 @@
 /**
- * Category inference shared by voice add and list import.
+ * Category inference shared by manual add, voice add and list import.
  */
+
+import { findCatalogItem } from '../data/groceryCatalog';
 
 /**
  * Basic category inference based on item name keywords.
@@ -11,6 +13,9 @@
  * after the item is added.
  */
 export function inferCategory(name: string): string {
+  const catalog = findCatalogItem(name);
+  if (catalog) return catalog.category;
+
   const lower = name.toLowerCase();
 
   if (

@@ -124,6 +124,8 @@ export interface ItemIntent {
   substitution: SubstitutionPolicy;
 }
 
+/** A chosen brand in an item's notes: one `Brand: X` line (see item-brand.ts). */
+export const BRAND_LINE_RE = /^[ \t]*brand[ \t]*:[ \t]*(.*?)[ \t]*$/im;
 const SALE_ONLY_RE = /\b(sale only|only (if )?on sale|on sale only|if on sale|when on sale)\b/i;
 const SUBS_OK_RE = /\b(any brand|subs? ok|substitutes? (are )?ok|substitution ok|or similar|any kind)\b/i;
 const NO_SUBS_RE = /\b(no subs?|no substitut\w*|exact(ly)?( brand)?)\b/i;
@@ -152,7 +154,18 @@ export function parseItemIntent(item: { name: string; notes?: string }): ItemInt
     SUBS_OK_RE.test(notes) && !NO_SUBS_RE.test(notes) ? 'substitutes_ok' : 'exact';
 
   const noteTokens: string[] = [];
-  const withoutPolicy = notes.replace(SALE_ONLY_RE, ' ').replace(SUBS_OK_RE, ' ').replace(NO_SUBS_RE, ' ');
+  // A chosen brand ("Brand: Neilson", set from the item's brand field) is a
+  // requirement on the product name, unless substitutes are allowed.
+  const brandLine = notes.match(BRAND_LINE_RE);
+  const brandText = substitution === 'exact' ? brandLine?.[1]?.trim() ?? '' : '';
+  for (const t of extractKeywords(brandText)) {
+    if (!nameTokens.includes(t) && !noteTokens.includes(t)) noteTokens.push(t);
+  }
+  const withoutPolicy = notes
+    .replace(BRAND_LINE_RE, ' ')
+    .replace(SALE_ONLY_RE, ' ')
+    .replace(SUBS_OK_RE, ' ')
+    .replace(NO_SUBS_RE, ' ');
   for (const re of NOTE_REQUIREMENT_RES) {
     const m = withoutPolicy.match(re);
     if (m?.[1]) {

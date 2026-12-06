@@ -3,7 +3,7 @@
  *
  * Renders route proposals computed by GroceryListScreen from the same
  * basket analysis as the store cards, plus the trip-plan controls:
- * stop cap, shopping day, confirmed memberships and whether "sale only"
+ * stop cap, shopping day, driving radius, confirmed memberships and whether "sale only"
  * holds are needed now. The trip sheet's plan is derived live from the
  * current analysis — never a snapshot — so an edit, refresh or clock tick
  * while it's open can't leave a stale recommendation on screen.
@@ -14,6 +14,8 @@ import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-nati
 import { solvePlan, type BasketAnalysis, type BasketItem } from '../pricing/basket';
 import type { StopProposal } from '../pricing/stop-optimizer';
 import { toTripPlan } from '../pricing/trip-plan';
+import { MEMBERSHIP_STORES, type MembershipStore } from '../pricing/membership-stores';
+import { DRIVING_RADIUS_OPTIONS_KM } from '../pricing/driving-radius';
 import { useActiveTheme } from '../state/useThemeStore';
 import MaxStopsStepper from './MaxStopsStepper';
 import TripPlanSheet from './TripPlanSheet';
@@ -26,6 +28,8 @@ export interface PlanOptions {
   shoppingDay: ShoppingDay;
   /** Confirmed memberships, e.g. ['costco'] */
   memberships: string[];
+  /** Farthest the person will drive, in km */
+  radiusKm: number;
   /** "Sale only" holds are needed now — fulfilment is incomplete without them */
   requireHeld: boolean;
 }
@@ -42,6 +46,10 @@ interface StopOptimizerProps {
   now: number;
   selectedRouteNumStops?: number | null;
   onSelectRouteNumStops?: (numStops: number | null) => void;
+  /** Membership stores to ask about (default: Costco only) */
+  membershipStores?: MembershipStore[];
+  /** Shown when nearby prices were left out for being beyond the radius */
+  radiusNotice?: string | null;
 }
 
 const DAY_LABELS: Record<ShoppingDay, string> = {
@@ -60,6 +68,8 @@ export default function StopOptimizer({
   now,
   selectedRouteNumStops = null,
   onSelectRouteNumStops,
+  membershipStores = MEMBERSHIP_STORES.filter((m) => m.id === 'costco'),
+  radiusNotice = null,
 }: StopOptimizerProps) {
   const [expanded, setExpanded] = useState(false);
   const [showTripSheet, setShowTripSheet] = useState(false);
@@ -98,7 +108,11 @@ export default function StopOptimizer({
   const maxSavings = Math.max(0, ...proposals.map((p) => p.savingsVsOneStop ?? 0));
   const best = proposals[proposals.length - 1];
   const noCompletePlan = proposals.length > 0 && proposals.every((p) => p.plan.fulfillment === 'incomplete');
-  const costcoConfirmed = options.memberships.includes('costco');
+  const toggleMembership = (id: string) =>
+    setOption(
+      'memberships',
+      options.memberships.includes(id) ? options.memberships.filter((m) => m !== id) : [...options.memberships, id],
+    );
 
   return (
     <View style={[styles.container, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
@@ -231,20 +245,51 @@ export default function StopOptimizer({
                 );
               })}
             </View>
+            <Text style={[styles.planLabel, { color: theme.secondaryText }]}>
+              Driving radius:
+            </Text>
             <View style={styles.chipRow}>
-              <TouchableOpacity
-                style={[styles.chip, { borderColor: costcoConfirmed ? theme.primary : theme.border }]}
-                onPress={() => setOption(
-                  'memberships',
-                  costcoConfirmed ? options.memberships.filter((m) => m !== 'costco') : [...options.memberships, 'costco'],
-                )}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: costcoConfirmed }}
-              >
-                <Text style={[styles.chipText, { color: theme.text }]}>
-                  {costcoConfirmed ? '☑' : '☐'} I have a Costco membership
-                </Text>
-              </TouchableOpacity>
+              {DRIVING_RADIUS_OPTIONS_KM.map((km) => {
+                const active = options.radiusKm === km;
+                return (
+                  <TouchableOpacity
+                    key={km}
+                    style={[styles.chip, { borderColor: active ? theme.primary : theme.border, backgroundColor: active ? theme.primary : 'transparent' }]}
+                    onPress={() => setOption('radiusKm', km)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={`Driving radius ${km} kilometres`}
+                  >
+                    <Text style={[styles.chipText, { color: active ? '#FFFFFF' : theme.text }]}>{km} km</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            {radiusNotice ? (
+              <Text style={[styles.notice, { color: theme.unassignedText }]}>{radiusNotice}</Text>
+            ) : null}
+            <Text style={[styles.planLabel, { color: theme.secondaryText }]}>
+              Memberships:
+            </Text>
+            <View style={styles.chipRow}>
+              {membershipStores.map((m) => {
+                const confirmed = options.memberships.includes(m.id);
+                return (
+                  <TouchableOpacity
+                    key={m.id}
+                    style={[styles.chip, { borderColor: confirmed ? theme.primary : theme.border }]}
+                    onPress={() => toggleMembership(m.id)}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: confirmed }}
+                  >
+                    <Text style={[styles.chipText, { color: theme.text }]}>
+                      {confirmed ? '☑' : '☐'} I have a {m.name} membership
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            <View style={styles.chipRow}>
               <TouchableOpacity
                 style={[styles.chip, { borderColor: options.requireHeld ? theme.primary : theme.border }]}
                 onPress={() => setOption('requireHeld', !options.requireHeld)}

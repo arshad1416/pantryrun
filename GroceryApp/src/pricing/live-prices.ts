@@ -28,6 +28,7 @@ import { parseUnit } from './quantity';
 import { DEFAULT_TIME_ZONE, localDate } from './eligibility';
 import { extractKeywords, HARD_ATTRIBUTES, matchScore } from './intent';
 import { relayGetJson, RelayRequestError } from './relay-client';
+import { drivingRadiusKm, fsaDistanceKm } from './driving-radius';
 
 // ─── Row shapes (the relay's allowlisted columns) ───────────────────────────
 
@@ -64,6 +65,8 @@ export interface ShelfPriceRow {
 interface PricesPayload<T> {
   kind: 'deals' | 'shelf';
   fsa: string;
+  /** The scraped area the relay answered from (nearest covered FSA). */
+  sourceFsa?: string | null;
   fetchedAt: string;
   truncated?: boolean;
   /** The relay couldn't reach Turso and served its last good answer. */
@@ -73,6 +76,8 @@ interface PricesPayload<T> {
 
 export interface Snapshot<T> {
   fsa: string;
+  /** The scraped area these rows come from, when the relay said. */
+  sourceFsa?: string;
   rows: T[];
   /** When the relay read these rows (epoch ms) */
   fetchedAt: number;
@@ -149,6 +154,7 @@ async function load<T>(kind: Kind, fsa: string, force: boolean): Promise<Snapsho
       const fetchedAt = Date.parse(payload.fetchedAt);
       const snap: Snapshot<T> = {
         fsa,
+        ...(typeof payload.sourceFsa === 'string' && payload.sourceFsa ? { sourceFsa: payload.sourceFsa } : {}),
         rows: Array.isArray(payload.rows) ? payload.rows : [],
         fetchedAt: Number.isNaN(fetchedAt) ? now : fetchedAt,
         loadedAt: now,
@@ -183,14 +189,45 @@ async function load<T>(kind: Kind, fsa: string, force: boolean): Promise<Snapsho
   return run;
 }
 
+/** Set when the last answer came from an area beyond the driving radius. */
+export interface RadiusExclusion {
+  distanceKm: number;
+  radiusKm: number;
+}
+let radiusExclusion: RadiusExclusion | null = null;
+
+/** Prices left out because their area is beyond the driving radius, if any. */
+export function getRadiusExclusion(): RadiusExclusion | null {
+  return radiusExclusion;
+}
+
+/** About how far (km) the scraped area is from the person's area, or null if unknown. */
+export function snapshotDistanceKm(snap: Pick<Snapshot<unknown>, 'fsa' | 'sourceFsa'> | null): number | null {
+  if (!snap?.sourceFsa) return null;
+  return fsaDistanceKm(snap.fsa, snap.sourceFsa);
+}
+
+/** The snapshot, emptied when its area is beyond the driving radius. */
+function withinRadius<T>(snap: Snapshot<T> | null): Snapshot<T> | null {
+  if (!snap) return snap;
+  const distanceKm = snapshotDistanceKm(snap);
+  const radiusKm = drivingRadiusKm();
+  if (distanceKm === null || distanceKm <= radiusKm) {
+    radiusExclusion = null;
+    return snap;
+  }
+  radiusExclusion = { distanceKm, radiusKm };
+  return { ...snap, rows: [] };
+}
+
 export function loadFlyerDeals(fsa: string | undefined | null, force = false): Promise<Snapshot<FlyerDealRow> | null> {
   const region = normalizeFsa(fsa);
-  return region ? load<FlyerDealRow>('deals', region, force) : Promise.resolve(regionMissing());
+  return region ? load<FlyerDealRow>('deals', region, force).then(withinRadius) : Promise.resolve(regionMissing());
 }
 
 export function loadShelfPrices(fsa: string | undefined | null, force = false): Promise<Snapshot<ShelfPriceRow> | null> {
   const region = normalizeFsa(fsa);
-  return region ? load<ShelfPriceRow>('shelf', region, force) : Promise.resolve(regionMissing());
+  return region ? load<ShelfPriceRow>('shelf', region, force).then(withinRadius) : Promise.resolve(regionMissing());
 }
 
 /** Re-fetch both feeds from the relay now (the "Refresh Prices" button). */
@@ -202,6 +239,7 @@ export async function refreshLivePrices(fsa: string | undefined | null): Promise
 export function _resetLivePrices(): void {
   snapshots.deals = null;
   snapshots.shelf = null;
+  radiusExclusion = null;
   status = { state: 'idle' };
 }
 

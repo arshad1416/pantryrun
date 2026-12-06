@@ -37,7 +37,9 @@ import DeleteConfirmationModal from '../components/DeleteConfirmationModal';
 import UndoToast from '../components/UndoToast';
 import GlassCard from '../components/GlassCard';
 import SearchBar from '../components/SearchBar';
-import BottomTabBar, { type TabName } from '../components/BottomTabBar';
+import BottomTabBar, { useTabBarHeight, type TabName } from '../components/BottomTabBar';
+import { extractItems } from '../sync/yjs-adapter';
+import { formatItemMatches, searchLists } from '../utils/searchLists';
 import { themeColors } from '../components/groceryTheme';
 import { Ionicons } from '@expo/vector-icons';
 import { useGroceryStore } from '../state/useGroceryStore';
@@ -83,7 +85,9 @@ export default function HomeScreen({ navigation }: Props) {
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<TabName>('home');
+  const tabBarHeight = useTabBarHeight();
 
   // Delete flow state
   const [pendingDelete, setPendingDelete] = useState<GroceryList | null>(null);
@@ -550,12 +554,17 @@ export default function HomeScreen({ navigation }: Props) {
     (l) => !l.isDeleted,
   );
 
-  // Filter lists by search
-  const filteredLists = searchQuery.trim()
-    ? activeLists.filter((l) =>
-        l.name.toLowerCase().includes(searchQuery.toLowerCase()),
-      )
-    : activeLists;
+  // Search matches list names and the items inside every list.
+  // Read fresh each render so items added elsewhere show up while searching.
+  const searchResults = searchLists(activeLists, searchQuery, (listId) => {
+    try {
+      return extractItems(listId);
+    } catch {
+      return [];
+    }
+  });
+  const filteredLists = searchResults.map((r) => r.list);
+  const itemMatchesByList = Object.fromEntries(searchResults.map((r) => [r.list.id, r.itemMatches]));
 
   // Derived by the SAME function as SyncIndicator. This screen used to carry
   // its own copy of the ladder, so it printed a green "Connected" for a device
@@ -623,14 +632,24 @@ export default function HomeScreen({ navigation }: Props) {
         showsVerticalScrollIndicator={false}
       >
         {filteredLists.map((list) => (
-          <SwipeableListCard
-            key={list.id}
-            list={list}
-            onPress={() => handleListPress(list)}
-            onDelete={() => handleDeleteInitiated(list)}
-            onShare={() => handleShare()}
-            onLongPress={(event) => handleLongPress(list, event)}
-          />
+          <View key={list.id}>
+            <SwipeableListCard
+              list={list}
+              onPress={() => handleListPress(list)}
+              onDelete={() => handleDeleteInitiated(list)}
+              onShare={() => handleShare()}
+              onLongPress={(event) => handleLongPress(list, event)}
+            />
+            {searchQuery.trim() && itemMatchesByList[list.id]?.length > 0 ? (
+              <Text
+                style={[styles.searchMatchText, { color: theme.secondaryText }]}
+                numberOfLines={2}
+                accessibilityLabel={`Matching items in ${list.name}: ${itemMatchesByList[list.id].join(', ')}`}
+              >
+                Matches: {formatItemMatches(itemMatchesByList[list.id])}
+              </Text>
+            ) : null}
+          </View>
         ))}
 
         <TouchableOpacity
@@ -871,6 +890,16 @@ export default function HomeScreen({ navigation }: Props) {
             <Text style={[styles.title, { color: theme.text }]}>PantryRun</Text>
             <View style={styles.headerRight}>
               <TouchableOpacity
+                onPress={() => setSearchOpen((open) => !open)}
+                style={[styles.iconBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#F5F0E8' }]}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="Search lists and groceries"
+                accessibilityState={{ expanded: searchOpen }}
+              >
+                <Ionicons name="search" size={20} color={searchOpen || searchQuery ? theme.primary : theme.text} />
+              </TouchableOpacity>
+              <TouchableOpacity
                 onPress={() => navigation.navigate('Pairing')}
                 style={[styles.iconBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#F5F0E8' }]}
                 activeOpacity={0.7}
@@ -954,8 +983,16 @@ export default function HomeScreen({ navigation }: Props) {
             </TouchableOpacity>
           )}
 
-          {/* Search bar */}
-          <SearchBar value={searchQuery} onChangeText={setSearchQuery} placeholder="Search groceries..." />
+          {/* Search — opened from the header icon */}
+          {(searchOpen || searchQuery.length > 0) && (
+            <SearchBar
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="Search lists and groceries..."
+              autoFocus
+              onClose={() => setSearchOpen(false)}
+            />
+          )}
         </>
       )}
 
@@ -990,6 +1027,7 @@ export default function HomeScreen({ navigation }: Props) {
       {flashMessage && !undoList && (
         <UndoToast
           message={flashMessage}
+          bottomOffset={tabBarHeight + 16}
           duration={2500}
           onDismiss={() => setFlashMessage(null)}
         />
@@ -999,6 +1037,7 @@ export default function HomeScreen({ navigation }: Props) {
         <UndoToast
           message={`"${undoList.name}" deleted`}
           onUndo={handleUndo}
+          bottomOffset={tabBarHeight + 16}
           onDismiss={handleUndoDismiss}
         />
       )}
@@ -1279,6 +1318,12 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     fontFamily: Platform.OS === 'ios' ? 'Outfit-Bold' : 'sans-serif-medium',
     letterSpacing: -0.5,
+  },
+  searchMatchText: {
+    fontSize: 12,
+    marginTop: -6,
+    marginBottom: 10,
+    marginHorizontal: 20,
   },
   headerRight: {
     flexDirection: 'row',

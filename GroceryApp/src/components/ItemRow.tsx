@@ -19,6 +19,8 @@ import {
 } from 'react-native';
 import type { GroceryItem } from '../types';
 import type { PriceResult } from '../pricing/types';
+import type { LineOption } from '../pricing/basket';
+import { formatCents } from '../pricing/quantity';
 import { emojiForItem } from '../pricing/emoji-map';
 import { useActiveTheme } from '../state/useThemeStore';
 import { themeColors } from './groceryTheme';
@@ -42,6 +44,12 @@ export interface ItemRowProps {
   isFirst: boolean;
   isLast: boolean;
   price?: PriceResult | null;
+  /**
+   * The costed line: what buying this item's quantity costs at the chosen
+   * store. Shown instead of the offer's bare price, which may be per lb or
+   * per package and read as the cost of the whole line.
+   */
+  line?: LineOption | null;
   priceLoading?: boolean;
   onClaim?: (id: string) => void;
   onUnclaim?: (id: string) => void;
@@ -61,6 +69,7 @@ const ItemRow = memo(function ItemRow({
   isFirst: _isFirst,
   isLast: _isLast,
   price,
+  line,
   priceLoading,
   onQuantityChange,
 }: ItemRowProps) {
@@ -447,7 +456,16 @@ const ItemRow = memo(function ItemRow({
             )}
 
             {/* Price */}
-            {price && !priceLoading ? (
+            {line && !priceLoading ? (
+              <View style={styles.priceContainer}>
+                <Text style={[styles.priceText, { color: theme.primary }]}>
+                  {formatCents(line.purchase.costCents)}
+                </Text>
+                <Text style={[styles.priceBreakdown, { color: theme.secondaryText }]} numberOfLines={1}>
+                  {line.purchase.breakdown}
+                </Text>
+              </View>
+            ) : price && !priceLoading ? (
               <View style={styles.priceContainer}>
                 <Text style={[styles.priceText, { color: theme.primary }]}>
                   ${price.price.toFixed(2)}
@@ -584,5 +602,9 @@ const styles = StyleSheet.create({
   priceText: {
     fontSize: 14,
     fontWeight: '700',
+  },
+  priceBreakdown: {
+    fontSize: 10,
+    maxWidth: 110,
   },
 });
