@@ -204,6 +204,10 @@ export interface AppSettings {
    * once per install. See resetRecoveryAcknowledgementOnce in config/settings.
    */
   recoveryPhraseWordlistReprompt?: boolean;
+  /** True once the first-run Welcome flow is finished (or not needed). */
+  hasCompletedWelcome?: boolean;
+  /** When Welcome was finished (epoch ms); defers the recovery banner. */
+  welcomeCompletedAt?: number;
   /** Separate pool server URL for contribution transport isolation */
   poolUrl?: string;
 
