@@ -26,6 +26,7 @@ import GroceryListScreen from './src/screens/GroceryListScreen';
 import ItemEditScreen from './src/screens/ItemEditScreen';
 import PairingScreen from './src/screens/PairingScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
+import FamilyScreen from './src/screens/FamilyScreen';
 import RecoveryScreen from './src/screens/RecoveryScreen';
 import PrivacyScreen from './src/screens/PrivacyScreen';
 import HelpScreen from './src/screens/HelpScreen';
@@ -69,6 +70,7 @@ function App() {
     ItemEdit: ItemEditScreen,
     Pairing: PairingScreen,
     Settings: SettingsScreen,
+    Family: FamilyScreen,
     Recovery: RecoveryScreen,
     Privacy: PrivacyScreen,
     Help: HelpScreen,
@@ -446,6 +448,7 @@ function App() {
             <Stack.Screen name="ItemEdit" component={Screens.ItemEdit} />
             <Stack.Screen name="Pairing" component={Screens.Pairing} />
             <Stack.Screen name="Settings" component={Screens.Settings} />
+            <Stack.Screen name="Family" component={Screens.Family} />
             <Stack.Screen name="Privacy" component={Screens.Privacy} />
             <Stack.Screen name="Help" component={Screens.Help} />
             <Stack.Screen name="Recovery" component={Screens.Recovery} />

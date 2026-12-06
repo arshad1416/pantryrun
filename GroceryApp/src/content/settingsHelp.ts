@@ -65,8 +65,16 @@ export const SETTINGS_HELP: Record<string, { title: string; body: string }> = {
     body: 'Paid extras for the whole family. Restore brings back a purchase you already made.',
   },
   recoveryPhrase: {
-    title: 'Recovery phrase',
+    title: 'Recovery words',
     body: "Twelve words that unlock your family's lists on a new phone. Write them down and keep them private.",
+  },
+  recoveryWords: {
+    title: 'Recovery words',
+    body: "Twelve words that bring your lists back if you lose this phone. Write them on paper and keep them private. Nobody at PantryRun can reset them for you.",
+  },
+  privacy: {
+    title: 'Privacy',
+    body: 'See what PantryRun keeps, what it never sees, and how to read the privacy policy and terms.',
   },
   recoverBackup: {
     title: 'Recover from Backup',
