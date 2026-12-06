@@ -4,7 +4,6 @@
  * Provides:
  *  - Tier selector (PantryRun relay / self-hosted) as a segmented control
  *  - Relay URL input with "Test Connection" button (read-only on the hosted relay)
- *  - Family invite / pairing code display (QR code) for either tier
  *  - Hosted tier: what the free PantryRun relay does and does not see
  *  - Toggle switches for opt-in features
  *  - Local AI endpoint input (self-hosted only)
@@ -12,7 +11,7 @@
  * Uses expo-secure-store via the settings module for persistence.
  */
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -24,7 +23,6 @@ import {
   Alert,
   ActivityIndicator,
   Linking,
-  Platform,
 } from 'react-native';
 
 import {
@@ -36,21 +34,17 @@ import {
   selectSelfHostedRelay,
   HOSTED_RELAY_URL,
 } from '../config/settings';
-import { getRelayHttpBaseUrl } from '../pricing/relay-client';
 import { getDeviceId } from '../identity/device';
 import type { AppSettings, HostingTier, ConnectionStatus } from '../types';
 import InfoButton from '../components/InfoButton';
 import type { SettingsHelpKey } from '../content/settingsHelp';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/deepLinks';
-import { generatePairingCode, pairingCodeToString } from '../setup/self-host';
 import { priceRegistry } from '../pricing/registry';
 import { crowdsourcedAdapter } from '../pricing/crowdsourced';
 import { instacartAdapter } from '../pricing/instacart';
 import { scrapingAdapter } from '../pricing/scraping';
-import QRCode from '../components/QRCode';
 import ContributeConsentModal from '../components/ContributeConsentModal';
-import { useShareInvite } from '../hooks/useShareInvite';
 import { friendlyError } from '../utils/friendlyError';
 import { useThemeStore, useActiveTheme } from '../state/useThemeStore';
 import {
@@ -66,6 +60,7 @@ import {
 } from '../pricing/brand-preferences';
 
 import { themeColors } from '../components/groceryTheme';
+import { SUPPORT_HINT } from '../content/supportHint';
 
 function getFallbackAppVersion(): string {
   try {
@@ -94,15 +89,6 @@ const FALLBACK_APP_VERSION = getFallbackAppVersion();
  */
 const MANAGED_TIER_ENABLED = true;
 
-/**
- * Google Home / Smart-Home voice linking.
- *
- * The relay never holds the assistant private key (sealed RSA-OAEP custody;
- * see assistant-keygen.js). Linking shows an explicit in-app privacy
- * disclosure and requires user confirmation before sealing the family key
- * for the voice assistant webhook.
- */
-const VOICE_ASSISTANT_LINKING_ENABLED = true;
 
 // ─── Segmented Control ───────────────────────────────────────────────────────
 
@@ -202,7 +188,6 @@ function SettingsRow({
   );
 }
 
-const SUPPORT_HINT = ' If this keeps happening, contact support from Help & Contact.';
 
 // ─── Info helpers ────────────────────────────────────────────────────────────
 
@@ -261,18 +246,9 @@ function ToggleRow({ label, value, onValueChange, disabled, info, theme }: Toggl
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Settings'>;
 
-export default function SettingsScreen({ navigation, route }: Props) {
-  // Family tab: scroll to the Family Sharing & Invite section once it has laid out.
-  const scrollRef = useRef<ScrollView>(null);
-  const scrolledToSectionRef = useRef(false);
-  const scrollToFamilySection = useCallback(
-    (y: number) => {
-      if (route.params?.section !== 'family' || scrolledToSectionRef.current) return;
-      scrolledToSectionRef.current = true;
-      scrollRef.current?.scrollTo({ y: Math.max(0, y - 8), animated: true });
-    },
-    [route.params?.section],
-  );
+export default function SettingsScreen({ navigation }: Props) {
+  // Advanced (technical) settings are folded away until asked for.
+  const [advancedOpen, setAdvancedOpen] = useState(false);
 
   const [settings, setSettingsState] = useState<AppSettings | null>(null);
   const [connectionStatus, setConnectionStatus] =
@@ -291,51 +267,6 @@ export default function SettingsScreen({ navigation, route }: Props) {
   const [contributeStoreGranularity, setContributeStoreGranularity] = useState<'region' | 'branch'>('region');
   const [contributeConsentShown, setContributeConsentShown] = useState(false);
   const [showContributeConsent, setShowContributeConsent] = useState(false);
-
-  const { shareInvite } = useShareInvite();
-  // Ephemeral QR token including the family master key for 1-scan in-person joins
-  // (never persisted to settings or shared via remote SMS/WhatsApp links).
-  const [inPersonQrToken, setInPersonQrToken] = useState<string | null>(null);
-  // The key-bearing QR is never rendered automatically: it is revealed on
-  // request and hides itself again after 2 minutes.
-  const [showFamilyQr, setShowFamilyQr] = useState(false);
-  const familyQrTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const hideFamilyQr = useCallback(() => {
-    if (familyQrTimerRef.current) {
-      clearTimeout(familyQrTimerRef.current);
-      familyQrTimerRef.current = null;
-    }
-    setShowFamilyQr(false);
-  }, []);
-  const revealFamilyQr = useCallback(() => {
-    Alert.alert(
-      'Only show this in person',
-      "This QR code lets anyone who scans or photographs it read your family's lists. Only show it to people you trust, in person.",
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Show',
-          onPress: () => {
-            if (familyQrTimerRef.current) clearTimeout(familyQrTimerRef.current);
-            setShowFamilyQr(true);
-            familyQrTimerRef.current = setTimeout(() => {
-              familyQrTimerRef.current = null;
-              setShowFamilyQr(false);
-            }, 2 * 60 * 1000);
-          },
-        },
-      ],
-    );
-  }, []);
-  useEffect(
-    () => () => {
-      if (familyQrTimerRef.current) clearTimeout(familyQrTimerRef.current);
-    },
-    [],
-  );
-
-  const [voicePairingCode, setVoicePairingCode] = useState('');
-  const [linkingVoice, setLinkingVoice] = useState(false);
 
   // PantryRun Plus (entitlement computed solely in src/config/entitlements.ts)
   const isPlus = useEntitlementStore((s) => s.isPlus);
@@ -401,114 +332,8 @@ export default function SettingsScreen({ navigation, route }: Props) {
     };
   }, []);
 
-  // Always attach the family master key to the ephemeral on-screen QR token
-  // whenever an invite code exists so navigating back into Settings never
-  // renders a keyless QR code (remote Share Invite links stay keyless).
-  useEffect(() => {
-    const code = settings?.pairingCode;
-    if (!code) {
-      setInPersonQrToken(null);
-      return;
-    }
-    let active = true;
-    (async () => {
-      try {
-        const [{ getMasterKey }, { attachInPersonFamilyKey }] = await Promise.all([
-          import('../crypto'),
-          import('../identity/invite-link'),
-        ]);
-        const masterKey = await getMasterKey();
-        if (!active) return;
-        setInPersonQrToken(masterKey ? attachInPersonFamilyKey(code, masterKey) : code);
-      } catch {
-        if (active) setInPersonQrToken(code);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [settings?.pairingCode]);
-
-  const getRelayHttpUrl = useCallback(() => {
-    if (!settings) return '';
-    // Shared helper: appends the port only when the URL carries none, so a
-    // pasted ws://host:8080 no longer becomes host:8080:8080.
-    return getRelayHttpBaseUrl() ?? '';
-  }, [settings]);
-
   const brandPreferences = useBrandPreferenceStore((s) => s.preferences);
   const learnedBrands = summarizeLearnedBrands(brandPreferences, 12);
-
-  const performVoiceLink = useCallback(async () => {
-    setLinkingVoice(true);
-    try {
-      const { linkGoogleHomeWithCode } = await import('../voice/voiceLinkHandler');
-      const result = await linkGoogleHomeWithCode(voicePairingCode, getRelayHttpUrl());
-      if (!result.ok) {
-        console.warn('[SettingsScreen:LinkVoice] link failed:', result.error);
-        Alert.alert(
-          'Error Linking Assistant',
-          "We couldn't link your voice assistant. Check the pairing code and try again." + SUPPORT_HINT,
-        );
-        return;
-      }
-      Alert.alert(
-        'Google Home Linked',
-        'Your smart-home voice assistant is securely linked. Items you add by voice will automatically sync to every connected family device.',
-        [{ text: 'OK', onPress: () => setVoicePairingCode('') }],
-      );
-    } catch (err) {
-      console.error('[SettingsScreen:LinkVoice]', err);
-      Alert.alert(
-        'Error Linking Assistant',
-        "We couldn't link your voice assistant. Please try again." + SUPPORT_HINT,
-      );
-    } finally {
-      setLinkingVoice(false);
-    }
-  }, [voicePairingCode, getRelayHttpUrl]);
-
-  const handleLinkVoice = useCallback(() => {
-    if (!voicePairingCode || voicePairingCode.length < 6) {
-      Alert.alert('Error', 'Please enter a valid pairing code.');
-      return;
-    }
-
-    Alert.alert(
-      'Link Google Home / Voice Assistant?',
-      'Privacy notice: linking a cloud voice assistant seals a copy of your family encryption key for the voice assistant webhook so it can decrypt and add items to your shared list. The relay still cannot decrypt your lists. To stop voice access later, leave the family and set up a new one, or contact support.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'I Understand, Link',
-          onPress: () => {
-            void performVoiceLink();
-          },
-        },
-      ],
-    );
-  }, [voicePairingCode, performVoiceLink]);
-
-  const handleOpenGoogleHome = useCallback(async () => {
-    const primaryUrl = 'googlehome://';
-    const fallbackUrl =
-      Platform.OS === 'android'
-        ? 'https://play.google.com/store/apps/details?id=com.google.android.apps.chromecast.app'
-        : 'https://home.google.com/';
-    try {
-      const canOpen = await Linking.canOpenURL(primaryUrl);
-      await Linking.openURL(canOpen ? primaryUrl : fallbackUrl);
-    } catch {
-      try {
-        await Linking.openURL('https://home.google.com/');
-      } catch {
-        Alert.alert(
-          'Open Google Home',
-          'Open the Google Home app on your phone, tap + Add → Works with Google → PantryRun to get your pairing code.',
-        );
-      }
-    }
-  }, []);
 
   // Theme support
   const themeMode = useThemeStore((s) => s.themeMode);
@@ -595,7 +420,7 @@ export default function SettingsScreen({ navigation, route }: Props) {
   const isSelfHosted = !MANAGED_TIER_ENABLED || settings.hostingTier === 'self_hosted';
 
   return (
-    <ScrollView ref={scrollRef} style={[styles.container, { backgroundColor: theme.bg }]}>
+    <ScrollView style={[styles.container, { backgroundColor: theme.bg }]}>
       <View style={styles.headerBar}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Text style={[styles.backText, { color: theme.primary }]}>← Back</Text>
@@ -615,22 +440,7 @@ export default function SettingsScreen({ navigation, route }: Props) {
         </Text>
       </TouchableOpacity>
 
-      {/* ── Tier Selector (see MANAGED_TIER_ENABLED) ─────────────────── */}
-      {MANAGED_TIER_ENABLED && (
-      <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-        <SectionTitle title="Sync Server" info="syncServer" color={theme.text} />
-        <SegmentedControl
-          options={[
-            { label: 'PantryRun (Free)', value: 'managed' },
-            { label: 'Self-Hosted', value: 'self_hosted' },
-          ]}
-          selected={settings.hostingTier}
-          onSelect={handleTierChange}
-          theme={theme}
-        />
-      </View>
-      )}
-
+      <Text style={[styles.groupLabel, { color: theme.secondaryText }]}>Everyday</Text>
       {/* ── Appearance Selector ─────────────────────────────────────────── */}
       <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
         <SectionTitle title="Appearance" info="appearance" color={theme.text} />
@@ -646,344 +456,96 @@ export default function SettingsScreen({ navigation, route }: Props) {
         />
       </View>
 
-      {/* ── Device Info ──────────────────────────────────────────────── */}
+      {/* ── Notifications ───────────────────────────────────────────────── */}
       <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>Device</Text>
-        <SettingsRow label="Device ID" info="deviceId" value={deviceId} theme={theme} isDark={isDark} />
-      </View>
-
-      {/* ── Relay Configuration ──────────────────────────────────────── */}
-      <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-        <SectionTitle title="Relay Server" info="relayServer" color={theme.text} />
-
-        {/* Hosted tier: the URL is ours and shown read-only (no onChangeText).
-            Self-hosted: free-form, e.g. ws://relay.home.arpa + 8080, or a
-            wss:// host + 443. */}
-        <SettingsRow
-          label="WebSocket URL"
-          value={settings.relayUrl || (isSelfHosted ? '' : HOSTED_RELAY_URL)}
-          onChangeText={isSelfHosted ? (v) => handleUpdate({ relayUrl: v }) : undefined}
-          placeholder="ws://relay.home.arpa"
-          keyboardType="url"
-          theme={theme}
-          isDark={isDark}
-        />
-
-        {isSelfHosted && (
-          <SettingsRow
-            label="Port"
-            value={String(settings.relayPort)}
-            onChangeText={(v) =>
-              handleUpdate({ relayPort: parseInt(v, 10) || 8080 })
-            }
-            placeholder="8080"
-            keyboardType="numeric"
-            theme={theme}
-            isDark={isDark}
-          />
-        )}
-
-        <WithInfo info="testConnection">
-          <TouchableOpacity
-            style={[
-              styles.testButton,
-              testingConnection && styles.testButtonDisabled,
-              connectionStatus === 'connected' && styles.testButtonSuccess,
-              connectionStatus === 'error' && styles.testButtonError,
-            ]}
-            onPress={handleTestConnection}
-            disabled={testingConnection}
-          >
-            {testingConnection ? (
-              <ActivityIndicator size="small" color="#fff" />
-            ) : (
-              <Text style={styles.testButtonText}>
-                {connectionStatus === 'connected'
-                  ? '✓ Connected'
-                  : connectionStatus === 'error'
-                    ? '✗ Retry Connection'
-                    : 'Test Connection'}
-              </Text>
-            )}
-          </TouchableOpacity>
-        </WithInfo>
-      </View>
-
-      {/* ── Family Sharing & Invite — needed on either tier ────────────── */}
-      {(isSelfHosted || MANAGED_TIER_ENABLED) && (
-        <View
-          style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}
-          onLayout={(e) => scrollToFamilySection(e.nativeEvent.layout.y)}
-        >
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Family Sharing & Invite</Text>
-          <Text style={[styles.sectionDescription, { color: theme.secondaryText }]}>
-            {isSelfHosted
-              ? 'Generate an invite QR or link so family members can join your self-hosted relay, or join an existing family.'
-              : 'Generate an invite QR or link so family members can join your shared grocery lists, or join an existing family.'}
-          </Text>
+        <SectionTitle title="Notifications" info="notifications" color={theme.text} />
+        <Text style={[styles.sectionDescription, { color: theme.secondaryText }]}>
+          {notificationStatus === 'granted'
+            ? 'Allowed — new family items appear in your notification bar and badge the app icon.'
+            : 'Disabled — enable notifications to see alerts and icon badges when family members add items.'}
+        </Text>
+        {notificationStatus !== 'granted' && (
           <TouchableOpacity
             style={[styles.generateQrBtn, { backgroundColor: theme.primary }]}
             onPress={async () => {
-              try {
-                const { createFamilyInviteLink, attachInPersonFamilyKey } = await import('../identity/invite-link');
-                const { getMasterKey } = await import('../crypto');
-                const { token, selfEnrollFailed } = await createFamilyInviteLink();
-                await updateSettings({ pairingCode: token });
-                setSettingsState((prev) => prev ? { ...prev, pairingCode: token } : prev);
-                const masterKey = await getMasterKey();
-                setInPersonQrToken(masterKey ? attachInPersonFamilyKey(token, masterKey) : token);
+              const { requestNotificationPermissions, getNotificationPermissionStatus } = await import(
+                '../notifications/NotificationManager'
+              );
+              const granted = await requestNotificationPermissions();
+              const nextStatus = await getNotificationPermissionStatus();
+              setNotificationStatus(granted ? 'granted' : nextStatus);
+              if (!granted) {
                 Alert.alert(
-                  'Invite ready',
-                  'Have your family member scan this QR code in PantryRun → Settings → Join a Family — no recovery phrase needed when scanning in person! (Valid 7 days, single use.)' +
-                    (selfEnrollFailed
-                      ? '\n\n⚠️ This device could not connect to sync just now — regenerate the invite when your server is reachable, or your own edits will not sync.'
-                      : ''),
-                  [{ text: 'OK' }],
+                  'Notifications Blocked',
+                  'Notification permission is turned off in system settings. Open Settings to allow notifications and app icon badges.',
+                  [
+                    { text: 'Cancel', style: 'cancel' },
+                    { text: 'Open Settings', onPress: () => void Linking.openSettings() },
+                  ],
                 );
-              } catch (err) {
-                Alert.alert('Could not create invite', friendlyError(err, 'Please try again.'));
               }
             }}
           >
-            <Text style={styles.generateQrBtnText}>
-              {settings.pairingCode ? 'Regenerate Family Invite QR' : 'Generate Family Invite QR'}
-            </Text>
+            <Text style={styles.generateQrBtnText}>Enable Notifications</Text>
           </TouchableOpacity>
-          {settings.pairingCode && (
-            <View style={styles.qrCodeContainer}>
-              {showFamilyQr ? (
-                <>
-                  <View style={styles.labelWithInfo}>
-                    <Text style={[styles.qrCodeLabel, { color: theme.secondaryText }]}>
-                      Scan in PantryRun → Settings → Join a Family
-                    </Text>
-                    <InfoButton helpKey="familyQr" />
-                  </View>
-                  <QRCode
-                    data={`pantryrun://invite?token=${encodeURIComponent(inPersonQrToken ?? settings.pairingCode)}`}
-                    size={220}
-                    testID="pairing-qr-code"
-                  />
-                  <TouchableOpacity
-                    style={styles.shareInviteBtn}
-                    onPress={hideFamilyQr}
-                    accessibilityRole="button"
-                    accessibilityLabel="Hide family QR code"
-                  >
-                    <Text style={styles.shareInviteBtnText}>Hide</Text>
-                  </TouchableOpacity>
-                </>
-              ) : (
-                <WithInfo info="familyQr">
-                  <TouchableOpacity
-                    style={[styles.generateQrBtn, { backgroundColor: theme.primary }]}
-                    onPress={revealFamilyQr}
-                    accessibilityRole="button"
-                    accessibilityLabel="Show family QR code"
-                  >
-                    <Text style={styles.generateQrBtnText}>Show family QR code</Text>
-                  </TouchableOpacity>
-                </WithInfo>
-              )}
-              <WithInfo info="shareInvite">
-                <TouchableOpacity
-                  style={styles.shareInviteBtn}
-                  onPress={() =>
-                    shareInvite(
-                      `pantryrun://invite?token=${encodeURIComponent(settings.pairingCode)}`,
-                    )
-                  }
-                >
-                  <Text style={styles.shareInviteBtnText}>Share Invite Link</Text>
-                </TouchableOpacity>
-              </WithInfo>
-            </View>
-          )}
-          <WithInfo info="joinFamily">
-            <TouchableOpacity
-              style={[
-                styles.generateQrBtn,
-                {
+        )}
+        <TouchableOpacity
+          style={[
+            styles.generateQrBtn,
+            notificationStatus !== 'granted'
+              ? {
                   backgroundColor: 'transparent',
                   borderWidth: 1.5,
                   borderColor: theme.primary,
-                  marginTop: 12,
-                },
-              ]}
-              onPress={() => navigation.navigate('Pairing')}
-            >
-              <Text style={[styles.generateQrBtnText, { color: theme.primary }]}>
-                Join a Family (Scan QR or Paste Invite)
-              </Text>
-            </TouchableOpacity>
-          </WithInfo>
-        </View>
-      )}
-
-      {/* ── Managed Tier: Subscription ───────────────────────────────── */}
-      {!isSelfHosted && (
-        <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>PantryRun Relay</Text>
-          <Text style={[styles.planInfo, { color: theme.secondaryText }]}>
-            Free • End-to-end encrypted sync
-          </Text>
-          <Text style={[styles.tierDescription, { color: theme.secondaryText }]}>
-            Your lists are encrypted on this device before they reach our relay, so we
-            can't read them. The relay does see routing details (family, list and device
-            IDs, timing and message sizes) and keeps encrypted updates for up to 30 days
-            so offline devices can catch up. Flyer photos you choose to upload are not
-            end-to-end encrypted. Prefer your own server? Switch to Self-Hosted above.
-          </Text>
-        </View>
-      )}
-
-      {/* ── Local AI Endpoint (Self-Hosted Only) ─────────────────────── */}
-      {isSelfHosted && (
-        <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>AI Endpoint</Text>
-          <SettingsRow
-            label="Local AI URL"
-            info="localAi"
-            value={settings.localAiEndpoint}
-            onChangeText={(v) => handleUpdate({ localAiEndpoint: v })}
-            placeholder="http://localhost:1234"
-            keyboardType="url"
-            theme={theme}
-            isDark={isDark}
-          />
-        </View>
-      )}
-
-      {/* ── Opt-In Features ──────────────────────────────────────────── */}
-      <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>Features</Text>
-
-        <ToggleRow
-          label="Price Service"
-          info="priceService"
-          value={settings.priceServiceEnabled}
-          onValueChange={(v) => handleUpdate({ priceServiceEnabled: v })}
-          theme={theme}
-        />
-
-        {/* Pricing Opt-In Toggle with Privacy Disclosure */}
-        <ToggleRow
-          label="Pricing Lookups (Opt-In)"
-          info="pricingLookups"
-          value={pricingOptedIn}
-          onValueChange={async (v) => {
-            if (v && !pricingDisclosureShown) {
-              setPricingDisclosureShown(true);
-              Alert.alert(
-                'Privacy Disclosure',
-                'Enabling pricing matches your grocery list against locally stored prices — from flyers you scan and prices you enter. In this version, your item names never leave this device. Your shopping habits are not tracked or stored. You can disable this anytime.',
-                [
-                  { text: 'Cancel', style: 'cancel', onPress: () => {
-                    setPricingDisclosureShown(false);
-                    setPricingOptedIn(false);
-                  }},
-                  {
-                    text: 'Enable',
-                    onPress: async () => {
-                      setPricingOptedIn(true);
-                      await handleUpdate({ pricingOptedIn: true } as any);
-                    },
-                  },
-                ],
+                  marginTop: 10,
+                }
+              : { backgroundColor: theme.primary },
+          ]}
+          onPress={async () => {
+            try {
+              const { sendTestNotification, getNotificationPermissionStatus } = await import(
+                '../notifications/NotificationManager'
               );
-            } else {
-              setPricingOptedIn(v);
-              await handleUpdate({ pricingOptedIn: v } as any);
+              const sent = await sendTestNotification();
+              const nextStatus = await getNotificationPermissionStatus();
+              setNotificationStatus(sent ? 'granted' : nextStatus);
+              if (sent) {
+                Alert.alert(
+                  'Test Notification Sent',
+                  'Check your notification bar and PantryRun app icon badge.',
+                );
+              } else {
+                Alert.alert(
+                  'Notifications Blocked',
+                  'Turn on notifications in system settings so new family items can alert you.',
+                  [
+                    { text: 'Cancel', style: 'cancel' },
+                    { text: 'Open Settings', onPress: () => void Linking.openSettings() },
+                  ],
+                );
+              }
+            } catch (err) {
+              Alert.alert(
+                'Could Not Send Notification',
+                friendlyError(err, 'Please try again.'),
+              );
             }
           }}
-          theme={theme}
-        />
-        {pricingOptedIn && (
-          <Text style={[styles.privacyNote, { color: theme.secondaryText }]}>
-            Price matching happens on this device against your local price list. Item names are not sent to any server in this version.
-          </Text>
-        )}
-        {/* Barcode Lookups: gates the Open Food Facts lookup that names
-            scanned products. Consent is normally granted via the inline
-            prompt at the scanner; this toggle is the persistent off switch
-            the privacy policy promises. (Voice Input toggle stays removed:
-            voice is an on-device text modal, nothing to gate.) */}
-        <ToggleRow
-          label="Barcode Lookups (Opt-In)"
-          info="barcodeLookups"
-          value={(settings as any).barcodeScanningEnabled ?? false}
-          onValueChange={(v) => handleUpdate({ barcodeScanningEnabled: v } as any)}
-          theme={theme}
-        />
-        {((settings as any).barcodeScanningEnabled ?? false) && (
-          <Text style={[styles.privacyNote, { color: theme.secondaryText }]}>
-            Scanned barcode numbers are sent to the Open Food Facts public database to fetch product names. Nothing else is sent.
-          </Text>
-        )}
-      </View>
-
-      {/* ── Google Home & Voice Assistant Linking ── */}
-      {VOICE_ASSISTANT_LINKING_ENABLED && (
-      <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-        <SectionTitle title="Google Home & Voice Assistant" info="googleHome" color={theme.text} />
-        <Text style={[styles.sectionDescription, { color: theme.secondaryText }]}>
-          On Android, say “Hey Google, add milk to PantryRun” anytime — it works right away with zero setup. To add items from a Google Home / Nest speaker, follow the 2 steps below:
-        </Text>
-
-        <Text style={{ fontSize: 13, fontWeight: '700', color: theme.text, marginBottom: 6 }}>
-          Step 1 · Get your pairing code in Google Home
-        </Text>
-        <Text style={[styles.privacyNote, { color: theme.secondaryText, marginBottom: 10 }]}>
-          Open Google Home → + Add → Works with Google → PantryRun to generate a temporary pairing code.
-        </Text>
-        <TouchableOpacity
-          style={[styles.securityButton, styles.securityButtonSecondary, { marginBottom: 14 }]}
-          onPress={() => {
-            void handleOpenGoogleHome();
-          }}
         >
-          <Text style={[styles.securityButtonTextSecondary, { color: theme.primary }]}>
-            Open Google Home App
+          <Text
+            style={[
+              styles.generateQrBtnText,
+              notificationStatus !== 'granted' ? { color: theme.primary } : undefined,
+            ]}
+          >
+            Send Test Notification
           </Text>
         </TouchableOpacity>
-
-        <Text style={{ fontSize: 13, fontWeight: '700', color: theme.text, marginBottom: 6 }}>
-          Step 2 · Link your encrypted family list
-        </Text>
-        <Text style={[styles.privacyNote, { color: theme.secondaryText, marginBottom: 10 }]}>
-          Privacy: cloud voice linking seals a copy of your family key for the voice assistant webhook so it can decrypt and append items. Your relay still cannot read your lists.
-        </Text>
-
-        <SettingsRow
-          label="Pairing Code"
-          value={voicePairingCode}
-          onChangeText={(v) => setVoicePairingCode(v.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 16))}
-          placeholder="Enter pairing code"
-          theme={theme}
-          isDark={isDark}
-        />
-
-        <TouchableOpacity
-          style={[
-            styles.voiceLinkButton,
-            { backgroundColor: theme.primary },
-            (voicePairingCode.length < 6 || linkingVoice) && styles.voiceLinkButtonDisabled
-          ]}
-          onPress={handleLinkVoice}
-          disabled={voicePairingCode.length < 6 || linkingVoice}
-        >
-          {linkingVoice ? (
-            <ActivityIndicator size="small" color="#fff" />
-          ) : (
-            <Text style={styles.voiceLinkButtonText}>Link Google Home</Text>
-          )}
-        </TouchableOpacity>
       </View>
-      )}
 
       {/* ── Smart Brand Learning (PantryRun Plus) ────────────────────────── */}
       <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>Smart Brand Learning</Text>
+        <SectionTitle title="Smart Brand Learning" info="brandLearning" color={theme.text} />
         <Text style={[styles.sectionDescription, { color: theme.secondaryText }]}>
           Learns the brands your family prefers from barcode scans and checked-off items (stored encrypted and synced only within your family), then prioritizes them in flyer matching and route planning.
         </Text>
@@ -991,7 +553,6 @@ export default function SettingsScreen({ navigation, route }: Props) {
           <>
             <ToggleRow
               label="Learn preferred brands"
-              info="brandLearning"
               value={settings.brandLearningEnabled !== false}
               onValueChange={(v) => handleUpdate({ brandLearningEnabled: v })}
               theme={theme}
@@ -1131,6 +692,234 @@ export default function SettingsScreen({ navigation, route }: Props) {
         <PlusPaywall visible={showPlusPaywall} onClose={() => setShowPlusPaywall(false)} />
       </View>
 
+      {/* ── Privacy ──────────────────────────────────────────────────────── */}
+      <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
+        <SectionTitle title="Privacy" info="privacy" color={theme.text} />
+        <Text style={[styles.sectionDescription, { color: theme.secondaryText }]}>
+          View how PantryRun handles your data, manage privacy controls, and access legal documents.
+        </Text>
+        <TouchableOpacity
+          style={[styles.securityButton, { backgroundColor: '#6366F1' }]}
+          onPress={() => navigation.navigate('Privacy')}
+        >
+          <Text style={styles.securityButtonText}>
+            🔒 Privacy Settings
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* ── Family & Google Home moved to the Family tab ─────────────── */}
+      <TouchableOpacity
+        style={[styles.section, styles.pointerRow, { backgroundColor: theme.cardBg, borderColor: theme.border }]}
+        onPress={() => navigation.navigate('Family')}
+        accessibilityRole="button"
+        accessibilityLabel="Family sharing and Google Home are on the Family tab"
+      >
+        <Text style={[styles.pointerText, { color: theme.text }]}>
+          Family sharing and Google Home are on the Family tab ›
+        </Text>
+      </TouchableOpacity>
+
+      {/* ── Advanced (collapsed by default) ──────────────────────────── */}
+      <TouchableOpacity
+        style={[styles.section, styles.advancedHeader, { backgroundColor: theme.cardBg, borderColor: theme.border }]}
+        onPress={() => setAdvancedOpen((v) => !v)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: advancedOpen }}
+        accessibilityLabel="Advanced — server, prices, updates and more"
+        testID="settings-advanced-toggle"
+      >
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.sectionTitle, { color: theme.text, marginBottom: 2 }]}>Advanced</Text>
+          <Text style={[styles.advancedHint, { color: theme.secondaryText }]}>
+            Advanced — server, prices, updates and more
+          </Text>
+        </View>
+        <Text style={[styles.advancedChevron, { color: theme.secondaryText }]}>{advancedOpen ? '⌃' : '⌄'}</Text>
+      </TouchableOpacity>
+      {advancedOpen && (
+        <>
+      {/* ── Tier Selector (see MANAGED_TIER_ENABLED) ─────────────────── */}
+      {MANAGED_TIER_ENABLED && (
+      <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
+        <SectionTitle title="Sync Server" info="syncServer" color={theme.text} />
+        <SegmentedControl
+          options={[
+            { label: 'PantryRun (Free)', value: 'managed' },
+            { label: 'Self-Hosted', value: 'self_hosted' },
+          ]}
+          selected={settings.hostingTier}
+          onSelect={handleTierChange}
+          theme={theme}
+        />
+      </View>
+      )}
+
+      {/* ── Device Info ──────────────────────────────────────────────── */}
+      <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>Device</Text>
+        <SettingsRow label="Device ID" info="deviceId" value={deviceId} theme={theme} isDark={isDark} />
+      </View>
+
+      {/* ── Relay Configuration ──────────────────────────────────────── */}
+      <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
+        <SectionTitle title="Server" info="relayServer" color={theme.text} />
+
+        {/* Hosted tier: the URL is ours and shown read-only (no onChangeText).
+            Self-hosted: free-form, e.g. ws://relay.home.arpa + 8080, or a
+            wss:// host + 443. */}
+        <SettingsRow
+          label="WebSocket URL"
+          value={settings.relayUrl || (isSelfHosted ? '' : HOSTED_RELAY_URL)}
+          onChangeText={isSelfHosted ? (v) => handleUpdate({ relayUrl: v }) : undefined}
+          placeholder="ws://relay.home.arpa"
+          keyboardType="url"
+          theme={theme}
+          isDark={isDark}
+        />
+
+        {isSelfHosted && (
+          <SettingsRow
+            label="Port"
+            value={String(settings.relayPort)}
+            onChangeText={(v) =>
+              handleUpdate({ relayPort: parseInt(v, 10) || 8080 })
+            }
+            placeholder="8080"
+            keyboardType="numeric"
+            theme={theme}
+            isDark={isDark}
+          />
+        )}
+
+        <WithInfo info="testConnection">
+          <TouchableOpacity
+            style={[
+              styles.testButton,
+              testingConnection && styles.testButtonDisabled,
+              connectionStatus === 'connected' && styles.testButtonSuccess,
+              connectionStatus === 'error' && styles.testButtonError,
+            ]}
+            onPress={handleTestConnection}
+            disabled={testingConnection}
+          >
+            {testingConnection ? (
+              <ActivityIndicator size="small" color="#fff" />
+            ) : (
+              <Text style={styles.testButtonText}>
+                {connectionStatus === 'connected'
+                  ? '✓ Connected'
+                  : connectionStatus === 'error'
+                    ? '✗ Retry Connection'
+                    : 'Test Connection'}
+              </Text>
+            )}
+          </TouchableOpacity>
+        </WithInfo>
+      </View>
+
+      {/* ── Managed Tier: Subscription ───────────────────────────────── */}
+      {!isSelfHosted && (
+        <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>PantryRun server</Text>
+          <Text style={[styles.planInfo, { color: theme.secondaryText }]}>
+            Free • End-to-end encrypted sync
+          </Text>
+          <Text style={[styles.tierDescription, { color: theme.secondaryText }]}>
+            Your lists are encrypted on this device before they reach our server, so we
+            can't read them. The server does see routing details (family, list and device
+            IDs, timing and message sizes) and keeps encrypted updates for up to 30 days
+            so offline devices can catch up. Flyer photos you choose to upload are not
+            end-to-end encrypted. Prefer your own server? Switch to Self-Hosted above.
+          </Text>
+        </View>
+      )}
+
+      {/* ── Local AI Endpoint (Self-Hosted Only) ─────────────────────── */}
+      {isSelfHosted && (
+        <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>AI Endpoint</Text>
+          <SettingsRow
+            label="Local AI URL"
+            info="localAi"
+            value={settings.localAiEndpoint}
+            onChangeText={(v) => handleUpdate({ localAiEndpoint: v })}
+            placeholder="http://localhost:1234"
+            keyboardType="url"
+            theme={theme}
+            isDark={isDark}
+          />
+        </View>
+      )}
+
+      {/* ── Opt-In Features ──────────────────────────────────────────── */}
+      <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>Features</Text>
+
+        <ToggleRow
+          label="Price Service"
+          info="priceService"
+          value={settings.priceServiceEnabled}
+          onValueChange={(v) => handleUpdate({ priceServiceEnabled: v })}
+          theme={theme}
+        />
+
+        {/* Pricing Opt-In Toggle with Privacy Disclosure */}
+        <ToggleRow
+          label="Pricing Lookups (Opt-In)"
+          info="pricingLookups"
+          value={pricingOptedIn}
+          onValueChange={async (v) => {
+            if (v && !pricingDisclosureShown) {
+              setPricingDisclosureShown(true);
+              Alert.alert(
+                'Privacy Disclosure',
+                'Enabling pricing matches your grocery list against locally stored prices — from flyers you scan and prices you enter. In this version, your item names never leave this device. Your shopping habits are not tracked or stored. You can disable this anytime.',
+                [
+                  { text: 'Cancel', style: 'cancel', onPress: () => {
+                    setPricingDisclosureShown(false);
+                    setPricingOptedIn(false);
+                  }},
+                  {
+                    text: 'Enable',
+                    onPress: async () => {
+                      setPricingOptedIn(true);
+                      await handleUpdate({ pricingOptedIn: true } as any);
+                    },
+                  },
+                ],
+              );
+            } else {
+              setPricingOptedIn(v);
+              await handleUpdate({ pricingOptedIn: v } as any);
+            }
+          }}
+          theme={theme}
+        />
+        {pricingOptedIn && (
+          <Text style={[styles.privacyNote, { color: theme.secondaryText }]}>
+            Price matching happens on this device against your local price list. Item names are not sent to any server in this version.
+          </Text>
+        )}
+        {/* Barcode Lookups: gates the Open Food Facts lookup that names
+            scanned products. Consent is normally granted via the inline
+            prompt at the scanner; this toggle is the persistent off switch
+            the privacy policy promises. (Voice Input toggle stays removed:
+            voice is an on-device text modal, nothing to gate.) */}
+        <ToggleRow
+          label="Barcode Lookups (Opt-In)"
+          info="barcodeLookups"
+          value={(settings as any).barcodeScanningEnabled ?? false}
+          onValueChange={(v) => handleUpdate({ barcodeScanningEnabled: v } as any)}
+          theme={theme}
+        />
+        {((settings as any).barcodeScanningEnabled ?? false) && (
+          <Text style={[styles.privacyNote, { color: theme.secondaryText }]}>
+            Scanned barcode numbers are sent to the Open Food Facts public database to fetch product names. Nothing else is sent.
+          </Text>
+        )}
+      </View>
+
       {/* Security */}
       <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
         <Text style={[styles.sectionTitle, { color: theme.text }]}>Security</Text>
@@ -1215,22 +1004,6 @@ export default function SettingsScreen({ navigation, route }: Props) {
             </Text>
           </TouchableOpacity>
         </WithInfo>
-      </View>
-
-      {/* ── Privacy ──────────────────────────────────────────────────────── */}
-      <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>Privacy</Text>
-        <Text style={[styles.sectionDescription, { color: theme.secondaryText }]}>
-          View how PantryRun handles your data, manage privacy controls, and access legal documents.
-        </Text>
-        <TouchableOpacity
-          style={[styles.securityButton, { backgroundColor: '#6366F1' }]}
-          onPress={() => navigation.navigate('Privacy')}
-        >
-          <Text style={styles.securityButtonText}>
-            🔒 Privacy Settings
-          </Text>
-        </TouchableOpacity>
       </View>
 
       {/* ── Pricing Subsystem ──────────────────────────────────────────── */}
@@ -1421,98 +1194,11 @@ export default function SettingsScreen({ navigation, route }: Props) {
         </WithInfo>
       </View>
 
-      {/* ── Notifications ───────────────────────────────────────────────── */}
-      <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-        <SectionTitle title="Notifications" info="notifications" color={theme.text} />
-        <Text style={[styles.sectionDescription, { color: theme.secondaryText }]}>
-          {notificationStatus === 'granted'
-            ? 'Allowed — new family items appear in your notification bar and badge the app icon.'
-            : 'Disabled — enable notifications to see alerts and icon badges when family members add items.'}
-        </Text>
-        {notificationStatus !== 'granted' && (
-          <TouchableOpacity
-            style={[styles.generateQrBtn, { backgroundColor: theme.primary }]}
-            onPress={async () => {
-              const { requestNotificationPermissions, getNotificationPermissionStatus } = await import(
-                '../notifications/NotificationManager'
-              );
-              const granted = await requestNotificationPermissions();
-              const nextStatus = await getNotificationPermissionStatus();
-              setNotificationStatus(granted ? 'granted' : nextStatus);
-              if (!granted) {
-                Alert.alert(
-                  'Notifications Blocked',
-                  'Notification permission is turned off in system settings. Open Settings to allow notifications and app icon badges.',
-                  [
-                    { text: 'Cancel', style: 'cancel' },
-                    { text: 'Open Settings', onPress: () => void Linking.openSettings() },
-                  ],
-                );
-              }
-            }}
-          >
-            <Text style={styles.generateQrBtnText}>Enable Notifications</Text>
-          </TouchableOpacity>
-        )}
-        <TouchableOpacity
-          style={[
-            styles.generateQrBtn,
-            notificationStatus !== 'granted'
-              ? {
-                  backgroundColor: 'transparent',
-                  borderWidth: 1.5,
-                  borderColor: theme.primary,
-                  marginTop: 10,
-                }
-              : { backgroundColor: theme.primary },
-          ]}
-          onPress={async () => {
-            try {
-              const { sendTestNotification, getNotificationPermissionStatus } = await import(
-                '../notifications/NotificationManager'
-              );
-              const sent = await sendTestNotification();
-              const nextStatus = await getNotificationPermissionStatus();
-              setNotificationStatus(sent ? 'granted' : nextStatus);
-              if (sent) {
-                Alert.alert(
-                  'Test Notification Sent',
-                  'Check your notification bar and PantryRun app icon badge.',
-                );
-              } else {
-                Alert.alert(
-                  'Notifications Blocked',
-                  'Turn on notifications in system settings so new family items can alert you.',
-                  [
-                    { text: 'Cancel', style: 'cancel' },
-                    { text: 'Open Settings', onPress: () => void Linking.openSettings() },
-                  ],
-                );
-              }
-            } catch (err) {
-              Alert.alert(
-                'Could Not Send Notification',
-                friendlyError(err, 'Please try again.'),
-              );
-            }
-          }}
-        >
-          <Text
-            style={[
-              styles.generateQrBtnText,
-              notificationStatus !== 'granted' ? { color: theme.primary } : undefined,
-            ]}
-          >
-            Send Test Notification
-          </Text>
-        </TouchableOpacity>
-      </View>
-
       {/* ── App Updates (OTA) ─────────────────────────────────────────── */}
       <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>App Updates</Text>
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>App fixes and updates</Text>
         <Text style={[styles.sectionDescription, { color: theme.secondaryText }]}>
-          PantryRun checks automatically for over-the-air updates and prompts you when a new version is ready.
+          PantryRun checks automatically for fixes and updates and prompts you when a new version is ready.
         </Text>
         <WithInfo info="updates">
           <TouchableOpacity
@@ -1526,6 +1212,9 @@ export default function SettingsScreen({ navigation, route }: Props) {
           </TouchableOpacity>
         </WithInfo>
       </View>
+
+        </>
+      )}
 
       {/* ── Danger Zone: Delete All Data (store-required deletion path) ── */}
       <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: '#f44336' }]}>
@@ -1666,7 +1355,7 @@ const styles = StyleSheet.create({
     margin: 12,
     marginTop: 4,
     backgroundColor: '#fff',
-    borderRadius: 12,
+    borderRadius: 20,
     padding: 16,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
@@ -1674,6 +1363,20 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 2,
   },
+  groupLabel: {
+    fontSize: 15,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+    marginHorizontal: 20,
+    marginTop: 12,
+    marginBottom: 2,
+  },
+  pointerRow: { minHeight: 56, justifyContent: 'center' },
+  pointerText: { fontSize: 17, fontWeight: '600' },
+  advancedHeader: { minHeight: 64, flexDirection: 'row', alignItems: 'center' },
+  advancedHint: { fontSize: 15 },
+  advancedChevron: { fontSize: 24, fontWeight: '700', marginLeft: 8 },
   sectionTitle: {
     fontSize: 16,
     fontWeight: '600',

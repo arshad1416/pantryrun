@@ -543,7 +543,7 @@ export default function HomeScreen({ navigation }: Props) {
 
   const handleTabPress = useCallback((tab: TabName) => {
     if (tab === 'family') {
-      navigation.navigate('Settings', { section: 'family' });
+      navigation.navigate('Family');
     } else if (tab === 'shop') {
       // Shop plans a trip for one list: open the most recently updated one.
       const list = pickShopList(lists);

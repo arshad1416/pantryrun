@@ -908,7 +908,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
 
   const handleTabPress = useCallback((tab: TabName) => {
     if (tab === 'family') {
-      navigation.navigate('Settings', { section: 'family' });
+      navigation.navigate('Family');
     } else if (tab === 'shop' || tab === 'deals') {
       setActiveTab(tab);
     } else if (activeTab === 'lists') {

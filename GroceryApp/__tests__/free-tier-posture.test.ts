@@ -225,9 +225,12 @@ describe('no other paid or cloud surface is reachable', () => {
   });
 
   it('VOICE_ASSISTANT_LINKING_ENABLED is true and requires explicit privacy consent before linking', () => {
-    expect(settingsScreen).toMatch(/^const VOICE_ASSISTANT_LINKING_ENABLED = true;$/m);
-    expect(settingsScreen).toContain('Link Google Home / Voice Assistant?');
-    expect(settingsScreen).toContain('seals a copy of your family encryption key');
+    // Moved out of Settings to the Family tab (src/hooks/useGoogleHomeLink.ts).
+    const voiceHook = read('src/hooks/useGoogleHomeLink.ts');
+    expect(voiceHook).toMatch(/^export const VOICE_ASSISTANT_LINKING_ENABLED = true;$/m);
+    expect(voiceHook).toContain('Link Google Home / Voice Assistant?');
+    expect(voiceHook).toContain('seals a copy of your family encryption key');
+    expect(settingsScreen).not.toContain('linkGoogleHomeWithCode');
   });
 
   it('the stored tier decides isSelfHosted while the flag is on', () => {
@@ -237,7 +240,7 @@ describe('no other paid or cloud surface is reachable', () => {
   });
 
   it('the hosted-tier section sits behind {!isSelfHosted && (', () => {
-    const titleIdx = settingsScreen.indexOf('>PantryRun Relay<');
+    const titleIdx = settingsScreen.indexOf('>PantryRun server<');
     expect(titleIdx).toBeGreaterThan(-1);
     const before = settingsScreen.slice(0, titleIdx);
     const guardIdx = before.lastIndexOf('{!isSelfHosted && (');

@@ -25,8 +25,8 @@ export type RootStackParamList = {
   ItemEdit: { listId: string; itemId?: string };
   // token is present when opened from an invite deep link (groceryapp://invite?token=)
   Pairing: { token?: string } | undefined;
-  // section: 'family' scrolls Settings to the Family Sharing & Invite section
-  Settings: { section?: 'family' } | undefined;
+  Settings: undefined;
+  Family: undefined;
   Privacy: undefined;
   Help: undefined;
   Recovery: { mode: 'show' | 'recover' } | undefined;
@@ -67,6 +67,7 @@ export const linkingConfig: LinkingOptions<RootStackParamList> = {
         },
       },
       Settings: 'settings',
+      Family: 'family',
     },
   },
   // Use React Navigation's native initial-URL and URL-event handlers.
