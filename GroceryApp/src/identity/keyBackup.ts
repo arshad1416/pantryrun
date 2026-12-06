@@ -12,6 +12,9 @@
  * that can rederive the master key (crypto_generichash(32, seed)); it is
  * exactly what the user would otherwise write on paper. The derived master
  * key, device private keys, relay tokens and settings are NEVER stored here.
+ * When the family syncs through a server, that server's address is stored
+ * too (not secret), so a restored phone knows where to rejoin its family and
+ * download its lists (identity/familyRejoin.ts).
  *
  * WHO CAN READ IT: anyone signed in to the same Apple / Google account on a
  * phone that passes that account's own protections. PantryRun's servers never
@@ -29,6 +32,7 @@
  */
 
 import { verifyRecoveryPhrase } from './recovery';
+import { isValidServerUrl } from './familyRejoin';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -43,6 +47,11 @@ export interface FamilyKeyBackupPayload {
   familyId: string;
   /** Epoch ms of the write. */
   savedAt: number;
+  /**
+   * The sync server's http(s) base URL this family syncs through. Absent when
+   * the family never synced through a server (its lists were only local).
+   */
+  server?: string;
 }
 
 export interface KeyBackupStatus {
@@ -176,8 +185,28 @@ async function setSavedAt(savedAt: number | undefined): Promise<void> {
   }
 }
 
+/**
+ * The server this family syncs through: the enrollment URL when enrolled, else
+ * a pending rejoin's server for this family (so a restore that has not
+ * reached the server yet does not drop the address from the backup).
+ */
+async function currentFamilyServer(familyId: string): Promise<string | undefined> {
+  try {
+    const { getRelayToken, getRelayUrl, getPendingRejoin } = await import('./enroll');
+    if (await getRelayToken()) {
+      const url = await getRelayUrl();
+      return isValidServerUrl(url) ? url : undefined;
+    }
+    const pending = await getPendingRejoin();
+    if (pending && pending.familyId === familyId && isValidServerUrl(pending.server)) return pending.server;
+  } catch {
+    // fall through
+  }
+  return undefined;
+}
+
 /** The current family's phrase and id, or null when there is no seed. */
-async function currentFamilyPhrase(): Promise<{ phrase: string; familyId: string } | null> {
+async function currentFamilyPhrase(): Promise<{ phrase: string; familyId: string; server?: string } | null> {
   try {
     const [{ getStoredRecoveryPhrase }, { getFamilyId }] = await Promise.all([
       import('./recovery'),
@@ -187,7 +216,8 @@ async function currentFamilyPhrase(): Promise<{ phrase: string; familyId: string
     if (!familyId) return null;
     const phrase = await getStoredRecoveryPhrase();
     if (!phrase) return null;
-    return { phrase, familyId };
+    const server = await currentFamilyServer(familyId);
+    return server ? { phrase, familyId, server } : { phrase, familyId };
   } catch {
     return null;
   }
@@ -218,12 +248,21 @@ export function parseFamilyKeyBackupPayload(raw: unknown): FamilyKeyBackupPayloa
     return null;
   }
   if (typeof o.savedAt !== 'number' || !Number.isFinite(o.savedAt)) return null;
-  return { v: 1, phrase, familyId: o.familyId, savedAt: o.savedAt };
+  const payload: FamilyKeyBackupPayload = { v: 1, phrase, familyId: o.familyId, savedAt: o.savedAt };
+  // An unusable server address is dropped, never allowed to block the key.
+  if (isValidServerUrl(o.server)) payload.server = o.server;
+  return payload;
 }
 
 /** Build the exact JSON written to the account backup. */
-export function buildFamilyKeyBackupPayload(phrase: string, familyId: string, now: number): string {
+export function buildFamilyKeyBackupPayload(
+  phrase: string,
+  familyId: string,
+  now: number,
+  server?: string,
+): string {
   const payload: FamilyKeyBackupPayload = { v: 1, phrase, familyId, savedAt: now };
+  if (server) payload.server = server;
   return JSON.stringify(payload);
 }
 
@@ -267,6 +306,17 @@ export async function isKeyBackupAvailable(): Promise<boolean> {
   }
 }
 
+/**
+ * The account backup, only if it holds exactly this phrase (so typed words
+ * can learn their familyId and server). Null otherwise. Never throws.
+ */
+export async function findBackupForPhrase(phrase: string): Promise<FamilyKeyBackupPayload | null> {
+  if (typeof phrase !== 'string') return null;
+  const normalized = phrase.trim().toLowerCase().split(/\s+/).join(' ');
+  const payload = await readBackedUpFamilyKey();
+  return payload && payload.phrase === normalized ? payload : null;
+}
+
 /** Read and validate the account backup. Null when absent, invalid or unavailable. */
 export async function readBackedUpFamilyKey(): Promise<FamilyKeyBackupPayload | null> {
   return serialize(readUnqueued);
@@ -295,7 +345,9 @@ async function writeUnqueued(): Promise<BackupOutcome> {
     }
     const current = await currentFamilyPhrase();
     if (!current) return 'no-phrase';
-    const cloud = await native.save(buildFamilyKeyBackupPayload(current.phrase, current.familyId, Date.now()));
+    const cloud = await native.save(
+      buildFamilyKeyBackupPayload(current.phrase, current.familyId, Date.now(), current.server),
+    );
     // Only a copy that can leave the phone protects against losing it. A
     // local-only copy keeps the recovery-words prompts exactly as before.
     await setSavedAt(cloud === true ? Date.now() : undefined);
@@ -379,7 +431,11 @@ export async function reconcileFamilyKeyBackup(): Promise<BackupOutcome> {
     } catch {
       savedAt = undefined;
     }
-    if (stored.familyId !== current.familyId || typeof savedAt !== 'number') {
+    if (
+      stored.familyId !== current.familyId ||
+      stored.server !== current.server ||
+      typeof savedAt !== 'number'
+    ) {
       return writeUnqueued();
     }
     // Still confirm the copy can leave the phone (Android: screen lock removed).

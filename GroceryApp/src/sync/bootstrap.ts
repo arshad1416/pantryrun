@@ -103,6 +103,14 @@ export async function bootstrapSync(): Promise<'no-key' | 'local-only' | 'connec
     // Not enrolled (or relay not configured) — local-only mode. The Yjs
     // observer still persists edits to WatermelonDB via the key set above.
     useSyncStore.getState().setSyncState('not_configured');
+    // A restore that could not reach the server yet: try once per app run;
+    // on success, bootstrap again to connect and download the lists.
+    import('../identity/familyRejoin')
+      .then(({ retryPendingRejoin }) => retryPendingRejoin())
+      .then((rejoined) => {
+        if (rejoined) bootstrapSync().catch(() => {});
+      })
+      .catch(() => {});
     return 'local-only';
   }
 
@@ -179,5 +187,11 @@ export async function bootstrapSync(): Promise<'no-key' | 'local-only' | 'connec
     session,
   );
 
-  return syncManager.getSessionGeneration() === session ? 'connected' : 'cancelled';
+  if (syncManager.getSessionGeneration() !== session) return 'cancelled';
+  // Register the family recovery key with this server (once), so a phone
+  // restored from the family key can rejoin. Best effort, never blocks.
+  import('../identity/familyRejoin')
+    .then(({ ensureRecoveryAuthRegistered }) => ensureRecoveryAuthRegistered())
+    .catch(() => {});
+  return 'connected';
 }

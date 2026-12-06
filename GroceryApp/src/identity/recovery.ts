@@ -803,6 +803,57 @@ export async function recoverFromPhrase(
 }
 
 /**
+ * After a restore, make the phrase's family this device's family.
+ *
+ * A fresh install founds a throwaway family-of-one on first launch, so a
+ * device restored from the phrase alone keeps that new familyId and can never
+ * meet its real family on the server. When the familyId is known (the
+ * Apple / Google account backup stores it), this switches the membership to
+ * it and stores the seed under it, so View Recovery Phrase and the account
+ * backup keep working.
+ *
+ * Changes NOTHING unless the phrase derives exactly the master key this
+ * device now holds — a familyId is only adopted for the key that was
+ * actually restored.
+ *
+ * @returns true when the family was adopted.
+ */
+export async function adoptRecoveredFamily(phrase: string, familyId: string): Promise<boolean> {
+  if (typeof familyId !== 'string' || familyId.length === 0) return false;
+  if (!verifyRecoveryPhrase(phrase)) return false;
+  await initCrypto();
+  const sodium = require('react-native-libsodium');
+  await sodium.ready;
+
+  const words = phrase.trim().toLowerCase().split(/\s+/);
+  const indices = words.map((w) => BIP39_WORDLIST.indexOf(w));
+  if (indices.some((i) => i < 0)) return false;
+  let entropy: Uint8Array;
+  try {
+    entropy = wordIndicesToEntropy(indices);
+  } catch {
+    return false;
+  }
+  const derived: Uint8Array = sodium.crypto_generichash(32, entropy);
+
+  let current: Uint8Array | null;
+  try {
+    current = await getMasterKey();
+  } catch {
+    return false;
+  }
+  if (!current || current.length !== derived.length || current.some((b, i) => b !== derived[i])) {
+    return false;
+  }
+
+  const { adoptFamilyId } = await import('./family');
+  const { getDeviceKeypair } = await import('./device');
+  await adoptFamilyId(familyId, getDeviceKeypair());
+  await setRecoverySeed(familyId, entropy);
+  return true;
+}
+
+/**
  * Quick validation of a recovery phrase.
  * Checks word count, all words in BIP39 wordlist, and checksum validity.
  *

@@ -34,7 +34,7 @@ import { listRowPalette } from '../components/listRowTheme';
 import { ITEM_ICONS } from '../data/itemIcons';
 import { getSettings, isFamilyKeyBackupEnabled, updateSettings } from '../config/settings';
 import type { FamilyKeyBackupPayload, KeyBackupProvider } from '../identity/keyBackup';
-import { findAccountBackupOffer, restoreFromAccountBackup } from './accountBackupRestore';
+import { findAccountBackupOffer, restoreFromAccountBackup, restoreOutcomeCopy } from './accountBackupRestore';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Welcome'>;
 
@@ -156,15 +156,18 @@ export default function WelcomeScreen({ navigation }: Props) {
     try {
       // Restores the key (same path as typed words), finishes Welcome, and
       // runs the shared after-restore steps (sync + backup refresh).
-      const restored = await restoreFromAccountBackup(restoreOffer.phrase);
-      if (!restored) {
+      const outcome = await restoreFromAccountBackup(restoreOffer.phrase);
+      if (!outcome) {
         // Declined at the replace-key confirmation: not an error.
         setBusy(false);
         return;
       }
+      // Honest per outcome: "Your lists are back" only when the phone really
+      // rejoined the family on the server.
+      const copy = restoreOutcomeCopy(outcome, 'welcome');
       Alert.alert(
-        'Welcome back',
-        "Your family's key is back on this phone, so your family's lists can be opened here again.",
+        copy.title,
+        copy.message,
         [{ text: 'Continue', onPress: () => navigation.reset({ index: 0, routes: [{ name: 'Home' }] }) }],
         { cancelable: false },
       );
