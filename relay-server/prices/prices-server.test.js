@@ -210,6 +210,20 @@ describe('handlePricesRequest', () => {
     expect(res.body.rows[0].store_id).toBe('nofrills');
   });
 
+  test('passes the structured scraper columns through when the database has them', async () => {
+    reader.query.mockImplementation(async (sql) => (sql.includes('flipp_deals')
+      ? [{ ...DEAL_ROWS[0], brand: 'Sun World', pre_price_text: '', post_price_text: '/lb', sale_story: 'SAVE 1.00', original_price: 3.99, description: 'Product of USA', merchant_category: 'Groceries', pricing_basis: 'weight', internal_note: 'x' }]
+      : [{ ...SHELF_ROWS[0], pricing_basis: 'package', package_size: 2000, package_unit: 'ml', pack_count: null, per_unit_size: null, unit_rate: 3.25, unit_rate_unit: '1l', avg_item_weight_g: null, product_code: '20188873_EA', category_path: 'Dairy & Eggs > Milk' }]));
+    const deals = (await call('/api/prices/deals?fsa=L0R', { token: TOKEN })).res.body.rows[0];
+    expect(deals).toMatchObject({ brand: 'Sun World', post_price_text: '/lb', original_price: 3.99, merchant_category: 'Groceries', pricing_basis: 'weight' });
+    expect(deals).not.toHaveProperty('internal_note');
+    expect(deals).not.toHaveProperty('postal_code');
+    const shelf = (await call('/api/prices/shelf?fsa=L0R', { token: TOKEN })).res.body.rows[0];
+    expect(shelf).toMatchObject({ package_size: 2000, package_unit: 'ml', product_code: '20188873_EA', category_path: 'Dairy & Eggs > Milk' });
+    // The SQL never names the new columns, so it runs against the old schema too.
+    for (const [sql] of reader.query.mock.calls) expect(sql).not.toMatch(/product_code|package_size|post_price_text/);
+  });
+
   test('caches per region and kind', async () => {
     const now = Date.now();
     await server.handlePricesRequest(mockReq('/api/prices/deals?fsa=L0R', { token: TOKEN }), mockRes(), enrolled, now);

@@ -248,6 +248,15 @@ describe('3. shelf price → PriceResult', () => {
     expect(shelfPriceToPriceResult(shelf({ price: '', price_real: null }), snapOf([]), NOW)).toBeNull();
   });
 
+  it('two brands with the same name stay apart when the scraper sends product codes', async () => {
+    shelfRows = [
+      shelf({ name: 'Peaches & Cream Corn, 750 g', price: '4.00', price_real: 4, brand: 'Green Giant', product_code: '1001_EA' }),
+      shelf({ name: 'Peaches & Cream Corn, 750 g', price: '5.00', price_real: 5, brand: 'PC', product_code: '1002_EA' }),
+    ];
+    const found = (await storePricesAdapter.getCandidates(['peaches and cream corn'], 'no-frills')).get('peaches and cream corn') ?? [];
+    expect(found.map((p) => p.brand).sort()).toEqual(['Green Giant', 'PC']);
+  });
+
   it('scraper store IDs map to the app\'s', async () => {
     shelfRows = [shelf({ store_id: 'nofrills', store_name: 'No Frills' }), shelf({ store_id: 'foodbasics', store_name: '' })];
     const stores = await storePricesAdapter.getAvailableStores();

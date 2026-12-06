@@ -45,6 +45,9 @@ function timeOf(row: ShelfPriceRow): number {
 
 /** One product at one store, across the feed's week of scrapes and postal codes. */
 function productKey(row: ShelfPriceRow): string {
+  // The retailer's product code tells two brands with the same name apart.
+  const code = (row.product_code ?? '').trim();
+  if (code) return `${shelfStoreId(row)}\u0000code:${code}`;
   return `${shelfStoreId(row)}\u0000${(row.name_clean || row.name || '').trim().toLowerCase()}`;
 }
 
@@ -83,7 +86,7 @@ export class StorePricesAdapter implements PriceAdapter {
     if (!prices) return results;
     const now = Date.now();
     for (const itemName of items) {
-      const list = findCandidateRows(itemName, prices.rows, nameOf, priceOf, timeOf)
+      const list = findCandidateRows(itemName, prices.rows, nameOf, priceOf, timeOf, productKey)
         .map((row) => shelfPriceToPriceResult(row, prices.snap, now))
         .filter((pr): pr is PriceResult => pr !== null);
       if (list.length > 0) results.set(itemName, list);
