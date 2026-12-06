@@ -268,7 +268,7 @@ describe('ItemRow, UndoToast, and GroceryListScreen swipe/undo wiring', () => {
     expect(itemRowSrc).toContain('shouldClaimHorizontalSwipe');
     expect(itemRowSrc).toContain('clampSwipeTranslation');
     expect(itemRowSrc).toContain('resolveSwipeOutcome');
-    expect(itemRowSrc).toContain("isDark ? theme.cardBg : '#FFFFFF'");
+    expect(itemRowSrc).toContain('backgroundColor: palette.cardBg');
     expect(itemRowSrc).toContain('itemRowInner');
     expect(itemRowSrc).toContain("item.isChecked ? 'Uncheck' : 'Check'");
     expect(itemRowSrc).toContain('>Delete<');

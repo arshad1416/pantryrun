@@ -1,6 +1,7 @@
 /**
- * ItemRow — Renders a single grocery item with check, emoji, name, quantity stepper,
- * price, and bidirectional swipe gestures:
+ * ItemRow — Renders a single grocery item as a rounded card: check circle,
+ * item picture, name, quantity stepper, brand/notes, price, who added it, and
+ * bidirectional swipe gestures:
  *   - Swipe right → Check / Uncheck
  *   - Swipe left  → Delete
  */
@@ -21,11 +22,14 @@ import type { GroceryItem } from '../types';
 import type { PriceResult } from '../pricing/types';
 import type { LineOption } from '../pricing/basket';
 import { formatCents } from '../pricing/quantity';
-import { emojiForItem } from '../pricing/emoji-map';
 import { useActiveTheme } from '../state/useThemeStore';
+import { useFamilyStore } from '../state/useFamilyStore';
 import { themeColors } from './groceryTheme';
+import { listRowPalette } from './listRowTheme';
 import { Ionicons } from '@expo/vector-icons';
 import QuantityStepper from './QuantityStepper';
+import ItemIcon from './ItemIcon';
+import CheckOffAnimation from './CheckOffAnimation';
 import {
   clampSwipeTranslation,
   resolveSwipeOutcome,
@@ -58,6 +62,15 @@ export interface ItemRowProps {
   onQuantityChange?: (id: string, delta: number) => void;
 }
 
+/** Deep enough that white initials pass 4.5:1 on each. */
+const MEMBER_COLORS = ['#B45309', '#0369A1', '#7E22CE', '#BE185D', '#0F766E', '#4D7C0F'];
+
+function memberColor(id: string): string {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  return MEMBER_COLORS[h % MEMBER_COLORS.length];
+}
+
 const ItemRow = memo(function ItemRow({
   item,
   onToggle,
@@ -76,9 +89,14 @@ const ItemRow = memo(function ItemRow({
   const activeTheme = useActiveTheme();
   const theme = activeTheme === 'dark' ? themeColors.dark : themeColors.light;
   const isDark = activeTheme === 'dark';
+  const palette = listRowPalette(isDark);
+
+  // Who added it: shown only when the family has other members to tell apart.
+  const adder = useFamilyStore((st) => st.members[item.addedBy]);
+  const memberCount = useFamilyStore((st) => Object.keys(st.members).length);
+  const addedByName = adder && memberCount > 1 ? adder.displayName : null;
 
   // Animation values
-  const scaleAnim = useRef(new Animated.Value(1)).current;
   const strikeAnim = useRef(new Animated.Value(item.isChecked ? 1 : 0)).current;
   const translateX = useRef(new Animated.Value(0)).current;
   const isSwiping = useRef(false);
@@ -97,21 +115,6 @@ const ItemRow = memo(function ItemRow({
   onDeleteRef.current = onDelete;
 
   const handleCheckToggle = useCallback(() => {
-    Animated.sequence([
-      Animated.spring(scaleAnim, {
-        toValue: 1.2,
-        useNativeDriver: true,
-        damping: 8,
-        stiffness: 200,
-      }),
-      Animated.spring(scaleAnim, {
-        toValue: 1,
-        useNativeDriver: true,
-        damping: 8,
-        stiffness: 200,
-      }),
-    ]).start();
-
     const targetValue = itemRef.current.isChecked ? 0 : 1;
     Animated.timing(strikeAnim, {
       toValue: targetValue,
@@ -120,7 +123,7 @@ const ItemRow = memo(function ItemRow({
     }).start();
 
     onToggleRef.current(itemRef.current.id);
-  }, [scaleAnim, strikeAnim]);
+  }, [strikeAnim]);
 
   const handleCheckToggleRef = useRef(handleCheckToggle);
   handleCheckToggleRef.current = handleCheckToggle;
@@ -237,7 +240,7 @@ const ItemRow = memo(function ItemRow({
           styles.swipeBackdrop,
           styles.swipeBackdropLeft,
           {
-            backgroundColor: item.isChecked ? theme.info : theme.primary,
+            backgroundColor: item.isChecked ? theme.info : palette.action,
             opacity: translateX.interpolate({
               inputRange: [0, 8, 28],
               outputRange: [0, 0, 1],
@@ -326,16 +329,13 @@ const ItemRow = memo(function ItemRow({
         style={[
           styles.itemRow,
           {
-            backgroundColor: isDark ? theme.cardBg : '#FFFFFF',
-            borderBottomColor: isDark
-              ? 'rgba(255, 255, 255, 0.05)'
-              : 'rgba(0, 0, 0, 0.04)',
+            backgroundColor: palette.cardBg,
             transform: [{ translateX }],
           },
         ]}
       >
         <View style={[styles.itemRowInner, item.isChecked && styles.itemRowChecked]}>
-          {/* Checkbox Touch Target */}
+          {/* Checkbox touch target: 48px wide, full row height; 32px circle */}
           <TouchableOpacity
             style={styles.checkboxTouch}
             onPress={() => {
@@ -350,29 +350,13 @@ const ItemRow = memo(function ItemRow({
                 ? `${item.name}, checked off`
                 : `${item.name}, not checked off`
             }
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <View
-              style={[
-                styles.checkbox,
-                {
-                  borderColor: item.isChecked ? theme.primary : theme.border,
-                  backgroundColor: item.isChecked ? theme.primary : 'transparent',
-                },
-                item.isChecked &&
-                  isDark && [styles.checkboxGlow, { shadowColor: theme.primary }],
-              ]}
-            >
-              <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
-                {item.isChecked && (
-                  <Ionicons
-                    name="checkmark"
-                    size={14}
-                    color={isDark ? theme.bg : '#FFFFFF'}
-                  />
-                )}
-              </Animated.View>
-            </View>
+            <CheckOffAnimation
+              checked={item.isChecked}
+              color={palette.action}
+              borderColor={isDark ? theme.border : '#B8AE9E'}
+              tickColor={palette.onAction}
+            />
           </TouchableOpacity>
 
           {/* Row Content Touch Target */}
@@ -392,10 +376,7 @@ const ItemRow = memo(function ItemRow({
             }}
             activeOpacity={0.7}
           >
-            {/* Emoji icon */}
-            <View style={styles.emojiContainer}>
-              <Text style={styles.emojiText}>{emojiForItem(item.name)}</Text>
-            </View>
+            <ItemIcon name={item.name} tileColor={palette.tileBg} />
 
             {/* Item info */}
             <View style={styles.itemInfo}>
@@ -404,9 +385,9 @@ const ItemRow = memo(function ItemRow({
                   style={[
                     styles.itemName,
                     item.isChecked && styles.itemNameChecked,
-                    { color: theme.text },
+                    { color: palette.text },
                   ]}
-                  numberOfLines={1}
+                  numberOfLines={2}
                 >
                   {item.name}
                 </Text>
@@ -414,7 +395,7 @@ const ItemRow = memo(function ItemRow({
                   <Animated.View
                     style={[
                       styles.strikethrough,
-                      { width: strikeWidth, backgroundColor: theme.secondaryText },
+                      { width: strikeWidth, backgroundColor: palette.secondaryText },
                     ]}
                     pointerEvents="none"
                   />
@@ -422,56 +403,69 @@ const ItemRow = memo(function ItemRow({
               </View>
               {item.notes ? (
                 <Text
-                  style={[styles.itemNotes, { color: theme.secondaryText }]}
-                  numberOfLines={1}
+                  style={[styles.itemNotes, { color: palette.secondaryText }]}
+                  numberOfLines={2}
                 >
                   {item.notes}
                 </Text>
               ) : null}
-            </View>
 
-            {/* Quantity stepper or badge */}
-            {onQuantityChange ? (
-              <QuantityStepper
-                quantity={item.quantity}
-                unit={item.unit}
-                onIncrement={() => onQuantityChange(item.id, 1)}
-                onDecrement={() => onQuantityChange(item.id, -1)}
-              />
-            ) : (
-              <View
-                style={[
-                  styles.quantityBadge,
-                  {
-                    backgroundColor: isDark
-                      ? 'rgba(255, 255, 255, 0.08)'
-                      : '#F5F0E8',
-                  },
-                ]}
-              >
-                <Text style={[styles.quantityText, { color: theme.secondaryText }]}>
+              {/* Quantity in real units: stepper, or plain text without one */}
+              {onQuantityChange ? (
+                <View style={styles.quantityRow}>
+                  <QuantityStepper
+                    quantity={item.quantity}
+                    unit={item.unit}
+                    onIncrement={() => onQuantityChange(item.id, 1)}
+                    onDecrement={() => onQuantityChange(item.id, -1)}
+                  />
+                </View>
+              ) : (
+                <Text style={[styles.quantityText, { color: palette.secondaryText }]}>
                   {item.quantity} {item.unit}
                 </Text>
-              </View>
-            )}
+              )}
+            </View>
 
-            {/* Price */}
-            {line && !priceLoading ? (
-              <View style={styles.priceContainer}>
-                <Text style={[styles.priceText, { color: theme.primary }]}>
-                  {formatCents(line.purchase.costCents)}
-                </Text>
-                <Text style={[styles.priceBreakdown, { color: theme.secondaryText }]} numberOfLines={1}>
-                  {line.purchase.breakdown}
-                </Text>
-              </View>
-            ) : price && !priceLoading ? (
-              <View style={styles.priceContainer}>
-                <Text style={[styles.priceText, { color: theme.primary }]}>
-                  ${price.price.toFixed(2)}
-                </Text>
-              </View>
-            ) : null}
+            {/* Price, sale label, and who added it */}
+            <View style={styles.trailing}>
+              {line && !priceLoading ? (
+                <View style={styles.priceContainer}>
+                  <Text style={[styles.priceText, { color: palette.action }]}>
+                    {formatCents(line.purchase.costCents)}
+                  </Text>
+                  <Text
+                    style={[styles.priceBreakdown, { color: palette.secondaryText }]}
+                    numberOfLines={1}
+                  >
+                    {line.purchase.breakdown}
+                  </Text>
+                </View>
+              ) : price && !priceLoading ? (
+                <View style={styles.priceContainer}>
+                  <Text style={[styles.priceText, { color: palette.action }]}>
+                    ${price.price.toFixed(2)}
+                  </Text>
+                </View>
+              ) : null}
+              {!priceLoading && (line?.offer ?? price)?.saleInfo ? (
+                <View style={[styles.saleChip, { backgroundColor: palette.savings }]}>
+                  <Ionicons name="pricetag" size={12} color="#2A0A05" />
+                  <Text style={styles.saleChipText}>Sale</Text>
+                </View>
+              ) : null}
+              {addedByName ? (
+                <View
+                  style={[styles.memberDot, { backgroundColor: memberColor(item.addedBy) }]}
+                  accessible
+                  accessibilityLabel={`Added by ${addedByName}`}
+                >
+                  <Text style={styles.memberInitial}>
+                    {addedByName.trim().charAt(0).toUpperCase()}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
           </TouchableOpacity>
         </View>
       </Animated.View>
@@ -485,6 +479,9 @@ const styles = StyleSheet.create({
   swipeContainer: {
     position: 'relative',
     overflow: 'hidden',
+    borderRadius: 20,
+    marginHorizontal: 16,
+    marginBottom: 10,
   },
   swipeBackdrop: {
     position: 'absolute',
@@ -513,19 +510,21 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   itemRow: {
-    borderBottomWidth: 1,
+    borderRadius: 20,
+    minHeight: 64,
   },
   itemRowInner: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
+    paddingLeft: 4,
+    paddingRight: 12,
   },
   itemRowChecked: {
-    opacity: 0.5,
+    opacity: 0.6,
   },
   checkboxTouch: {
-    width: 40,
-    paddingVertical: 12,
+    width: 48,
+    minHeight: 64,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -533,46 +532,25 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
-  },
-  checkbox: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 2,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  checkboxGlow: {
-    shadowColor: '#00E676',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.5,
-    shadowRadius: 8,
-  },
-  emojiContainer: {
-    width: 36,
-    height: 36,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 10,
-  },
-  emojiText: {
-    fontSize: 24,
+    minHeight: 64,
+    paddingVertical: 10,
+    gap: 12,
   },
   itemInfo: {
     flex: 1,
-    marginRight: 8,
+    gap: 2,
   },
   itemNameContainer: {
     position: 'relative',
     alignSelf: 'flex-start',
+    maxWidth: '100%',
   },
   itemName: {
-    fontSize: 15,
-    fontWeight: '500',
+    fontSize: 17,
+    fontWeight: '600',
   },
   itemNameChecked: {
-    opacity: 0.6,
+    opacity: 0.7,
   },
   strikethrough: {
     position: 'absolute',
@@ -582,29 +560,54 @@ const styles = StyleSheet.create({
     borderRadius: 1,
   },
   itemNotes: {
-    fontSize: 12,
+    fontSize: 14,
+  },
+  quantityRow: {
+    alignSelf: 'flex-start',
     marginTop: 2,
   },
-  quantityBadge: {
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    marginRight: 8,
-  },
   quantityText: {
-    fontSize: 12,
+    fontSize: 15,
     fontWeight: '600',
+  },
+  trailing: {
+    alignItems: 'flex-end',
+    gap: 4,
+    maxWidth: 120,
   },
   priceContainer: {
     alignItems: 'flex-end',
-    minWidth: 50,
   },
   priceText: {
-    fontSize: 14,
+    fontSize: 17,
     fontWeight: '700',
   },
   priceBreakdown: {
-    fontSize: 10,
-    maxWidth: 110,
+    fontSize: 12,
+  },
+  saleChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  saleChipText: {
+    color: '#2A0A05',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  memberDot: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  memberInitial: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '700',
   },
 });

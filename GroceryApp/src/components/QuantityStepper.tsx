@@ -8,6 +8,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useActiveTheme } from '../state/useThemeStore';
 import { themeColors } from './groceryTheme';
 
+/** 32px buttons + 8px slop each side = 48px touch targets. */
+const STEPPER_HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 };
+
 interface QuantityStepperProps {
   quantity: number;
   unit: string;
@@ -36,9 +39,12 @@ export default function QuantityStepper({
           },
         ]}
         onPress={onDecrement}
+        hitSlop={STEPPER_HIT_SLOP}
+        accessibilityRole="button"
+        accessibilityLabel="Decrease quantity"
         activeOpacity={0.6}
       >
-        <Ionicons name="remove" size={16} color={theme.btnText} />
+        <Ionicons name="remove" size={18} color={theme.btnText} />
       </TouchableOpacity>
       <Text style={[styles.qtyText, { color: theme.text }]}>
         {quantity} {unit}
@@ -52,9 +58,12 @@ export default function QuantityStepper({
           },
         ]}
         onPress={onIncrement}
+        hitSlop={STEPPER_HIT_SLOP}
+        accessibilityRole="button"
+        accessibilityLabel="Increase quantity"
         activeOpacity={0.6}
       >
-        <Ionicons name="add" size={16} color={theme.btnText} />
+        <Ionicons name="add" size={18} color={theme.btnText} />
       </TouchableOpacity>
     </View>
   );
@@ -64,20 +73,20 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 16,
   },
   btn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
   },
   qtyText: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '600',
-    minWidth: 36,
+    minWidth: 40,
     textAlign: 'center',
   },
 });

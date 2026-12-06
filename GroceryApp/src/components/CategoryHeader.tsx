@@ -6,6 +6,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useActiveTheme } from '../state/useThemeStore';
 import { themeColors, getCategoryColor } from './groceryTheme';
+import { listRowPalette } from './listRowTheme';
 
 interface CategoryHeaderProps {
   category: string;
@@ -15,17 +16,23 @@ interface CategoryHeaderProps {
 
 export default function CategoryHeader({ category, count, subtotal }: CategoryHeaderProps) {
   const activeTheme = useActiveTheme();
-  const theme = activeTheme === 'dark' ? themeColors.dark : themeColors.light;
+  const isDark = activeTheme === 'dark';
+  const theme = isDark ? themeColors.dark : themeColors.light;
+  const palette = listRowPalette(isDark);
   const color = getCategoryColor(category);
+  const name = category.charAt(0).toUpperCase() + category.slice(1);
 
   return (
-    <View style={[styles.categoryHeader, { borderLeftColor: color, backgroundColor: theme.cardBg }]}>
-      <Text style={[styles.categoryTitle, { color }]}>
-        {category.charAt(0).toUpperCase() + category.slice(1)}
-      </Text>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+    <View
+      style={styles.categoryHeader}
+      accessibilityRole="header"
+      accessibilityLabel={`${name}, ${count} ${count === 1 ? 'item' : 'items'}`}
+    >
+      <View style={[styles.categoryMark, { backgroundColor: color }]} />
+      <Text style={[styles.categoryTitle, { color: palette.text }]}>{name}</Text>
+      <View style={styles.trailing}>
         {subtotal !== undefined && (
-          <Text style={{ fontSize: 13, fontWeight: '600', color: theme.primary, marginRight: 10 }}>
+          <Text style={[styles.subtotal, { color: palette.action }]}>
             Subtotal: ${subtotal.toFixed(2)}
           </Text>
         )}
@@ -38,31 +45,33 @@ export default function CategoryHeader({ category, count, subtotal }: CategoryHe
 const styles = StyleSheet.create({
   categoryHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    marginTop: 4,
-    borderLeftWidth: 3,
-    marginLeft: 12,
-    backgroundColor: '#fff',
-    borderRadius: 4,
-    marginRight: 12,
-    elevation: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
+    minHeight: 48,
+    paddingHorizontal: 20,
+    marginTop: 8,
+    gap: 10,
+  },
+  categoryMark: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
   },
   categoryTitle: {
-    fontSize: 14,
+    flex: 1,
+    fontSize: 17,
     fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+  },
+  trailing: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  subtotal: {
+    fontSize: 14,
+    fontWeight: '600',
   },
   categoryCount: {
-    fontSize: 12,
-    color: '#999',
+    fontSize: 14,
     fontWeight: '600',
   },
 });
