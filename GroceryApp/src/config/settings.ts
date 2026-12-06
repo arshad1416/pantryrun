@@ -89,6 +89,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   brandPreferences: {},
   autoSortByRoute: true,
   preferredMaxStops: 2,
+  confirmedMemberships: [],
+  drivingRadiusKm: 25,
 };
 
 // ─── Cache ───────────────────────────────────────────────────────────────────

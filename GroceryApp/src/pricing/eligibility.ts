@@ -32,6 +32,7 @@
 
 import type { PriceResult } from './types';
 import { checkVariant, parseItemIntent, type ItemIntent } from './intent';
+import { membershipRequiredFor } from './membership-stores';
 
 // ─── Context ────────────────────────────────────────────────────────────────
 
@@ -264,7 +265,9 @@ export function assessOffer(
     else reasons.push('demo');
   }
   if (pr.stockStatus === 'out_of_stock') reasons.push('out_of_stock');
-  if (pr.requiresMembership && !(ctx.memberships ?? []).some((m) => sameText(m, pr.requiresMembership!))) {
+  // Warehouse clubs need a membership even when the source doesn't say so.
+  const membership = pr.requiresMembership ?? membershipRequiredFor(pr.source.storeId, pr.source.storeName);
+  if (membership && !(ctx.memberships ?? []).some((m) => sameText(m, membership))) {
     reasons.push('membership_unconfirmed');
   }
   if (ctx.channel && pr.channel && pr.channel !== ctx.channel) reasons.push('wrong_channel');

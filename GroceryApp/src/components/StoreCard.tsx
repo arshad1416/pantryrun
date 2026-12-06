@@ -2,17 +2,17 @@
  * StoreCard — Horizontal scroll card for store selection.
  * Shows store name, the total for the items this store can supply, and how
  * many of the basket's items that total covers. Selected card has green
- * glow/highlight.
+ * glow/highlight. No logo: the strip stays compact.
  */
 
 import React from 'react';
-import { TouchableOpacity, Text, StyleSheet, View, Platform, Image } from 'react-native';
+import { TouchableOpacity, Text, StyleSheet, View } from 'react-native';
 import { useActiveTheme } from '../state/useThemeStore';
 import { themeColors } from './groceryTheme';
-import { getStoreColor, getStoreInitial, getStoreLogo } from '../pricing/store-branding';
 
 interface StoreCardProps {
   storeName: string;
+  /** Identifies the store for callers; not displayed. */
   storeId: string;
   total: number;
   /** Basket items this store has an eligible price for */
@@ -26,7 +26,6 @@ interface StoreCardProps {
 
 export default function StoreCard({
   storeName,
-  storeId,
   total,
   coveredCount,
   totalCount,
@@ -36,8 +35,6 @@ export default function StoreCard({
   const activeTheme = useActiveTheme();
   const isDark = activeTheme === 'dark';
   const theme = isDark ? themeColors.dark : themeColors.light;
-  const storeColor = getStoreColor(storeId);
-  const logoSource = getStoreLogo(storeId.toLowerCase());
 
   return (
     <TouchableOpacity
@@ -59,34 +56,21 @@ export default function StoreCard({
       onPress={onPress}
       activeOpacity={0.7}
     >
-      <View style={styles.topRow}>
-        {logoSource ? (
-          <Image
-            source={logoSource}
-            style={styles.logoImage}
-            resizeMode="contain"
-          />
-        ) : (
-          <View style={[styles.initialBadge, { backgroundColor: storeColor + '20' }]}>
-            <Text style={[styles.initialText, { color: storeColor }]}>
-              {getStoreInitial(storeName)}
-            </Text>
-          </View>
-        )}
+      <View style={styles.nameRow}>
+        <Text
+          style={[
+            styles.storeName,
+            { color: theme.text },
+            isSelected && { fontWeight: '700' },
+          ]}
+          numberOfLines={1}
+        >
+          {storeName}
+        </Text>
         {isSelected && (
           <View style={[styles.selectedDot, { backgroundColor: theme.primary }]} />
         )}
       </View>
-      <Text
-        style={[
-          styles.storeName,
-          { color: theme.text },
-          isSelected && { fontWeight: '700' },
-        ]}
-        numberOfLines={1}
-      >
-        {storeName}
-      </Text>
       <Text style={[styles.total, { color: isSelected ? theme.primary : theme.secondaryText }]}>
         {coveredCount > 0 ? `$${total.toFixed(2)}` : 'No prices'}
       </Text>
@@ -101,39 +85,21 @@ export default function StoreCard({
 
 const styles = StyleSheet.create({
   card: {
-    width: 130,
-    borderRadius: 16,
-    padding: 12,
+    width: 116,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     marginRight: 10,
     borderWidth: 1,
     shadowOffset: { width: 0, height: 2 },
     shadowRadius: 8,
     elevation: 2,
   },
-  topRow: {
+  nameRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
-  },
-  initialBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  initialText: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  logoImage: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+    gap: 6,
+    marginBottom: 2,
   },
   selectedDot: {
     width: 8,
@@ -141,9 +107,9 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   storeName: {
+    flexShrink: 1,
     fontSize: 14,
     fontWeight: '600',
-    marginBottom: 2,
   },
   total: {
     fontSize: 16,

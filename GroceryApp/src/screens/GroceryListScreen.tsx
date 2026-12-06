@@ -41,11 +41,13 @@ import { usePriceStore } from '../pricing/price-store';
 import { useThemeStore, useActiveTheme } from '../state/useThemeStore';
 import { proposalsFromAnalysis } from '../pricing/stop-optimizer';
 import { selectBestAutoRoute } from '../pricing/trip-plan';
-import { analyzeBasket, planForStores, selectBasketItems, type PlanContext } from '../pricing/basket';
+import { analyzeBasket, planForStores, selectBasketItems, type PlanContext, type LineOption } from '../pricing/basket';
 import { addLocalDays, deviceTimeZone, localDate } from '../pricing/eligibility';
 import type { PlanOptions } from '../components/StopOptimizer';
 import { discoverStores } from '../pricing/store-discovery';
-import { getLivePriceStatus, refreshLivePrices } from '../pricing/live-prices';
+import { getLivePriceStatus, getRadiusExclusion, refreshLivePrices, type RadiusExclusion } from '../pricing/live-prices';
+import { DEFAULT_DRIVING_RADIUS_KM, drivingRadiusKm } from '../pricing/driving-radius';
+import { membershipStoresFor } from '../pricing/membership-stores';
 import { getSettings, updateSettings } from '../config/settings';
 import { fetchDealsForFSA, matchListItems, type FlippDealRow, type DealMatch } from '../services/dealMatcher';
 
@@ -64,7 +66,7 @@ import { useBrandPreferenceStore, learnBrandPreference } from '../pricing/brand-
 import SearchBar from '../components/SearchBar';
 import CategoryPill from '../components/CategoryPill';
 import StoreCard from '../components/StoreCard';
-import BottomTabBar, { type TabName } from '../components/BottomTabBar';
+import BottomTabBar, { useTabBarHeight, type TabName } from '../components/BottomTabBar';
 
 /**
  * Trip Optimizer (StopOptimizer → TripPlanSheet) is the paid tier's hero
@@ -137,6 +139,11 @@ export default function GroceryListScreen({ route, navigation }: Props) {
 
   // Local state
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  // The + button floats just above the tab bar, whose height follows the
+  // phone's own navigation inset; the Undo toast sits above the button.
+  const tabBarHeight = useTabBarHeight();
+  const fabBottom = tabBarHeight + 16;
   const [showAddSheet, setShowAddSheet] = useState(false);
   const [showImportSheet, setShowImportSheet] = useState(false);
   const [showFlyerScan, setShowFlyerScan] = useState(false);
@@ -152,6 +159,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
   const [selectedStoreId, setSelectedStoreId] = useState<string | null>(null);
   const [selectedRouteNumStops, setSelectedRouteNumStops] = useState<number | null>(null);
   const [availableStores, setAvailableStores] = useState<{ storeId: string; storeName: string }[]>([]);
+  const [radiusExclusion, setRadiusExclusion] = useState<RadiusExclusion | null>(null);
   const [liveStatus, setLiveStatus] = useState(getLivePriceStatus);
   const [priceSummaryItem, setPriceSummaryItem] = useState<{ id: string; name: string } | null>(null);
   const [activeCategory, setActiveCategory] = useState<string>('All');
@@ -209,18 +217,25 @@ export default function GroceryListScreen({ route, navigation }: Props) {
     } catch {
       // default 2 stops
     }
+    let memberships: string[] = [];
+    let radiusKm = DEFAULT_DRIVING_RADIUS_KM;
+    try {
+      const saved = getSettings();
+      if (Array.isArray(saved.confirmedMemberships)) {
+        memberships = saved.confirmedMemberships.filter((m): m is string => typeof m === 'string');
+      }
+      radiusKm = drivingRadiusKm();
+    } catch {
+      // defaults
+    }
     return {
       maxStops: initialMaxStops,
       shoppingDay: 'today',
-      memberships: [],
+      memberships,
+      radiusKm,
       requireHeld: false,
     };
   });
-
-  const handlePlanOptionsChange = useCallback((next: PlanOptions) => {
-    setPlanOptions(next);
-    updateSettings({ preferredMaxStops: next.maxStops }).catch(() => {});
-  }, []);
 
   const brandLearningOn = useMemo(() => {
     try {
@@ -282,14 +297,22 @@ export default function GroceryListScreen({ route, navigation }: Props) {
     return stopProposals.find((p) => p.numStops === effectiveRouteNumStops) ?? null;
   }, [effectiveRouteNumStops, stopProposals]);
 
-  const getItemPrice = useCallback(
-    (itemId: string): PriceResult | null => {
+  // The costed line for an item: the selected store's option, else the
+  // selected route's (or cheapest) plan line. Carries what buying the listed
+  // quantity actually costs, not just the offer's per-unit price.
+  const getItemLine = useCallback(
+    (itemId: string): LineOption | null => {
       const entry = analysis.items.find((a) => a.item.id === itemId);
-      if (selectedStoreId) return entry?.options.find((o) => o.storeId === selectedStoreId)?.offer ?? null;
+      if (selectedStoreId) return entry?.options.find((o) => o.storeId === selectedStoreId) ?? null;
       const plan = selectedRoute?.plan ?? bestLines;
-      return plan.lines.find((l) => l.itemId === itemId)?.option?.offer ?? null;
+      return plan.lines.find((l) => l.itemId === itemId)?.option ?? null;
     },
     [analysis, selectedStoreId, selectedRoute, bestLines],
+  );
+
+  const getItemPrice = useCallback(
+    (itemId: string): PriceResult | null => getItemLine(itemId)?.offer ?? null,
+    [getItemLine],
   );
 
   useEffect(() => {
@@ -341,6 +364,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
       .then((stores) => {
         setAvailableStores(stores);
         setLiveStatus(getLivePriceStatus());
+        setRadiusExclusion(getRadiusExclusion());
       })
       .catch(err => console.warn('[stores] Failed to load stores:', err));
   }, [isFocused, showFlyerScan]);
@@ -795,6 +819,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
     setLiveStatus(getLivePriceStatus());
     const stores = await discoverStores().catch(() => availableStores);
     setAvailableStores(stores);
+    setRadiusExclusion(getRadiusExclusion());
     const storeIds = stores.map(s => s.storeId);
     if (storeIds.length === 0 || basketItems.length === 0) return;
     for (const item of basketItems) fetchedNames.current[item.id] = item.name;
@@ -803,6 +828,34 @@ export default function GroceryListScreen({ route, navigation }: Props) {
       storeIds,
     ).catch(() => {});
   }, [basketItems, availableStores, refreshAllPrices]);
+
+  // Memberships and radius are remembered; a new radius changes which
+  // stores' prices count, so stores and prices are re-read.
+  const handlePlanOptionsChange = useCallback((next: PlanOptions) => {
+    const radiusChanged = next.radiusKm !== planOptions.radiusKm;
+    setPlanOptions(next);
+    updateSettings({
+      preferredMaxStops: next.maxStops,
+      confirmedMemberships: next.memberships,
+      drivingRadiusKm: next.radiusKm,
+    })
+      .then(async () => {
+        if (!radiusChanged) return;
+        const stores = await discoverStores().catch(() => availableStores);
+        setAvailableStores(stores);
+        setRadiusExclusion(getRadiusExclusion());
+        const storeIds = stores.map((st) => st.storeId);
+        // Stores now outside the radius must not keep their earlier prices.
+        const keep = new Set(storeIds);
+        usePriceStore.setState((state) => ({
+          perStorePrices: Object.fromEntries(Object.entries(state.perStorePrices).filter(([id]) => keep.has(id))),
+        }));
+        if (basketItems.length === 0) return;
+        for (const item of basketItems) fetchedNames.current[item.id] = item.name;
+        await refreshAllPrices(basketItems.map((item) => ({ id: item.id, name: item.name })), storeIds);
+      })
+      .catch(() => {});
+  }, [planOptions.radiusKm, availableStores, basketItems, refreshAllPrices]);
 
   const handleQuantityChange = useCallback(
     (id: string, delta: number) => {
@@ -978,7 +1031,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
     const visibleDealsFor = (matches: DealMatch[]) => (isPlus ? matches : matches.slice(0, 1));
 
     return (
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
         <View style={{ paddingHorizontal: 20, paddingVertical: 12 }}>
           <Text style={{ fontSize: 13, color: theme.secondaryText }}>
             Matched flyer deals for your shopping list items (FSA: <Text style={{ color: theme.primary, fontWeight: 'bold' }}>{fsa}</Text>)
@@ -1103,6 +1156,18 @@ export default function GroceryListScreen({ route, navigation }: Props) {
         <Text style={[styles.title, { color: theme.text }]}>{listName}</Text>
         <View style={styles.headerRight}>
           <SyncIndicator listId={listId} />
+          {activeTab === 'lists' && (
+            <TouchableOpacity
+              onPress={() => setSearchOpen((open) => !open)}
+              style={styles.settingsBtn}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Search groceries"
+              accessibilityState={{ expanded: searchOpen }}
+            >
+              <Ionicons name="search" size={22} color={searchOpen || searchQuery ? theme.primary : theme.text} />
+            </TouchableOpacity>
+          )}
           {/* Flyer scan requires BOTH the feature toggle and the AC-14 pricing
               opt-in — without the latter the registry returns no prices and a
               scan would appear to silently do nothing. */}
@@ -1125,8 +1190,16 @@ export default function GroceryListScreen({ route, navigation }: Props) {
 
       {activeTab === 'lists' ? (
         <>
-          {/* Search bar */}
-          <SearchBar value={searchQuery} onChangeText={setSearchQuery} placeholder="Search groceries..." />
+          {/* Search — opened from the header icon */}
+          {(searchOpen || searchQuery.length > 0) && (
+            <SearchBar
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="Search this list..."
+              autoFocus
+              onClose={() => setSearchOpen(false)}
+            />
+          )}
 
           {/* Store card row — horizontal scroll (1 store free, multi-store comparison behind Plus) */}
           {(storeTotals.length > 0 || availableStores.length > 0) && (() => {
@@ -1242,6 +1315,10 @@ export default function GroceryListScreen({ route, navigation }: Props) {
               storeNameMap={storeNameMap}
               options={planOptions}
               onChangeOptions={handlePlanOptionsChange}
+              membershipStores={membershipStoresFor(availableStores)}
+              radiusNotice={radiusExclusion
+                ? `Prices nearby come from stores about ${Math.round(radiusExclusion.distanceKm)} km away, outside your ${radiusExclusion.radiusKm} km radius, so they're left out.`
+                : null}
               now={clock}
               selectedRouteNumStops={effectiveRouteNumStops}
               onSelectRouteNumStops={(numStops) => {
@@ -1416,6 +1493,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
                         isFirst={index === 0}
                         isLast={index === section.data.length - 1}
                         price={getItemPrice(item.id)}
+                        line={getItemLine(item.id)}
                         priceLoading={itemLoading[item.id] ?? false}
                         onQuantityChange={handleQuantityChange}
                       />
@@ -1433,6 +1511,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
                       isFirst={index === 0}
                       isLast={index === section.data.length - 1}
                       price={getItemPrice(item.id)}
+                      line={getItemLine(item.id)}
                       priceLoading={itemLoading[item.id] ?? false}
                       onQuantityChange={handleQuantityChange}
                     />
@@ -1474,6 +1553,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
       <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
         <TouchableOpacity
           style={[styles.fab, {
+            bottom: fabBottom,
             backgroundColor: theme.primary,
             shadowColor: isDark ? '#00E676' : '#7CB342',
           }]}
@@ -1494,6 +1574,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
           onUndo={handleUndo}
           duration={5000}
           onDismiss={handleDismissToast}
+          bottomOffset={fabBottom + 56 + 12}
         />
       )}
 
@@ -1642,7 +1723,6 @@ const styles = StyleSheet.create({
   },
   fab: {
       position: 'absolute',
-      bottom: 90,
       right: 20,
       width: 56,
       height: 56,

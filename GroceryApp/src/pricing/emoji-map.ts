@@ -1,10 +1,13 @@
 /**
  * Emoji Map — Maps grocery item names to emoji for visual thumbnails.
  *
- * Uses substring matching so "Granny Smith Apples" → 🍎,
- * "Chicken Breast" → 🍗, etc.
+ * The grocery catalog decides first; this table is the fallback. Both match
+ * whole words only, so "Granny Smith Apples" → 🍎 but "Toilet Paper" never
+ * matches "oil" (it used to show an olive).
  * Returns empty string for unrecognized items (graceful degradation).
  */
+
+import { findCatalogItem } from '../data/groceryCatalog';
 
 const EMOJI_MAP: [string[], string][] = [
   // ─── Produce ────────────────────────────────────────────────────────────
@@ -12,14 +15,14 @@ const EMOJI_MAP: [string[], string][] = [
   [['banana'], '🍌'],
   [['orange', 'mandarin', 'clementine'], '🍊'],
   [['grape'], '🍇'],
-  [['strawberr'], '🍓'],
-  [['blueberr'], '🫐'],
+  [['strawberry', 'strawberries'], '🍓'],
+  [['blueberry', 'blueberries'], '🫐'],
   [['watermelon'], '🍉'],
   [['lemon'], '🍋'],
   [['lime'], '🍈'],
   [['pear'], '🍐'],
   [['peach'], '🍑'],
-  [['cherr'], '🍒'],
+  [['cherry', 'cherries'], '🍒'],
   [['mango'], '🥭'],
   [['pineapple'], '🍍'],
   [['coconut'], '🥥'],
@@ -99,7 +102,7 @@ const EMOJI_MAP: [string[], string][] = [
 
   // ─── Household / Non-food ───────────────────────────────────────────────
   [['soap', 'detergent', 'cleaner', 'dish soap'], '🧴'],
-  [['tissue', 'paper towel', 'napkin'], '🧻'],
+  [['toilet paper', 'tissue', 'paper towel', 'napkin'], '🧻'],
   [['trash bag', 'garbage bag'], '🗑️'],
   [['baby', 'diaper', 'wipe'], '👶'],
   [['pet', 'dog food', 'cat food', 'kibble'], '🐾'],
@@ -118,13 +121,16 @@ const EMOJI_MAP: [string[], string][] = [
  */
 export function emojiForItem(itemName: string): string {
   if (!itemName) return '';
-  const lower = itemName.toLowerCase();
+  const catalog = findCatalogItem(itemName);
+  if (catalog) return catalog.emoji;
 
+  const words = ` ${itemName.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
   for (const [keywords, emoji] of EMOJI_MAP) {
     for (const kw of keywords) {
-      if (lower.includes(kw)) {
-        return emoji;
-      }
+      // Whole words, with an optional plural ending: "Bananas" matches
+      // "banana", but "Toilet" never matches "oil".
+      const re = new RegExp(`\\s${kw.replace(/[^a-z0-9 ]/g, '')}(s|es)?\\s`);
+      if (re.test(words)) return emoji;
     }
   }
 

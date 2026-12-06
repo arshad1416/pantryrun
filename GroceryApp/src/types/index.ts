@@ -226,6 +226,10 @@ export interface AppSettings {
   autoSortByRoute?: boolean;
   /** User's preferred maximum number of store stops (1..4) */
   preferredMaxStops?: number;
+  /** Store memberships the person confirmed for route planning, e.g. ['costco'] */
+  confirmedMemberships?: string[];
+  /** Farthest the person will drive for groceries, in km (route planning) */
+  drivingRadiusKm?: number;
 }
 
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error';

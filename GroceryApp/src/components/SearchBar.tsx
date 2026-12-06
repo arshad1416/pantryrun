@@ -1,5 +1,5 @@
 /**
- * SearchBar — Prominent search bar at top of list screen.
+ * SearchBar — search field revealed from a header search icon.
  * Glass background in dark mode, warm tinted in light mode.
  */
 
@@ -13,9 +13,12 @@ interface SearchBarProps {
   value: string;
   onChangeText: (text: string) => void;
   placeholder?: string;
+  autoFocus?: boolean;
+  /** When set, a close button hides the field (and clears the query). */
+  onClose?: () => void;
 }
 
-export default function SearchBar({ value, onChangeText, placeholder }: SearchBarProps) {
+export default function SearchBar({ value, onChangeText, placeholder, autoFocus, onClose }: SearchBarProps) {
   const activeTheme = useActiveTheme();
   const isDark = activeTheme === 'dark';
   const theme = isDark ? themeColors.dark : themeColors.light;
@@ -44,9 +47,24 @@ export default function SearchBar({ value, onChangeText, placeholder }: SearchBa
         onChangeText={onChangeText}
         autoCapitalize="none"
         autoCorrect={false}
+        autoFocus={autoFocus}
         clearButtonMode="never"
+        accessibilityLabel={placeholder ?? 'Search groceries'}
       />
-      {value.length > 0 && (
+      {onClose ? (
+        <TouchableOpacity
+          style={styles.clearBtn}
+          onPress={() => {
+            onChangeText('');
+            onClose();
+          }}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          accessibilityRole="button"
+          accessibilityLabel="Close search"
+        >
+          <Ionicons name="close" size={20} color={isDark ? '#5A6B78' : '#9CA89E'} />
+        </TouchableOpacity>
+      ) : value.length > 0 && (
         <TouchableOpacity
           style={styles.clearBtn}
           onPress={() => onChangeText('')}

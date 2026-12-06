@@ -25,6 +25,8 @@ interface UndoToastProps {
   onUndo?: () => void;
   duration?: number;
   onDismiss: () => void;
+  /** Distance from the screen bottom; defaults to just above the + button. */
+  bottomOffset?: number;
 }
 
 export default function UndoToast({
@@ -32,6 +34,7 @@ export default function UndoToast({
   onUndo,
   duration = 5000,
   onDismiss,
+  bottomOffset,
 }: UndoToastProps) {
   const slideAnim = useRef(new Animated.Value(100)).current; // off-screen bottom
   const opacityAnim = useRef(new Animated.Value(0)).current;
@@ -154,6 +157,7 @@ export default function UndoToast({
     <Animated.View
       style={[
         styles.container,
+        bottomOffset !== undefined ? { bottom: bottomOffset } : null,
         {
           transform: [
             { translateY: slideAnim },

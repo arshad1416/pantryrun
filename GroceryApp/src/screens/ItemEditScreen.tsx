@@ -29,6 +29,8 @@ import { useListStore } from '../state/useListStore';
 import { crowdsourcedAdapter } from '../pricing/crowdsourced';
 import { canHydrateField, createSubmitGate, dirtyItemChanges, requireEditTarget, stepItemQuantity, type EditableItemField } from '../utils/itemEditDraft';
 import { storeIdFromName } from '../pricing/live-prices';
+import { brandSuggestions, getItemBrand, setItemBrand } from '../pricing/item-brand';
+import { useBrandPreferenceStore } from '../pricing/brand-preferences';
 
 // ─── Props ──────────────────────────────────────────────────────────────────
 
@@ -65,6 +67,19 @@ export default function ItemEditScreen({ route, navigation }: Props) {
   const draftItemId = useRef(itemId);
   const markDirty = (field: EditableItemField) => { dirtyFields.current.add(field); };
   const [showUnitPicker, setShowUnitPicker] = useState(false);
+  // The chosen brand lives as a "Brand: X" line in the notes (no schema
+  // change); the Notes box shows the rest of the note.
+  const learnedBrands = useBrandPreferenceStore((s) => s.preferences);
+  const brand = getItemBrand(notes) ?? '';
+  const notesBody = setItemBrand(notes, null);
+  // Typed text is kept as-is (trailing spaces included) while typing.
+  const [brandInput, setBrandInput] = useState(brand);
+  const suggestedBrands = brandSuggestions(name, learnedBrands).slice(0, 12);
+  const changeBrand = (next: string | null) => {
+    markDirty('notes');
+    setBrandInput(next ?? '');
+    setNotes(setItemBrand(notesBody, next));
+  };
   // Price submission state
   const [showPriceForm, setShowPriceForm] = useState(false);
   const [priceInput, setPriceInput] = useState('');
@@ -95,7 +110,10 @@ export default function ItemEditScreen({ route, navigation }: Props) {
       if (canHydrateField('quantity', dirty)) setQuantity(existingItem.quantity);
       if (canHydrateField('unit', dirty)) setUnit(existingItem.unit);
       if (canHydrateField('category', dirty)) setCategory(existingItem.category);
-      if (canHydrateField('notes', dirty)) setNotes(existingItem.notes ?? '');
+      if (canHydrateField('notes', dirty)) {
+        setNotes(existingItem.notes ?? '');
+        setBrandInput(getItemBrand(existingItem.notes) ?? '');
+      }
     }
   }, [existingItem, itemId]);
 
@@ -331,13 +349,54 @@ export default function ItemEditScreen({ route, navigation }: Props) {
         </View>
       </View>
 
+      {/* Brand */}
+      <View style={styles.section}>
+        <Text style={styles.label}>Brand (optional)</Text>
+        <TextInput
+          style={styles.nameInput}
+          value={brandInput}
+          onChangeText={(v) => changeBrand(v)}
+          placeholder="Any brand, or type one"
+          placeholderTextColor="#bbb"
+          autoCapitalize="words"
+          accessibilityLabel="Preferred brand"
+        />
+        <View style={[styles.pickerGrid, styles.brandGrid]}>
+          <TouchableOpacity
+            style={[styles.unitChip, !brand && styles.unitChipActive]}
+            onPress={() => changeBrand(null)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: !brand }}
+          >
+            <Text style={[styles.unitChipText, !brand && styles.unitChipTextActive]}>Any brand</Text>
+          </TouchableOpacity>
+          {suggestedBrands.map((b) => {
+            const active = brand.toLowerCase() === b.toLowerCase();
+            return (
+              <TouchableOpacity
+                key={b}
+                style={[styles.unitChip, active && styles.unitChipActive]}
+                onPress={() => changeBrand(active ? null : b)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+              >
+                <Text style={[styles.unitChipText, active && styles.unitChipTextActive]}>{b}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+        {brand ? (
+          <Text style={styles.brandHint}>Only {brand} prices are used for this item.</Text>
+        ) : null}
+      </View>
+
       {/* Notes */}
       <View style={styles.section}>
         <Text style={styles.label}>Notes</Text>
         <TextInput
           style={styles.notesInput}
-          value={notes}
-          onChangeText={(v) => { markDirty('notes'); setNotes(v); }}
+          value={notesBody}
+          onChangeText={(v) => { markDirty('notes'); setNotes(setItemBrand(v, brand || null)); }}
           placeholder="Add notes..."
           placeholderTextColor="#bbb"
           multiline
@@ -547,6 +606,14 @@ const styles = StyleSheet.create({
   pickerArrow: {
     fontSize: 12,
     color: '#999',
+  },
+  brandGrid: {
+    marginBottom: 4,
+  },
+  brandHint: {
+    fontSize: 12,
+    color: '#666',
+    marginTop: 6,
   },
   pickerGrid: {
     flexDirection: 'row',
