@@ -66,4 +66,13 @@ describe('wiring', () => {
     expect(src).toContain('Join a family');
     expect(src).not.toMatch(/recovery|relay|pairing code/i);
   });
+  it('Welcome is illustration-led with the PantryRun logo and Nunito', () => {
+    const src = read('src/screens/WelcomeScreen.tsx');
+    expect(src).toContain('assets/welcome/family.jpg');
+    expect(src).toContain('<PantryRunLogo');
+    expect(src).toContain('Nunito_800ExtraBold');
+    expect(src).toContain('I was invited');
+    expect(src).not.toMatch(/Step \$\{|Skip/);
+    expect(read('App.tsx')).toContain('Nunito_800ExtraBold');
+  });
 });
