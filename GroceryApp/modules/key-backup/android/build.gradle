@@ -1,0 +1,24 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'app.pantryrun.keybackup'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.keybackup"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+}
+
+dependencies {
+  // Google Block Store. 16.4.0 is the latest release in Google's Maven
+  // (maven-metadata.xml <release>16.4.0</release>, checked 2026-12). It brings
+  // play-services-base / -basement / -tasks transitively (GoogleApiAvailability,
+  // Task). Declared HERE, not in the app's build.gradle, so the dependency
+  // travels with the module.
+  implementation "com.google.android.gms:play-services-auth-blockstore:16.4.0"
+}

@@ -28,6 +28,8 @@ import {
   RecoveryOverwriteError,
 } from '../identity/recovery';
 import { setupMasterKey, getMasterKey } from '../crypto/index';
+import { afterFamilyKeyRecovered } from '../identity/postRecovery';
+import { confirmKeyReplacement } from './confirmKeyReplacement';
 import { updateSettings } from '../config/settings';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/deepLinks';
@@ -66,23 +68,7 @@ export default function RecoveryScreen({ navigation, route }: Props) {
         return await recoverFromPhrase(trimmed, { allowOverwrite });
       } catch (err) {
         if (err instanceof RecoveryOverwriteError && !allowOverwrite) {
-          const confirmed = await new Promise<boolean>((resolve) => {
-            Alert.alert(
-              'Replace this device\u2019s key?',
-              err.message,
-              [
-                { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
-                { text: 'Replace', style: 'destructive', onPress: () => resolve(true) },
-              ],
-              // Without onDismiss, an Android dialog that is dismissed without
-              // a button press — which happens when the fragment was queued
-              // while the app was backgrounded and is later shown with the
-              // default cancelable=true — resolves nothing. The promise never
-              // settles, `finally` never runs, and the screen spins forever
-              // with no way out but restarting the app.
-              { cancelable: false, onDismiss: () => resolve(false) },
-            );
-          });
+          const confirmed = await confirmKeyReplacement(err.message);
           if (!confirmed) return null;
           return await recoverFromPhrase(trimmed, { allowOverwrite: true });
         }
@@ -173,10 +159,10 @@ export default function RecoveryScreen({ navigation, route }: Props) {
       }
 
       // Now that the key exists, hydrate/connect sync immediately (also runs
-      // on every app start; fire-and-forget here so recovery UX isn't blocked)
-      import('../sync/bootstrap')
-        .then(({ bootstrapSync }) => bootstrapSync())
-        .catch(() => {});
+      // on every app start) and back the restored family's words up to the
+      // phone's Apple / Google account. Both fire-and-forget so recovery UX
+      // isn't blocked; shared with Welcome's restore (identity/postRecovery).
+      afterFamilyKeyRecovered();
 
       // Success — the master key has been recovered
       Alert.alert(

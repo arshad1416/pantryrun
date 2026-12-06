@@ -32,6 +32,8 @@ import { themeColors } from '../components/groceryTheme';
 import { useFamilyInvite } from '../hooks/useFamilyInvite';
 import { useGoogleHomeLink, VOICE_ASSISTANT_LINKING_ENABLED } from '../hooks/useGoogleHomeLink';
 import { getFamilyId } from '../identity/family';
+import type { KeyBackupStatus } from '../identity/keyBackup';
+import { isFamilyKeyBackedUp } from '../navigation/shouldShowWelcome';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Family'>;
 
@@ -46,6 +48,38 @@ export default function FamilyScreen({ navigation }: Props) {
   const activeMemberId = useFamilyStore((s) => s.activeMemberId);
   const loadMembers = useFamilyStore((s) => s.loadMembers);
   const [inFamily, setInFamily] = useState<boolean | null>(null);
+
+  // Automatic backup of the family key to the phone's Apple / Google account.
+  const [backup, setBackup] = useState<KeyBackupStatus | null>(null);
+  useEffect(() => {
+    let alive = true;
+    let unsubscribe: (() => void) | undefined;
+    const refresh = async () => {
+      try {
+        const { getKeyBackupStatus } = await import('../identity/keyBackup');
+        const status = await getKeyBackupStatus();
+        if (alive) setBackup(status);
+      } catch {
+        if (alive) setBackup(null);
+      }
+    };
+    refresh();
+    import('../identity/keyBackup')
+      .then(({ onKeyBackupStatusChange }) => {
+        if (alive) unsubscribe = onKeyBackupStatusChange(refresh);
+      })
+      .catch(() => {});
+    const unsubscribeFocus = navigation.addListener('focus', refresh);
+    return () => {
+      alive = false;
+      unsubscribe?.();
+      unsubscribeFocus();
+    };
+  }, [navigation]);
+  const backedUp =
+    !!backup &&
+    backup.available &&
+    isFamilyKeyBackedUp({ backupEnabled: backup.enabled, savedAt: backup.savedAt });
 
   const invite = useFamilyInvite();
   const voice = useGoogleHomeLink();
@@ -278,18 +312,47 @@ export default function FamilyScreen({ navigation }: Props) {
         <View style={card}>
           <View style={styles.row}>
             <Text style={[...cardTitle, { marginBottom: 0 }]}>Keep your lists safe</Text>
-            <InfoButton helpKey="recoveryWords" />
+            <InfoButton
+              helpKey={
+                backedUp
+                  ? backup?.provider === 'google'
+                    ? 'keyBackupGoogle'
+                    : 'keyBackupApple'
+                  : 'recoveryWords'
+              }
+            />
           </View>
-          <Text style={[...body, { marginTop: 8 }]}>
-            Recovery words are 12 words that bring your lists back if you lose this phone. Write them on paper and keep them private.
-          </Text>
-          <TouchableOpacity
-            style={primaryBtn}
-            onPress={() => navigation.navigate('Recovery', { mode: 'show' })}
-            accessibilityRole="button"
-          >
-            <Text style={styles.btnText}>🔐 Show my recovery words</Text>
-          </TouchableOpacity>
+          {backedUp ? (
+            <>
+              <Text style={[styles.backedUp, { color: theme.text }]} accessibilityRole="text">
+                {`Backed up to your ${backup?.provider === 'google' ? 'Google account' : 'Apple account'} \u2713`}
+              </Text>
+              <Text style={body}>
+                {`On a new phone, sign in to the same ${backup?.provider === 'google' ? 'Google account' : 'Apple account'} and PantryRun will offer to bring your lists back.`}
+              </Text>
+              <TouchableOpacity
+                style={styles.linkBtn}
+                onPress={() => navigation.navigate('Recovery', { mode: 'show' })}
+                accessibilityRole="button"
+                accessibilityLabel="Show recovery words"
+              >
+                <Text style={[styles.linkText, { color: theme.primary }]}>Show recovery words</Text>
+              </TouchableOpacity>
+            </>
+          ) : (
+            <>
+              <Text style={[...body, { marginTop: 8 }]}>
+                Recovery words are 12 words that bring your lists back if you lose this phone. Write them on paper and keep them private.
+              </Text>
+              <TouchableOpacity
+                style={primaryBtn}
+                onPress={() => navigation.navigate('Recovery', { mode: 'show' })}
+                accessibilityRole="button"
+              >
+                <Text style={styles.btnText}>🔐 Show my recovery words</Text>
+              </TouchableOpacity>
+            </>
+          )}
         </View>
       </ScrollView>
 
@@ -335,6 +398,9 @@ const styles = StyleSheet.create({
   btnOutline: { backgroundColor: 'transparent', borderWidth: 1.5 },
   btnDisabled: { opacity: 0.5 },
   btnText: { color: '#fff', fontSize: 17, fontWeight: '700', textAlign: 'center' },
+  backedUp: { fontSize: 17, fontWeight: '700', marginTop: 8, marginBottom: 6 },
+  linkBtn: { minHeight: 48, justifyContent: 'center' },
+  linkText: { fontSize: 17, fontWeight: '700', textDecorationLine: 'underline' },
   qrBlock: { alignItems: 'stretch', marginTop: 4 },
   input: {
     minHeight: 52,

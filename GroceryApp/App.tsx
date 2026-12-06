@@ -218,6 +218,16 @@ function App() {
         }
         setInitialRoute(route);
 
+        // Automatic family-key backup to the phone's Apple / Google account.
+        // Fire-and-forget AFTER the Welcome decision: it never blocks startup,
+        // never throws, logs no secrets, and retries on the next launch. It
+        // saves when nothing is backed up yet (first run, and existing users
+        // on their first launch of this build) but never overwrites another
+        // family's copy — that may be the one Welcome is about to offer back.
+        import('./src/identity/keyBackup')
+          .then(({ reconcileFamilyKeyBackup }) => reconcileFamilyKeyBackup())
+          .catch(() => {});
+
         setScreens(screens);
         setReady(true);
       } catch (err) {

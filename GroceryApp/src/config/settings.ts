@@ -83,6 +83,11 @@ const DEFAULT_SETTINGS: AppSettings = {
   // Existing installs are unaffected — the migration reads the object loaded
   // from disk, which predates this default.
   recoveryPhraseWordlistReprompt: true,
+  // Automatic backup of the family key to the phone's own Apple / Google
+  // account is ON by default (owner decision). Existing installs get it too:
+  // the loaded object is merged over these defaults. Read it through
+  // isFamilyKeyBackupEnabled so an unset value also means on.
+  familyKeyBackupEnabled: true,
   poolUrl: '',
   theme: 'system',
   brandLearningEnabled: true,
@@ -295,6 +300,14 @@ export function getSettings(): AppSettings {
     throw new Error('Settings not initialized. Call initSettings() first.');
   }
   return { ...settingsCache };
+}
+
+/**
+ * Whether automatic family-key backup is on. Unset counts as on; only an
+ * explicit `false` (the user turned it off) disables it.
+ */
+export function isFamilyKeyBackupEnabled(settings: Pick<AppSettings, 'familyKeyBackupEnabled'>): boolean {
+  return settings.familyKeyBackupEnabled !== false;
 }
 
 /**

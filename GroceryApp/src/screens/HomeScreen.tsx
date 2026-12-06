@@ -38,7 +38,11 @@ import UndoToast from '../components/UndoToast';
 import GlassCard from '../components/GlassCard';
 import SearchBar from '../components/SearchBar';
 import { pickShopList } from '../navigation/pickShopList';
-import { isRecoveryPromptDeferred } from '../navigation/shouldShowWelcome';
+import {
+  isRecoveryPromptDeferred,
+  isFamilyKeyBackedUp,
+  shouldShowRecoveryBanner,
+} from '../navigation/shouldShowWelcome';
 import BottomTabBar, { useTabBarHeight, type TabName } from '../components/BottomTabBar';
 import { extractItems } from '../sync/yjs-adapter';
 import { formatItemMatches, searchLists } from '../utils/searchLists';
@@ -48,7 +52,7 @@ import { useGroceryStore } from '../state/useGroceryStore';
 import BarcodeScannerScreen from '../components/BarcodeScannerScreen';
 import { lookupProduct, submitNewProduct } from '../services/productLookup';
 import { fetchDealsForFSA, type FlippDealRow } from '../services/dealMatcher';
-import { getSettings } from '../config/settings';
+import { getSettings, isFamilyKeyBackupEnabled } from '../config/settings';
 import { ensureBarcodeLookupConsent } from '../services/barcodeConsent';
 import { createSubmitGate } from '../utils/itemEditDraft';
 import { isTursoReady } from '../services/tursoClient';
@@ -187,7 +191,15 @@ export default function HomeScreen({ navigation }: Props) {
   useEffect(() => {
     const refresh = async () => {
       try {
-        if (getSettings().recoveryPhraseAcknowledged) {
+        const settings = getSettings();
+        if (settings.recoveryPhraseAcknowledged) {
+          setShowRecoveryPrompt(false);
+          return;
+        }
+        // Backed up automatically to the phone's Apple / Google account: no
+        // banner at all. The words stay in Family and Settings → Security.
+        const backupEnabled = isFamilyKeyBackupEnabled(settings);
+        if (isFamilyKeyBackedUp({ backupEnabled, savedAt: settings.familyKeyBackupSavedAt })) {
           setShowRecoveryPrompt(false);
           return;
         }
@@ -200,25 +212,45 @@ export default function HomeScreen({ navigation }: Props) {
             return false;
           }
         });
-        if (
-          isRecoveryPromptDeferred({
-            welcomeCompletedAt: getSettings().welcomeCompletedAt,
-            hasAnyItem,
-            now: Date.now(),
-          })
-        ) {
+        const deferred = isRecoveryPromptDeferred({
+          welcomeCompletedAt: settings.welcomeCompletedAt,
+          hasAnyItem,
+          now: Date.now(),
+        });
+        if (deferred) {
           setShowRecoveryPrompt(false);
           return;
         }
         // Only prompt when there is actually a stored phrase to show.
         const { hasRecoveryPhrase } = await import('../identity/recovery');
-        setShowRecoveryPrompt(await hasRecoveryPhrase());
+        setShowRecoveryPrompt(
+          shouldShowRecoveryBanner({
+            backupEnabled,
+            savedAt: settings.familyKeyBackupSavedAt,
+            acknowledged: settings.recoveryPhraseAcknowledged,
+            deferred,
+            hasPhrase: await hasRecoveryPhrase(),
+          }),
+        );
       } catch {
         setShowRecoveryPrompt(false);
       }
     };
     refresh();
-    return navigation.addListener('focus', refresh);
+    // The launch-time backup reconcile can finish after Home is shown.
+    let unsubscribeBackup: (() => void) | undefined;
+    let alive = true;
+    import('../identity/keyBackup')
+      .then(({ onKeyBackupStatusChange }) => {
+        if (alive) unsubscribeBackup = onKeyBackupStatusChange(refresh);
+      })
+      .catch(() => {});
+    const unsubscribeFocus = navigation.addListener('focus', refresh);
+    return () => {
+      alive = false;
+      unsubscribeBackup?.();
+      unsubscribeFocus();
+    };
   }, [navigation]);
 
   const handleListPress = useCallback(

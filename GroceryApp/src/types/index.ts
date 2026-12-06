@@ -208,6 +208,19 @@ export interface AppSettings {
   hasCompletedWelcome?: boolean;
   /** When Welcome was finished (epoch ms); defers the recovery banner. */
   welcomeCompletedAt?: number;
+  /**
+   * Automatic backup of the family's recovery seed to the phone's own account
+   * (iCloud Keychain on iOS, Google Block Store on Android). Unset means ON:
+   * read it with isFamilyKeyBackupEnabled(), never as a bare truthiness check.
+   */
+  familyKeyBackupEnabled?: boolean;
+  /**
+   * When the current family's seed was last confirmed stored in the account
+   * backup with cloud sync (epoch ms). Unset = not protected by the backup
+   * (off, unavailable, failed, local-only, or a different family's copy is
+   * there), which keeps the recovery-words banner behaviour of old.
+   */
+  familyKeyBackupSavedAt?: number;
   /** Separate pool server URL for contribution transport isolation */
   poolUrl?: string;
 
