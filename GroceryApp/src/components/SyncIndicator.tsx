@@ -8,6 +8,11 @@ import type { SyncState } from '../types';
 import { useSyncStore, syncIndicatorStatus } from '../state/useSyncStore';
 import { useActiveTheme } from '../state/useThemeStore';
 import { themeColors } from './groceryTheme';
+import RiveStateView from './RiveStateView';
+import { SYNCED_RIVE, getRive, getSyncedSource, useReduceMotion } from './riveSupport';
+
+const SYNCED_ICON_SIZE = 20;
+const CONNECTED_GREEN = '#10B981';
 
 export default function SyncIndicator({listId}: {listId?: string}) {
   const connectionState = useSyncStore((s) => s.connectionState);
@@ -18,6 +23,7 @@ export default function SyncIndicator({listId}: {listId?: string}) {
   const recoveryPendingLists = useSyncStore((s) => s.recoveryPendingLists);
   const persistenceError = useSyncStore((s) => s.persistenceError);
   const storageRecoveryError = useSyncStore((s) => s.storageRecoveryError);
+  const reduceMotion = useReduceMotion();
   const activeTheme = useActiveTheme();
   const theme = activeTheme === 'dark' ? themeColors.dark : themeColors.light;
 
@@ -39,9 +45,27 @@ export default function SyncIndicator({listId}: {listId?: string}) {
       ? new Date(lastSyncedAt).toLocaleTimeString()
       : '';
 
+  // The healthy state ("Connected"; the text stays as syncIndicatorStatus
+  // words it) gets the Rive "Synced" artboard in place of the dot. Any other
+  // state, reduce motion, or Rive being unavailable keeps the plain dot.
+  const dot = <View style={[styles.syncDot, { backgroundColor: color }]} />;
+  const rive = reduceMotion || color !== CONNECTED_GREEN || syncState === 'error' ? null : getRive();
+  const source = rive ? getSyncedSource() : null;
+
   return (
     <View style={styles.syncIndicator}>
-      <View style={[styles.syncDot, { backgroundColor: color }]} />
+      {rive && source !== null ? (
+        <RiveStateView
+          rive={rive}
+          source={source}
+          artboardName={SYNCED_RIVE.artboardName}
+          stateMachineName={SYNCED_RIVE.stateMachineName}
+          size={SYNCED_ICON_SIZE}
+          fallback={dot}
+        />
+      ) : (
+        dot
+      )}
       <Text style={[styles.syncText, { color: theme.secondaryText }]}>
         {label}
         {timeLabel ? ` · ${timeLabel}` : ''}

@@ -59,6 +59,7 @@ import CategoryHeader from '../components/CategoryHeader';
 import GotItHeader from '../components/GotItHeader';
 import type { StoreTotal } from '../components/StoreTotalBar';
 import { themeColors } from '../components/groceryTheme';
+import { listRowPalette } from '../components/listRowTheme';
 import { useEntitlementStore } from '../config/entitlements';
 import PlusPaywall, { usePlusPriceLabel } from '../components/PlusPaywall';
 import { useBrandPreferenceStore, learnBrandPreference } from '../pricing/brand-preferences';
@@ -1199,7 +1200,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
   ).length;
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.bg }]}>
+    <View style={[styles.container, { backgroundColor: listRowPalette(activeTheme === 'dark').pageBg }]}>
       {/* Header */}
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Go back">

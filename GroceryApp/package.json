@@ -8,6 +8,7 @@
     "@nozbe/watermelondb": "^0.28.0",
     "@react-navigation/native": "^7.2.5",
     "@react-navigation/native-stack": "^7.16.0",
+    "@rive-app/react-native": "^0.5.20",
     "@sentry/react-native": "^8.14.0",
     "deprecated-react-native-prop-types": "^5.0.0",
     "expo": "~56.0.6",
