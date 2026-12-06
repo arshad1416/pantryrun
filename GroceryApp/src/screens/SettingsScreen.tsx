@@ -37,6 +37,7 @@ import {
 import { getDeviceId } from '../identity/device';
 import type { AppSettings, HostingTier, ConnectionStatus } from '../types';
 import InfoButton from '../components/InfoButton';
+import type { KeyBackupStatus } from '../identity/keyBackup';
 import type { SettingsHelpKey } from '../content/settingsHelp';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/deepLinks';
@@ -361,6 +362,115 @@ export default function SettingsScreen({ navigation }: Props) {
       setLoaded(true);
     })();
   }, []);
+
+  // Automatic family-key backup (Apple / Google account).
+  const [keyBackup, setKeyBackup] = useState<KeyBackupStatus | null>(null);
+  const [keyBackupBusy, setKeyBackupBusy] = useState(false);
+  const refreshKeyBackup = useCallback(async () => {
+    try {
+      const { getKeyBackupStatus } = await import('../identity/keyBackup');
+      setKeyBackup(await getKeyBackupStatus());
+    } catch {
+      setKeyBackup(null);
+    }
+  }, []);
+  useEffect(() => {
+    refreshKeyBackup();
+    let unsubscribe: (() => void) | undefined;
+    let alive = true;
+    import('../identity/keyBackup')
+      .then(({ onKeyBackupStatusChange }) => {
+        if (alive) unsubscribe = onKeyBackupStatusChange(refreshKeyBackup);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+      unsubscribe?.();
+    };
+  }, [refreshKeyBackup]);
+
+  const handleKeyBackupToggle = useCallback(
+    async (next: boolean) => {
+      if (keyBackupBusy) return;
+      const account = keyBackup?.provider === 'google' ? 'Google account' : 'Apple account';
+      if (next) {
+        setKeyBackupBusy(true);
+        try {
+          const updated = await updateSettings({ familyKeyBackupEnabled: true });
+          setSettingsState(updated);
+          const { backUpFamilyKey } = await import('../identity/keyBackup');
+          const outcome = await backUpFamilyKey();
+          if (outcome === 'saved-local-only') {
+            Alert.alert(
+              'Saved on this phone only',
+              `Your ${account} can only keep it once this phone has a screen lock. Until then, keep your recovery words safe.`,
+            );
+          } else if (outcome !== 'saved') {
+            Alert.alert(
+              'Not backed up yet',
+              'PantryRun will try again the next time it opens. Until then, keep your recovery words safe.',
+            );
+          }
+        } catch {
+          // backUpFamilyKey never throws; updateSettings failing leaves it off.
+        } finally {
+          setKeyBackupBusy(false);
+          refreshKeyBackup();
+        }
+        return;
+      }
+      Alert.alert(
+        'Turn off automatic backup?',
+        `This deletes the copy of your family's key from your ${account}. If you lose this phone, you will need your 12 recovery words to get your lists back.`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Turn Off',
+            style: 'destructive',
+            onPress: async () => {
+              setKeyBackupBusy(true);
+              try {
+                // Setting first, so nothing queued can save it again after
+                // the delete. The acknowledgement is reset because the
+                // words are now the only way back: the Home banner returns
+                // until they are confirmed saved again.
+                const updated = await updateSettings({
+                  familyKeyBackupEnabled: false,
+                  familyKeyBackupSavedAt: undefined,
+                  recoveryPhraseAcknowledged: false,
+                });
+                setSettingsState(updated);
+                const { clearFamilyKeyBackup } = await import('../identity/keyBackup');
+                try {
+                  await clearFamilyKeyBackup();
+                  Alert.alert(
+                    'Automatic backup is off',
+                    'The copy was deleted. Write down your recovery words now so you can get your lists back on a new phone.',
+                    [
+                      { text: 'Later', style: 'cancel' },
+                      { text: 'Show Words', onPress: () => navigation.navigate('Recovery', { mode: 'show' }) },
+                    ],
+                  );
+                } catch {
+                  Alert.alert(
+                    'Backup is off, copy not deleted yet',
+                    `PantryRun could not reach your ${account} to delete the copy. It will try again the next time it opens.`,
+                  );
+                }
+              } catch (err) {
+                console.error('[SettingsScreen:KeyBackupOff]', err);
+                Alert.alert('Could not turn off backup', 'Please try again.' + SUPPORT_HINT);
+              } finally {
+                setKeyBackupBusy(false);
+                refreshKeyBackup();
+              }
+            },
+          },
+        ],
+      );
+    },
+    [keyBackup, keyBackupBusy, navigation, refreshKeyBackup],
+  );
 
   // Update handler
   const handleUpdate = useCallback(async (partial: Partial<AppSettings>) => {
@@ -927,6 +1037,34 @@ export default function SettingsScreen({ navigation }: Props) {
           Manage your recovery phrase and key backup options.
         </Text>
 
+        {keyBackup && keyBackup.provider ? (
+          <>
+            <ToggleRow
+              label={
+                keyBackup.provider === 'google'
+                  ? 'Back up automatically to your Google account'
+                  : 'Back up automatically to your Apple account'
+              }
+              value={keyBackup.available && keyBackup.enabled}
+              onValueChange={handleKeyBackupToggle}
+              disabled={!keyBackup.available || keyBackupBusy}
+              info={keyBackup.provider === 'google' ? 'keyBackupGoogle' : 'keyBackupApple'}
+              theme={theme}
+            />
+            <Text style={[styles.privacyNote, { color: theme.secondaryText }]}>
+              {!keyBackup.available
+                ? keyBackup.provider === 'google'
+                  ? 'Not available on this phone (needs Google Play services). Use your recovery words below.'
+                  : 'Not available on this phone. Use your recovery words below.'
+                : !keyBackup.enabled
+                  ? 'Off. Your recovery words are the only way to get your lists back on a new phone.'
+                  : keyBackup.savedAt !== null
+                    ? `Backed up \u2713 ${new Date(keyBackup.savedAt).toLocaleDateString()}`
+                    : 'Not backed up yet. Keep your recovery words safe until it is.'}
+            </Text>
+          </>
+        ) : null}
+
         <WithInfo info="recoveryPhrase">
           <TouchableOpacity
             style={[styles.securityButton, { backgroundColor: theme.primary }]}
@@ -969,7 +1107,8 @@ export default function SettingsScreen({ navigation }: Props) {
             onPress={() => {
               Alert.alert(
                 'Leave Family',
-                'This unpairs the device: your family membership and relay enrollment are removed, and syncing stops.\n\n' +
+                'This unpairs the device: your family membership and relay enrollment are removed, syncing stops, ' +
+                  "and the automatic backup of your family's key in your Apple or Google account is deleted.\n\n" +
                   'Grocery data already on this device stays here (delete lists or uninstall the app to remove it). ' +
                   'Other family members keep their copies.',
                 [
@@ -985,6 +1124,23 @@ export default function SettingsScreen({ navigation }: Props) {
                         syncManager.disconnect();
                         await leaveFamily();
                         await clearRelayCredentials();
+                        // A family this device left must not be restorable
+                        // onto a new phone from the account backup.
+                        let backupCleared = true;
+                        try {
+                          const { clearFamilyKeyBackup } = await import('../identity/keyBackup');
+                          await clearFamilyKeyBackup();
+                        } catch {
+                          backupCleared = false;
+                        }
+                        refreshKeyBackup();
+                        if (!backupCleared) {
+                          Alert.alert(
+                            'Left Family',
+                            'This device is no longer paired, but the backup copy in your Apple or Google account could not be deleted. Turn off automatic backup in Settings → Security to try again.',
+                          );
+                          return;
+                        }
                         Alert.alert(
                           'Left Family',
                           'This device is no longer paired. You can join a family again anytime from the pairing screen.',
@@ -1230,7 +1386,7 @@ export default function SettingsScreen({ navigation }: Props) {
             onPress={() => {
               Alert.alert(
                 'Delete All Data?',
-                'This attempts to delete local grocery lists, settings, and encryption keys this install can address. Without your 12-word recovery phrase (or another family device), deleted data is UNRECOVERABLE — there is no account and no server-side reset. This does not erase copies on other family devices or your relay. Forgotten recovery or passkey entries may remain in secure storage.',
+                'This attempts to delete local grocery lists, settings, and encryption keys this install can address, and the automatic backup of your family\'s key in your Apple or Google account. Without your 12-word recovery phrase (or another family device), deleted data is UNRECOVERABLE — there is no account and no server-side reset. This does not erase copies on other family devices or your relay. Forgotten recovery or passkey entries may remain in secure storage.',
                 [
                   { text: 'Cancel', style: 'cancel' },
                   {

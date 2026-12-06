@@ -16,6 +16,7 @@ module.exports = {
   moduleNameMapper: {
     '^expo-secure-store$': '<rootDir>/__mocks__/expo-secure-store.ts',
     '^expo-notifications$': '<rootDir>/__mocks__/expo-notifications.ts',
+    '^expo-modules-core$': '<rootDir>/__mocks__/expo-modules-core.ts',
     '^@nozbe/watermelondb$': '<rootDir>/__mocks__/watermelondb.ts',
     '^@nozbe/watermelondb/(.*)$': '<rootDir>/__mocks__/watermelondb.ts',
     '\\.(png|jpg|jpeg|riv)$': '<rootDir>/__mocks__/file-stub.js',

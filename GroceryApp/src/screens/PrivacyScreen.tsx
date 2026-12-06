@@ -243,6 +243,13 @@ export default function PrivacyScreen({ navigation }: Props) {
         </Text>
       </Section>
 
+      {/* ── Automatic key backup ─────────────────────────────────────── */}
+      <Section title="Automatic key backup" theme={theme}>
+        <Text style={[styles.bodyText, { color: theme.secondaryText }]}>
+          So you can get your lists back on a new phone, PantryRun saves a locked copy of your family's recovery words to your phone's own account: iCloud Keychain on iPhone, Google's Block Store on Android. Apple and Google encrypt it end to end, and anyone signed in to that account on a new phone can use it to restore your lists. It never goes to PantryRun's servers. On Android it only leaves the phone when a screen lock is set. Turn it off in Settings → Advanced → Security; that deletes the copy, and you will then need your recovery words.
+        </Text>
+      </Section>
+
       {/* ── Permissions ─────────────────────────────────────────────── */}
       <Section title="Device Permissions" theme={theme}>
         <InfoRow

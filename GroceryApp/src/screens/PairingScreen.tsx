@@ -148,6 +148,14 @@ export default function PairingScreen({ navigation, route }: Props) {
         const inPersonKey = extractInPersonFamilyKey(payload);
         if (inPersonKey) {
           await setMasterKey(inPersonKey);
+          // The in-person QR carries the family's key but not its recovery
+          // words, so there is nothing new to back up — and the account
+          // backup still holds the family this device just left. Delete it so
+          // a new phone is not offered that abandoned family. Best effort:
+          // any device still in a family re-saves its own copy at launch.
+          import('../identity/keyBackup')
+            .then(({ clearFamilyKeyBackup }) => clearFamilyKeyBackup())
+            .catch(() => {});
           const { useSyncStore } = await import('../state/useSyncStore');
           useSyncStore.setState({ undecryptableLists: [], error: null });
           const { bootstrapSync } = await import('../sync/bootstrap');

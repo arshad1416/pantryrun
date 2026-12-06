@@ -1,0 +1,9 @@
+{
+  "name": "key-backup",
+  "version": "0.1.0",
+  "description": "Stores PantryRun's family recovery seed in the platform account backup (iCloud Keychain / Google Block Store).",
+  "main": "index.ts",
+  "types": "index.ts",
+  "license": "UNLICENSED",
+  "private": true
+}

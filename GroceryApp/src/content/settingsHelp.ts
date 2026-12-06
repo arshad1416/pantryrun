@@ -68,6 +68,14 @@ export const SETTINGS_HELP: Record<string, { title: string; body: string }> = {
     title: 'Recovery words',
     body: "Twelve words that unlock your family's lists on a new phone. Write them down and keep them private.",
   },
+  keyBackupApple: {
+    title: 'Back up to your Apple account',
+    body: 'Keeps a locked copy of the key to your lists in your Apple account. Anyone signed in to it on a new phone can restore them. PantryRun never sees it. Turning off deletes it; then you need your recovery words.',
+  },
+  keyBackupGoogle: {
+    title: 'Back up to your Google account',
+    body: 'Keeps a locked copy of the key to your lists in your Google account. Anyone signed in to it on a new phone can restore them. PantryRun never sees it. Turning off deletes it; then you need your recovery words.',
+  },
   recoveryWords: {
     title: 'Recovery words',
     body: "Twelve words that bring your lists back if you lose this phone. Write them on paper and keep them private. Nobody at PantryRun can reset them for you.",

@@ -2,6 +2,10 @@
  * Welcome: three short steps for a brand-new user: what PantryRun is, how
  * items get added, then start a family list or join one. Day one stays simple:
  * no server or security jargon.
+ *
+ * "Welcome back": when the phone's Apple / Google account holds an automatic
+ * backup of a family key (identity/keyBackup) and this device has no lists,
+ * Welcome first offers to restore that family instead of starting a new one.
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -28,7 +32,9 @@ import { useListStore } from '../state/useListStore';
 import { useFamilyStore } from '../state/useFamilyStore';
 import { listRowPalette } from '../components/listRowTheme';
 import { ITEM_ICONS } from '../data/itemIcons';
-import { updateSettings } from '../config/settings';
+import { getSettings, isFamilyKeyBackupEnabled, updateSettings } from '../config/settings';
+import type { FamilyKeyBackupPayload, KeyBackupProvider } from '../identity/keyBackup';
+import { findAccountBackupOffer, restoreFromAccountBackup } from './accountBackupRestore';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Welcome'>;
 
@@ -52,6 +58,32 @@ export default function WelcomeScreen({ navigation }: Props) {
   const [busy, setBusy] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
   const fade = useRef(new Animated.Value(0)).current;
+
+  // "Welcome back": a family key found in the phone's Apple / Google account.
+  const [restoreOffer, setRestoreOffer] = useState<FamilyKeyBackupPayload | null>(null);
+  const [provider, setProvider] = useState<KeyBackupProvider | null>(null);
+  // The user chose "Start fresh instead": their new family's key may now
+  // replace the backed-up one once it is saved.
+  const [declinedRestore, setDeclinedRestore] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const listCount = Object.values(useListStore.getState().lists).filter((l) => !l.isDeleted).length;
+        const offer = await findAccountBackupOffer(listCount);
+        if (alive && offer) {
+          setProvider(offer.provider);
+          setRestoreOffer(offer.payload);
+        }
+      } catch {
+        // No offer: the normal Welcome steps stay.
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -102,6 +134,12 @@ export default function WelcomeScreen({ navigation }: Props) {
         list = await store.createList(FIRST_LIST_NAME, familyId);
       }
       await complete();
+      // Back up the new family's key. After "Start fresh instead" this
+      // replaces the old family's copy (the user chose that); otherwise only
+      // the launch rules apply, which never overwrite a different family's copy.
+      import('../identity/keyBackup')
+        .then((kb) => (declinedRestore ? kb.backUpFamilyKey() : kb.reconcileFamilyKeyBackup()))
+        .catch(() => {});
       navigation.reset({
         index: 1,
         routes: [{ name: 'Home' }, { name: 'GroceryList', params: { listId: list.id } }],
@@ -110,7 +148,31 @@ export default function WelcomeScreen({ navigation }: Props) {
       Alert.alert('Could not start your list', err instanceof Error ? err.message : 'Please try again.');
       setBusy(false);
     }
-  }, [busy, complete, navigation]);
+  }, [busy, complete, navigation, declinedRestore]);
+
+  const handleRestore = useCallback(async () => {
+    if (busy || !restoreOffer) return;
+    setBusy(true);
+    try {
+      // Restores the key (same path as typed words), finishes Welcome, and
+      // runs the shared after-restore steps (sync + backup refresh).
+      const restored = await restoreFromAccountBackup(restoreOffer.phrase);
+      if (!restored) {
+        // Declined at the replace-key confirmation: not an error.
+        setBusy(false);
+        return;
+      }
+      Alert.alert(
+        'Welcome back',
+        "Your family's key is back on this phone, so your family's lists can be opened here again.",
+        [{ text: 'Continue', onPress: () => navigation.reset({ index: 0, routes: [{ name: 'Home' }] }) }],
+        { cancelable: false },
+      );
+    } catch (err) {
+      Alert.alert('Could not restore your lists', err instanceof Error ? err.message : 'Please try again.');
+      setBusy(false);
+    }
+  }, [busy, restoreOffer, navigation]);
 
   const handleJoin = useCallback(async () => {
     if (busy) return;
@@ -179,6 +241,68 @@ export default function WelcomeScreen({ navigation }: Props) {
       </Text>
     </View>,
   ];
+
+  if (restoreOffer && !declinedRestore) {
+    const account = provider === 'google' ? 'Google account' : provider === 'apple' ? 'Apple account' : 'phone account';
+    let backupOn = true;
+    try {
+      backupOn = isFamilyKeyBackupEnabled(getSettings());
+    } catch {
+      backupOn = true;
+    }
+    return (
+      <View style={[styles.root, { backgroundColor: p.pageBg, paddingTop: insets.top }]}>
+        <ScrollView contentContainerStyle={styles.pageContent} showsVerticalScrollIndicator={false}>
+          <View style={styles.pageBody}>
+            {circle('cloud-done-outline', 72)}
+            <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>
+              Welcome back
+            </Text>
+            <Text style={[styles.body, { color: p.secondaryText }]}>
+              {`We found your family's lists backed up to your ${account}. Restore them?`}
+            </Text>
+          </View>
+        </ScrollView>
+        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
+          <TouchableOpacity
+            style={[styles.primary, { backgroundColor: p.action, opacity: busy ? 0.6 : 1 }]}
+            onPress={handleRestore}
+            disabled={busy}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: busy }}
+            accessibilityLabel="Restore my lists"
+          >
+            <Text style={[styles.primaryText, { color: p.onAction }]}>Restore my lists</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.secondary, { borderColor: p.action, opacity: busy ? 0.6 : 1 }]}
+            onPress={() => setDeclinedRestore(true)}
+            disabled={busy}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: busy }}
+            accessibilityLabel="Start fresh instead"
+          >
+            <Text style={[styles.secondaryText, { color: p.action }]}>Start fresh instead</Text>
+          </TouchableOpacity>
+          {backupOn ? (
+            <Text style={[styles.note, { color: p.secondaryText }]}>
+              {`Starting fresh replaces this backup in your ${account} once your new family's key is backed up.`}
+            </Text>
+          ) : null}
+          <TouchableOpacity
+            style={styles.link}
+            onPress={handleJoin}
+            disabled={busy}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: busy }}
+            accessibilityLabel="Join a family"
+          >
+            <Text style={[styles.linkText, { color: p.action }]}>Join a family</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.root, { backgroundColor: p.pageBg, paddingTop: insets.top }]}>
@@ -340,4 +464,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   secondaryText: { fontSize: 19, fontWeight: '700', textAlign: 'center' },
+  note: { fontSize: 15, lineHeight: 22, textAlign: 'center' },
+  link: { minHeight: 48, justifyContent: 'center', alignItems: 'center' },
+  linkText: { fontSize: 17, fontWeight: '700', textDecorationLine: 'underline' },
 });

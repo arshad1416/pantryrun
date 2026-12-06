@@ -172,7 +172,12 @@ describe('recoveryPhraseAcknowledged flag posture', () => {
     );
   });
 
-  it('is written true in exactly one place: the explicit "I\'ve saved it" handler', () => {
+  // Two write sites since automatic account backup (owner decision): the
+  // explicit "I've saved it" handler, and Welcome's "Restore my lists"
+  // (screens/accountBackupRestore.ts) after
+  // a SUCCESSFUL restore from the Apple / Google account backup — the words
+  // are already safely stored there. Still never a dismiss/back path.
+  it('is written true only by explicit user actions: "I\'ve saved it" and a successful account-backup restore', () => {
     const files = [path.join(APP_ROOT, 'App.tsx'), ...walk(path.join(APP_ROOT, 'src'))];
     const writeSites: string[] = [];
     for (const file of files) {
@@ -182,7 +187,22 @@ describe('recoveryPhraseAcknowledged flag posture', () => {
         writeSites.push(path.relative(APP_ROOT, file));
       }
     }
-    expect(writeSites).toEqual(['src/screens/RecoveryScreen.tsx']);
+    expect(writeSites.sort()).toEqual([
+      'src/screens/RecoveryScreen.tsx',
+      'src/screens/accountBackupRestore.ts',
+    ]);
+
+    // Welcome's write lives in restoreFromAccountBackup, after the restore
+    // succeeded (the user tapped "Restore my lists").
+    const helper = read('src/screens/accountBackupRestore.ts');
+    const restoreStart = helper.indexOf('export async function restoreFromAccountBackup');
+    expect(restoreStart).toBeGreaterThan(-1);
+    const restoreBody = helper.slice(restoreStart);
+    const restoredAt = restoreBody.indexOf('await restoreFamilyKeyFromBackup(');
+    const ackAt = restoreBody.search(/recoveryPhraseAcknowledged:\s*true/);
+    expect(restoredAt).toBeGreaterThan(-1);
+    expect(ackAt).toBeGreaterThan(restoredAt);
+    expect(restoreBody.slice(restoredAt, ackAt)).toContain('if (!restored)');
 
     // …and that one write lives inside handleConfirmed, the handler behind
     // the "I've Stored It Safely" button — not in any dismiss/back path.

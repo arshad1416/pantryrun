@@ -106,6 +106,7 @@ describe('deleteAllLocalData()', () => {
     expect(result.completed).toEqual(
       expect.arrayContaining([
         'disconnect-sync',
+        'account-key-backup',
         'recovery-phrase',
         'passkeys',
         'master-key',

@@ -20,6 +20,10 @@
  *                                                  (identity/recovery.ts)
  *        groceryapp.device.{secret_key,public_key,id}  (identity/device.ts)
  *   5. In-memory zustand stores (lists, items, family, prices, sync state)
+ *   6. The automatic family-key backup in the phone's Apple / Google account
+ *      (identity/keyBackup — iCloud Keychain item / Block Store entry), so a
+ *      deleted family cannot be restored onto a new phone from it. Runs first,
+ *      and a refused delete is reported as a failed stage.
  *
  * HONEST LIMITATION (mirrored in the privacy policy): expo-secure-store has
  * no key-enumeration API, so recovery/passkey entries prefixed with a family
@@ -46,6 +50,7 @@ import { clearDeviceIdentity } from '../identity/device';
 import { clearRelayCredentials } from '../identity/enroll';
 import { clearPasskeyData } from '../identity/passkeys';
 import { clearSettings } from '../config/settings';
+import { clearFamilyKeyBackup } from '../identity/keyBackup';
 
 export interface WipeResult {
   /** Stages that completed. */
@@ -76,6 +81,11 @@ export async function deleteAllLocalData(): Promise<WipeResult> {
 
   // 1. Stop syncing so nothing re-persists while we wipe.
   await runStage('disconnect-sync', () => syncManager.disconnect(), result);
+
+  // 1b. The copy in the phone's Apple / Google account. Unconditional: it
+  //     holds this family's recovery words, which would otherwise rebuild the
+  //     master key on any phone signed in to that account.
+  await runStage('account-key-backup', () => clearFamilyKeyBackup(), result);
 
   // 2. Attempt known-key cleanup before clearing the identities used to locate it.
   //    clearRecoveryPhrase() and clearPasskeyData() must run BEFORE membership
