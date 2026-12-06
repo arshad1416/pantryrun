@@ -27,6 +27,7 @@ export type RootStackParamList = {
   Pairing: { token?: string } | undefined;
   Settings: undefined;
   Privacy: undefined;
+  Help: undefined;
   Recovery: { mode: 'show' | 'recover' } | undefined;
 };
 
