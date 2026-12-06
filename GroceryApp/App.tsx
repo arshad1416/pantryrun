@@ -96,9 +96,14 @@ function App() {
         // Load vector fonts dynamically
         const Font = await import('expo-font');
         const { Ionicons, Feather } = await import('@expo/vector-icons');
+        const nunito = await import('@expo-google-fonts/nunito');
         await Font.loadAsync({
           ...Ionicons.font,
           ...Feather.font,
+          Nunito_400Regular: nunito.Nunito_400Regular,
+          Nunito_600SemiBold: nunito.Nunito_600SemiBold,
+          Nunito_700Bold: nunito.Nunito_700Bold,
+          Nunito_800ExtraBold: nunito.Nunito_800ExtraBold,
         });
 
         // Init device identity

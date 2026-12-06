@@ -20,18 +20,17 @@ import {
   AccessibilityInfo,
   Alert,
   useWindowDimensions,
+  type ImageSourcePropType,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Ionicons } from '@expo/vector-icons';
+import { StatusBar } from 'expo-status-bar';
+import PantryRunLogo, { Sparkle } from '../components/PantryRunLogo';
 import type { RootStackParamList } from '../navigation/deepLinks';
-import { useActiveTheme } from '../state/useThemeStore';
 import { useListStore } from '../state/useListStore';
 import { useFamilyStore } from '../state/useFamilyStore';
-import { listRowPalette } from '../components/listRowTheme';
-import { ITEM_ICONS } from '../data/itemIcons';
 import { getSettings, isFamilyKeyBackupEnabled, updateSettings } from '../config/settings';
 import type { FamilyKeyBackupPayload, KeyBackupProvider } from '../identity/keyBackup';
 import { findAccountBackupOffer, restoreFromAccountBackup, restoreOutcomeCopy } from './accountBackupRestore';
@@ -41,17 +40,16 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Welcome'>;
 const STEP_COUNT = 3;
 const FIRST_LIST_NAME = 'This week';
 
-const HOW_TO_ADD: { icon: React.ComponentProps<typeof Ionicons>['name']; title: string; hint: string }[] = [
-  { icon: 'create-outline', title: 'Type it', hint: 'Tap the add bar and type what you need.' },
-  { icon: 'mic-outline', title: 'Say it out loud', hint: 'Tap the microphone and speak.' },
-  { icon: 'home-outline', title: 'Ask Google Home', hint: '“Hey Google, add milk to PantryRun.”' },
+// Illustration-led pages (900x678 warm storybook art on a cream background).
+const IMAGES: ImageSourcePropType[] = [
+  require('../../assets/welcome/family.jpg'),
+  require('../../assets/welcome/add.jpg'),
+  require('../../assets/welcome/shop.jpg'),
 ];
 
 export default function WelcomeScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const isDark = useActiveTheme() === 'dark';
-  const p = listRowPalette(isDark);
 
   const scrollRef = useRef<ScrollView>(null);
   const [step, setStep] = useState(0);
@@ -99,14 +97,6 @@ export default function WelcomeScreen({ navigation }: Props) {
       alive = false;
     };
   }, [fade]);
-
-  const goTo = useCallback(
-    (index: number) => {
-      scrollRef.current?.scrollTo({ x: index * width, animated: !reduceMotion });
-      setStep(index);
-    },
-    [width, reduceMotion],
-  );
 
   const onScrollEnd = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -189,61 +179,62 @@ export default function WelcomeScreen({ navigation }: Props) {
     }
   }, [busy, complete, navigation]);
 
-  const circle = (name: React.ComponentProps<typeof Ionicons>['name'], size: number, accent = false) => (
-    <View
-      style={[styles.circle, { backgroundColor: p.tileBg }]}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
-      <Ionicons name={name} size={size} color={accent ? p.savings : p.action} />
-    </View>
+  const pages = [
+    {
+      key: 'one',
+      image: IMAGES[0],
+      title: 'One list for the whole family',
+      body: 'Add from any phone or by voice. Everyone sees it instantly, and it stays private.',
+      sparkle: true,
+    },
+    {
+      key: 'two',
+      image: IMAGES[1],
+      title: 'Add things your way',
+      body: 'Type in the add bar, tap the mic and say it, or ask Google Home.',
+      sparkle: false,
+    },
+    {
+      key: 'three',
+      image: IMAGES[2],
+      title: 'Shop it together',
+      body: "Check things off in the store and everyone's list updates. PantryRun can plan the cheapest trip too.",
+      sparkle: false,
+    },
+  ];
+
+  const renderPage = (image: ImageSourcePropType, title: string, bodyText: string, sparkle: boolean) => (
+    <>
+      <Image source={image} style={styles.illustration} resizeMode="cover" accessibilityElementsHidden />
+      <View style={styles.textBlock}>
+        <Text accessibilityRole="header" style={styles.title}>
+          {title}
+          {sparkle ? (
+            <>
+              {' '}
+              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <Sparkle size={26} />
+              </View>
+            </>
+          ) : null}
+        </Text>
+        <Text style={styles.body}>{bodyText}</Text>
+      </View>
+    </>
   );
 
-  const pages = [
-    <View key="one" style={styles.pageBody}>
-      {circle('people', 72)}
-      <View style={styles.pictureRow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        {([ITEM_ICONS.milk, ITEM_ICONS.bread, ITEM_ICONS.eggs] as const).map((icon, i) => (
-          <View key={i} style={[styles.pictureTile, { backgroundColor: p.cardBg, borderColor: p.border }]}>
-            <Image source={icon.source} style={styles.picture} resizeMode="contain" />
-          </View>
-        ))}
+  const header = (showStep: boolean) => (
+    <View style={styles.topBar}>
+      <View style={styles.logoSlot}>
+        <PantryRunLogo />
       </View>
-      <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>
-        One list for the whole family
-      </Text>
-      <Text style={[styles.body, { color: p.secondaryText }]}>
-        Everyone in your family sees changes right away. Your lists are private and encrypted.
-      </Text>
-    </View>,
-    <View key="two" style={styles.pageBody}>
-      <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>
-        Add things the way you like
-      </Text>
-      <View style={styles.rows}>
-        {HOW_TO_ADD.map((row) => (
-          <View key={row.title} style={[styles.card, { backgroundColor: p.cardBg, borderColor: p.border }]}>
-            <View style={[styles.rowIcon, { backgroundColor: p.tileBg }]}>
-              <Ionicons name={row.icon} size={28} color={p.action} />
-            </View>
-            <View style={styles.rowText}>
-              <Text style={[styles.rowTitle, { color: p.text }]}>{row.title}</Text>
-              <Text style={[styles.body, styles.rowHint, { color: p.secondaryText }]}>{row.hint}</Text>
-            </View>
-          </View>
-        ))}
-      </View>
-    </View>,
-    <View key="three" style={styles.pageBody}>
-      {circle('basket', 72, true)}
-      <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>
-        Ready when you are
-      </Text>
-      <Text style={[styles.body, { color: p.secondaryText }]}>
-        Start a list for your family, or join one a family member already made.
-      </Text>
-    </View>,
-  ];
+      {showStep ? (
+        <View style={styles.pill} accessible accessibilityLiveRegion="polite">
+          <Text style={styles.pillText}>{`${step + 1} of ${STEP_COUNT}`}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
 
   if (restoreOffer && !declinedRestore) {
     const account = provider === 'google' ? 'Google account' : provider === 'apple' ? 'Apple account' : 'phone account';
@@ -254,41 +245,40 @@ export default function WelcomeScreen({ navigation }: Props) {
       backupOn = true;
     }
     return (
-      <View style={[styles.root, { backgroundColor: p.pageBg, paddingTop: insets.top }]}>
-        <ScrollView contentContainerStyle={styles.pageContent} showsVerticalScrollIndicator={false}>
-          <View style={styles.pageBody}>
-            {circle('cloud-done-outline', 72)}
-            <Text accessibilityRole="header" style={[styles.title, { color: p.text }]}>
-              Welcome back
-            </Text>
-            <Text style={[styles.body, { color: p.secondaryText }]}>
-              {`We found your family's lists backed up to your ${account}. Restore them?`}
-            </Text>
-          </View>
+      <View style={[styles.root, { paddingTop: insets.top }]}>
+        <StatusBar style="dark" />
+        {header(false)}
+        <ScrollView style={styles.flex} contentContainerStyle={styles.pageContent} showsVerticalScrollIndicator={false}>
+          {renderPage(
+            IMAGES[0],
+            'Welcome back',
+            `We found your family's lists backed up to your ${account}. Restore them?`,
+            false,
+          )}
         </ScrollView>
         <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
           <TouchableOpacity
-            style={[styles.primary, { backgroundColor: p.action, opacity: busy ? 0.6 : 1 }]}
+            style={[styles.primary, { opacity: busy ? 0.6 : 1 }]}
             onPress={handleRestore}
             disabled={busy}
             accessibilityRole="button"
             accessibilityState={{ disabled: busy }}
             accessibilityLabel="Restore my lists"
           >
-            <Text style={[styles.primaryText, { color: p.onAction }]}>Restore my lists</Text>
+            <Text style={styles.primaryText}>Restore my lists</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.secondary, { borderColor: p.action, opacity: busy ? 0.6 : 1 }]}
+            style={[styles.secondary, { opacity: busy ? 0.6 : 1 }]}
             onPress={() => setDeclinedRestore(true)}
             disabled={busy}
             accessibilityRole="button"
             accessibilityState={{ disabled: busy }}
             accessibilityLabel="Start fresh instead"
           >
-            <Text style={[styles.secondaryText, { color: p.action }]}>Start fresh instead</Text>
+            <Text style={styles.secondaryText}>Start fresh instead</Text>
           </TouchableOpacity>
           {backupOn ? (
-            <Text style={[styles.note, { color: p.secondaryText }]}>
+            <Text style={styles.note}>
               {`Starting fresh replaces this backup in your ${account} once your new family's key is backed up.`}
             </Text>
           ) : null}
@@ -300,7 +290,7 @@ export default function WelcomeScreen({ navigation }: Props) {
             accessibilityState={{ disabled: busy }}
             accessibilityLabel="Join a family"
           >
-            <Text style={[styles.linkText, { color: p.action }]}>Join a family</Text>
+            <Text style={styles.linkText}>Join a family</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -308,26 +298,9 @@ export default function WelcomeScreen({ navigation }: Props) {
   }
 
   return (
-    <View style={[styles.root, { backgroundColor: p.pageBg, paddingTop: insets.top }]}>
-      <View style={styles.topBar}>
-        <Text
-          style={[styles.stepText, { color: p.secondaryText }]}
-          accessibilityRole="text"
-          accessibilityLiveRegion="polite"
-        >
-          {`Step ${step + 1} of ${STEP_COUNT}`}
-        </Text>
-        {step < STEP_COUNT - 1 ? (
-          <TouchableOpacity
-            style={styles.skip}
-            onPress={() => goTo(STEP_COUNT - 1)}
-            accessibilityRole="button"
-            accessibilityLabel="Skip to the last step"
-          >
-            <Text style={[styles.skipText, { color: p.secondaryText }]}>Skip</Text>
-          </TouchableOpacity>
-        ) : null}
-      </View>
+    <View style={[styles.root, { paddingTop: insets.top }]}>
+      <StatusBar style="dark" />
+      {header(true)}
 
       <Animated.View style={[styles.flex, { opacity: fade }]}>
         <ScrollView
@@ -338,14 +311,14 @@ export default function WelcomeScreen({ navigation }: Props) {
           onMomentumScrollEnd={onScrollEnd}
           style={styles.flex}
         >
-          {pages.map((page, i) => (
+          {pages.map((page) => (
             <ScrollView
-              key={i}
+              key={page.key}
               style={{ width }}
               contentContainerStyle={styles.pageContent}
               showsVerticalScrollIndicator={false}
             >
-              {page}
+              {renderPage(page.image, page.title, page.body, page.sparkle)}
             </ScrollView>
           ))}
         </ScrollView>
@@ -356,118 +329,105 @@ export default function WelcomeScreen({ navigation }: Props) {
           {Array.from({ length: STEP_COUNT }, (_, i) => (
             <View
               key={i}
-              style={[
-                styles.dot,
-                i === step ? styles.dotActive : null,
-                { backgroundColor: i === step ? p.action : p.border },
-              ]}
+              style={[styles.dot, i === step ? styles.dotActive : null, i === step ? styles.dotOn : styles.dotOff]}
             />
           ))}
         </View>
 
-        {step < STEP_COUNT - 1 ? (
-          <TouchableOpacity
-            style={[styles.primary, { backgroundColor: p.action }]}
-            onPress={() => goTo(step + 1)}
-            accessibilityRole="button"
-            accessibilityLabel="Next"
-          >
-            <Text style={[styles.primaryText, { color: p.onAction }]}>Next</Text>
-          </TouchableOpacity>
-        ) : (
-          <>
-            <TouchableOpacity
-              style={[styles.primary, { backgroundColor: p.action, opacity: busy ? 0.6 : 1 }]}
-              onPress={handleStart}
-              disabled={busy}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: busy }}
-              accessibilityLabel="Start a family list"
-            >
-              <Text style={[styles.primaryText, { color: p.onAction }]}>Start a family list</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.secondary, { borderColor: p.action, opacity: busy ? 0.6 : 1 }]}
-              onPress={handleJoin}
-              disabled={busy}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: busy }}
-              accessibilityLabel="Join a family"
-            >
-              <Text style={[styles.secondaryText, { color: p.action }]}>Join a family</Text>
-            </TouchableOpacity>
-          </>
-        )}
+        <TouchableOpacity
+          style={[styles.primary, { opacity: busy ? 0.6 : 1 }]}
+          onPress={handleStart}
+          disabled={busy}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: busy }}
+          accessibilityLabel="Start a family list"
+        >
+          <Text style={styles.primaryText}>Start a family list</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.link, { opacity: busy ? 0.6 : 1 }]}
+          onPress={handleJoin}
+          disabled={busy}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: busy }}
+          accessibilityLabel="Join a family"
+        >
+          <Text style={styles.linkText}>I was invited — join a family</Text>
+        </TouchableOpacity>
       </View>
     </View>
   );
 }
 
+const GREEN = '#15803D';
+const DEEP_GREEN = '#14532D';
+const BODY = '#3F4A44';
+
 const styles = StyleSheet.create({
-  root: { flex: 1 },
+  root: { flex: 1, backgroundColor: '#FAF3EA' },
   flex: { flex: 1 },
   topBar: {
     minHeight: 56,
-    paddingHorizontal: 24,
+    paddingHorizontal: 20,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  stepText: { fontSize: 17, fontWeight: '600' },
-  skip: { minHeight: 48, minWidth: 48, justifyContent: 'center', alignItems: 'flex-end' },
-  skipText: { fontSize: 17, fontWeight: '600' },
-  pageContent: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 16 },
-  pageBody: { alignItems: 'center' },
-  circle: { width: 152, height: 152, borderRadius: 76, justifyContent: 'center', alignItems: 'center' },
-  pictureRow: { flexDirection: 'row', gap: 12, marginTop: 20 },
-  pictureTile: {
-    width: 80,
-    height: 80,
-    borderRadius: 20,
-    borderWidth: 1,
     justifyContent: 'center',
-    alignItems: 'center',
   },
-  picture: { width: 56, height: 56 },
-  title: { fontSize: 32, lineHeight: 40, fontWeight: '800', textAlign: 'center', marginTop: 28 },
-  body: { fontSize: 17, lineHeight: 26, textAlign: 'center', marginTop: 12 },
-  rows: { alignSelf: 'stretch', marginTop: 24, gap: 12 },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  logoSlot: { alignItems: 'center' },
+  pill: {
+    position: 'absolute',
+    right: 20,
+    backgroundColor: '#FDE3DD',
     borderRadius: 20,
-    borderWidth: 1,
-    padding: 16,
-    gap: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
   },
-  rowIcon: { width: 56, height: 56, borderRadius: 28, justifyContent: 'center', alignItems: 'center' },
-  rowText: { flex: 1 },
-  rowTitle: { fontSize: 19, fontWeight: '700' },
-  rowHint: { textAlign: 'left', marginTop: 4 },
-  footer: { paddingHorizontal: 24, paddingTop: 8, gap: 12 },
-  dots: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginBottom: 4 },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  dotActive: { width: 28 },
+  pillText: { fontFamily: 'Nunito_700Bold', fontSize: 15, color: '#C2410C' },
+  pageContent: { flexGrow: 1, paddingBottom: 8 },
+  illustration: { width: '100%', aspectRatio: 900 / 678 },
+  textBlock: { paddingHorizontal: 24, alignItems: 'center' },
+  title: {
+    fontFamily: 'Nunito_800ExtraBold',
+    fontSize: 36,
+    lineHeight: 42,
+    textAlign: 'center',
+    color: DEEP_GREEN,
+    marginTop: 12,
+  },
+  body: {
+    fontFamily: 'Nunito_400Regular',
+    fontSize: 18,
+    lineHeight: 26,
+    textAlign: 'center',
+    color: BODY,
+    marginTop: 12,
+  },
+  footer: { paddingHorizontal: 24, paddingTop: 8, gap: 8 },
+  dots: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginBottom: 8 },
+  dot: { width: 12, height: 12, borderRadius: 6 },
+  dotActive: { width: 24 },
+  dotOn: { backgroundColor: GREEN },
+  dotOff: { backgroundColor: '#E5DED3' },
   primary: {
     minHeight: 56,
-    borderRadius: 20,
+    borderRadius: 28,
+    backgroundColor: GREEN,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 24,
-    paddingVertical: 12,
   },
-  primaryText: { fontSize: 19, fontWeight: '700', textAlign: 'center' },
+  primaryText: { fontFamily: 'Nunito_800ExtraBold', fontSize: 20, color: '#FFFFFF', textAlign: 'center' },
   secondary: {
     minHeight: 56,
-    borderRadius: 20,
+    borderRadius: 28,
     borderWidth: 2,
+    borderColor: GREEN,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 24,
-    paddingVertical: 12,
   },
-  secondaryText: { fontSize: 19, fontWeight: '700', textAlign: 'center' },
-  note: { fontSize: 15, lineHeight: 22, textAlign: 'center' },
+  secondaryText: { fontFamily: 'Nunito_700Bold', fontSize: 18, color: GREEN, textAlign: 'center' },
+  note: { fontFamily: 'Nunito_400Regular', fontSize: 15, lineHeight: 22, textAlign: 'center', color: BODY },
   link: { minHeight: 48, justifyContent: 'center', alignItems: 'center' },
-  linkText: { fontSize: 17, fontWeight: '700', textDecorationLine: 'underline' },
+  linkText: { fontFamily: 'Nunito_700Bold', fontSize: 17, color: DEEP_GREEN, textAlign: 'center' },
 });
