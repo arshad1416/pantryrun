@@ -388,6 +388,12 @@ export function shelfPackage(row: ShelfPriceRow): { packageSize: number; unit: s
   const rawUnit = (row.package_unit ?? '').trim();
   if (typeof size === 'number' && size > 0 && rawUnit) {
     const unit = rawUnit.toLowerCase() === 'each' ? 'each' : measureUnit(rawUnit);
+    // "3x98.0 ea" is stored as 294 each (sheets) with pack_count 3 and
+    // per_unit_size 98: a shopper counts the 3 rolls, not the sheets.
+    if (unit === 'each' && typeof row.pack_count === 'number' && row.pack_count > 0
+      && typeof row.per_unit_size === 'number' && row.per_unit_size > 1) {
+      return { packageSize: row.pack_count, unit: 'each' };
+    }
     if (unit === 'each' || parseUnit(unit)) return { packageSize: size, unit };
   }
   return packageFromUnitField(row.unit) ?? packageFromName(row.name);

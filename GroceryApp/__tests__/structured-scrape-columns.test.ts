@@ -94,6 +94,19 @@ describe('shelf package size', () => {
       .toMatchObject({ packageSize: 2000, unit: 'ml', pricingBasis: 'package' });
   });
 
+  it('matches the rows the scraper writes (Hamilton No Frills, Dec 2026)', () => {
+    expect(shelfPr({ name: 'Paper Towels 3=6 Rolls, 3x98.0 ea', price: '8.00', price_real: 8, unit: '3x98.0 ea', pricing_basis: 'each', package_size: 294, package_unit: 'each', pack_count: 3, per_unit_size: 98, unit_rate: 8, unit_rate_unit: 'ea' }))
+      .toMatchObject({ packageSize: 3, unit: 'each', pricingBasis: 'package' });
+    expect(shelfPr({ name: 'Medium Ground Beef, 2 Pack, 900 g', price: '15.50', price_real: 15.5, unit: '900 g', pricing_basis: 'package', package_size: 900, package_unit: 'g', pack_count: 2, per_unit_size: 450, unit_rate: 1.72, unit_rate_unit: '100g' }))
+      .toMatchObject({ price: 15.5, packageSize: 900, unit: 'g', pricingBasis: 'package' });
+    expect(shelfPr({ name: 'Yellow Onion', price: '1.23', price_real: 1.23, unit: 'each', pricing_basis: 'weight', unit_rate: 4.39, unit_rate_unit: 'kg', avg_item_weight_g: 280 }))
+      .toMatchObject({ price: 4.39, unit: 'kg', pricingBasis: 'measure' });
+    expect(flyerPr({ merchant: 'No Frills', name: 'FLAMINGO TURKEYS, 3-9 kg', price: '1.44', price_real: 1.44, pre_price_text: 'only', post_price_text: 'lb', pricing_basis: 'weight' }))
+      .toMatchObject({ price: 1.44, unit: 'lb', pricingBasis: 'measure' });
+    expect(flyerPr({ merchant: 'Metro', name: 'IRRESISTIBLE HUMMUS AND DIPS', price: '7.0', price_real: 7, pre_price_text: '2 for', pricing_basis: 'multi' })!.multiBuy)
+      .toEqual({ groupSize: 2, groupPrice: 7, requiresFullGroup: false });
+  });
+
   it('falls back to the product name', () => {
     expect(shelfPr({ name: 'Lactantia Milk 2 L', unit: 'each' })).toMatchObject({ packageSize: 2, unit: 'L' });
   });
