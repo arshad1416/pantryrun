@@ -24,11 +24,20 @@ const RATE_LIMIT_PER_MIN = 30;
 const FSA_RE = /^[A-Z]\d[A-Z]$/;
 
 /** Columns the app may see, per table. Anything else the scraper adds stays put. */
-const DEAL_COLUMNS = ['merchant', 'name', 'price', 'price_real', 'image_url', 'valid_from', 'valid_to'];
+const DEAL_COLUMNS = [
+  'merchant', 'name', 'brand', 'price', 'price_real', 'image_url', 'valid_from', 'valid_to',
+  // Dec 2026 scraper columns; older databases simply don't have them.
+  'pre_price_text', 'post_price_text', 'sale_story', 'original_price', 'description',
+  'merchant_category', 'pricing_basis',
+];
 const SHELF_COLUMNS = [
   'store_id', 'store_name', 'name', 'name_clean', 'price', 'price_real',
   'unit_price', 'unit_price_real', 'unit', 'image_url', 'brand', 'category',
   'is_on_sale', 'sale_price', 'was_price', 'scraped_at',
+  // Dec 2026 scraper columns; older databases simply don't have them, and the
+  // SQL never names them, so the relay works before and after the migration.
+  'pricing_basis', 'package_size', 'package_unit', 'pack_count', 'per_unit_size',
+  'unit_rate', 'unit_rate_unit', 'avg_item_weight_g', 'product_code', 'category_path',
 ];
 
 /**

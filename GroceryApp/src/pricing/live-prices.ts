@@ -18,9 +18,12 @@
  *  - Shelf prices are scraped (tier 'scraping'), so eligibility.ts treats
  *    them as usable but never "verified". Branch, channel and stock are not
  *    claimed.
- *  - Package size is read from the product name ("Milk 4 L", "6 x 355 mL",
- *    "12 Pack"); with no size the offer is one package of unknown content
- *    (unit 'pkg'), never a per-each price.
+ *  - Package size and pricing basis come from the scraper's structured
+ *    columns when it sends them (package_size, pricing_basis, unit_rate),
+ *    then from its `unit` text ("454 g", "each" with "$4.39/kg"), then from
+ *    the product name ("Milk 4 L", "6 x 355 mL", "12 Pack"). With no size the
+ *    offer is one package of unknown content (unit 'pkg'), never a per-each
+ *    price.
  */
 
 import type { PriceResult, SaleInfo, ConfidenceLevel } from './types';
@@ -41,6 +44,14 @@ export interface FlyerDealRow {
   image_url: string | null;
   valid_from?: string | null;
   valid_to: string;
+  // Structured columns (scraper release of Dec 2026); absent on older rows.
+  pre_price_text?: string | null;
+  post_price_text?: string | null;
+  sale_story?: string | null;
+  original_price?: number | null;
+  description?: string | null;
+  merchant_category?: string | null;
+  pricing_basis?: string | null;
 }
 
 export interface ShelfPriceRow {
@@ -60,6 +71,17 @@ export interface ShelfPriceRow {
   sale_price?: number | null;
   was_price?: number | null;
   scraped_at: string;
+  // Structured columns (scraper release of Dec 2026); absent on older rows.
+  pricing_basis?: string | null;
+  package_size?: number | null;
+  package_unit?: string | null;
+  pack_count?: number | null;
+  per_unit_size?: number | null;
+  unit_rate?: number | null;
+  unit_rate_unit?: string | null;
+  avg_item_weight_g?: number | null;
+  product_code?: string | null;
+  category_path?: string | null;
 }
 
 interface PricesPayload<T> {
@@ -323,6 +345,96 @@ export function packageFromName(name: string): { packageSize: number; unit: stri
 /** Unit of an offer whose contents are unknown: one package, never "each". */
 export const UNKNOWN_PACKAGE_UNIT = 'pkg';
 
+// ─── Size and basis from the scraper's own columns ──────────────────────────
+
+const UNIT_FIELD_MULTI_RE = /^\s*(\d+)\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l|lb|lbs|oz|ea|each|ct)\s*$/i;
+const UNIT_FIELD_SIZE_RE = /^\s*(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l|lb|lbs|oz|ct|count|pk|pack|ea)\s*$/i;
+
+/**
+ * The scraper's `unit` text is usually the package's total contents:
+ * "454 g", "2 l", "5x48.0 g" (multipack, 240 g in all), "12 ct", or
+ * "3x98.0 ea" (3 rolls of 98 sheets: 3 each). "each" says nothing about size.
+ */
+export function packageFromUnitField(unit: string | null | undefined): { packageSize: number; unit: string } | null {
+  const text = (unit ?? '').trim();
+  if (!text) return null;
+  const multi = text.match(UNIT_FIELD_MULTI_RE);
+  if (multi) {
+    const count = parseInt(multi[1], 10);
+    const size = parseFloat(multi[2].replace(',', '.'));
+    const u = multi[3].toLowerCase();
+    if (!(count > 0)) return null;
+    if (u === 'ea' || u === 'each' || u === 'ct') return { packageSize: count, unit: 'each' };
+    const mu = measureUnit(u);
+    return size > 0 && parseUnit(mu) ? { packageSize: +(count * size).toFixed(3), unit: mu } : null;
+  }
+  const one = text.match(UNIT_FIELD_SIZE_RE);
+  if (!one) return null;
+  const size = parseFloat(one[1].replace(',', '.'));
+  const u = one[2].toLowerCase();
+  if (!(size > 0)) return null;
+  if (['ct', 'count', 'pk', 'pack', 'ea'].includes(u)) return { packageSize: size, unit: 'each' };
+  const mu = measureUnit(u);
+  return parseUnit(mu) ? { packageSize: size, unit: mu } : null;
+}
+
+/**
+ * A shelf row's package: the structured package_size first, then the `unit`
+ * text (which already holds the total, so "Ground Beef, 2 Pack, 900 g" is
+ * 900 g, not 1.8 kg), then the product name.
+ */
+export function shelfPackage(row: ShelfPriceRow): { packageSize: number; unit: string } | null {
+  const size = row.package_size;
+  const rawUnit = (row.package_unit ?? '').trim();
+  if (typeof size === 'number' && size > 0 && rawUnit) {
+    const unit = rawUnit.toLowerCase() === 'each' ? 'each' : measureUnit(rawUnit);
+    if (unit === 'each' || parseUnit(unit)) return { packageSize: size, unit };
+  }
+  return packageFromUnitField(row.unit) ?? packageFromName(row.name);
+}
+
+/** "$4.39/kg", "1.99 /lb", "$0.44/100g" → a per-kg or per-lb rate */
+export function rateFromText(text: string | null | undefined): { rate: number; unit: 'kg' | 'lb' } | null {
+  const m = (text ?? '').match(/(\d+(?:[.,]\d+)?)\s*\/\s*(kg|lb|100\s*g)\b/i);
+  if (!m) return null;
+  const n = parseFloat(m[1].replace(',', '.'));
+  if (!(n > 0)) return null;
+  const u = m[2].toLowerCase().replace(/\s+/g, '');
+  return u === '100g' ? { rate: +(n * 10).toFixed(2), unit: 'kg' } : { rate: n, unit: u as 'kg' | 'lb' };
+}
+
+/**
+ * Is this shelf row sold by weight, and at what rate? The scraper's
+ * pricing_basis/unit_rate when present; else a bare "kg"/"lb" unit; else the
+ * common Loblaw shape: unit "each" with a "$x/kg" unit price (loose onions,
+ * apples, chicken), where `price` is only an estimate for one piece.
+ */
+export function shelfWeighedRate(row: ShelfPriceRow): { rate: number; unit: 'kg' | 'lb' } | null {
+  if (row.pricing_basis === 'weight' && typeof row.unit_rate === 'number' && row.unit_rate > 0) {
+    const u = (row.unit_rate_unit ?? '').toLowerCase().replace(/\s+/g, '');
+    if (u === 'kg' || u === 'lb') return { rate: row.unit_rate, unit: u };
+    if (u === '100g') return { rate: +(row.unit_rate * 10).toFixed(2), unit: 'kg' };
+  }
+  if (row.pricing_basis && row.pricing_basis !== 'weight') return null;
+  const scrapedUnit = (row.unit ?? '').trim().toLowerCase();
+  if ((scrapedUnit === 'kg' || scrapedUnit === 'lb') && typeof row.unit_price_real === 'number' && row.unit_price_real > 0) {
+    return { rate: row.unit_price_real, unit: scrapedUnit };
+  }
+  if (scrapedUnit === 'each' || row.pricing_basis === 'weight') return rateFromText(row.unit_price);
+  return null;
+}
+
+/** Flyer merchants that are not places to buy groceries (a product magazine, a restaurant). */
+export const NON_GROCERY_MERCHANTS = new Set(["president's choice", 'subway']);
+const GROCERY_CATEGORY_RE = /grocer|supermarket|food|pharmac|drug|warehouse|bulk/i;
+
+export function isGroceryMerchant(row: Pick<FlyerDealRow, 'merchant' | 'merchant_category'>): boolean {
+  const name = (row.merchant ?? '').trim().toLowerCase().replace(/[’‘`]/g, "'");
+  if (NON_GROCERY_MERCHANTS.has(name)) return false;
+  const cat = (row.merchant_category ?? '').trim();
+  return !cat || GROCERY_CATEGORY_RE.test(cat);
+}
+
 // ─── Dates ──────────────────────────────────────────────────────────────────
 
 /** A date-only value stays a date; anything with a time becomes an instant. */
@@ -381,20 +493,44 @@ function perMeasureUnit(price: string): string | null {
 }
 
 export function flyerDealToPriceResult(row: FlyerDealRow, snap: Snapshot<FlyerDealRow>): PriceResult | null {
-  const multiBuy = parseMultiBuy(row.price ?? '');
-  const price = multiBuy ? multiBuy.groupPrice / multiBuy.groupSize : row.price_real ?? parseFloat(row.price);
-  if (!(typeof price === 'number' && price > 0)) return null;
+  if (!isGroceryMerchant(row)) return null;
+  const pre = (row.pre_price_text ?? '').trim();
+  const post = (row.post_price_text ?? '').trim();
+  const priceText = (row.price ?? '').trim();
+  const multiBuy = parseMultiBuy(pre ? `${pre}${priceText}` : priceText) ?? parseMultiBuy(priceText);
+  const base = row.price_real ?? parseFloat(priceText);
+  if (!multiBuy && !(typeof base === 'number' && base > 0)) return null;
+
+  // "/lb", "/kg", "/100 g" after the price; older rows only had it in `price`.
+  const postUnit = post.match(/^\/?\s*(kg|lb|100\s*g)\b/i)?.[1]?.toLowerCase().replace(/\s+/g, '') ?? null;
+  const legacyUnit = perMeasureUnit(priceText);
+  const measure: string | null = postUnit === '100g' ? 'kg' : postUnit ?? legacyUnit;
+  const perHundredGrams = postUnit === '100g';
+  let price = multiBuy ? multiBuy.groupPrice / multiBuy.groupSize : (base as number);
+  if (perHundredGrams) price = +(price * 10).toFixed(2);
+  if (!(price > 0)) return null;
 
   const from = offerBoundary(row.valid_from);
   const to = offerBoundary(row.valid_to);
-  const measure = perMeasureUnit(row.price ?? '');
-  const pkg = measure ? null : packageFromName(row.name);
+  const pkg = measure ? null : packageFromName(row.name) ?? (row.description ? packageFromName(row.description) : null);
+
+  const regular = typeof row.original_price === 'number' && !measure && !multiBuy ? row.original_price : null;
+  const saleInfo: SaleInfo | null = regular && regular > price
+    ? {
+        isOnSale: true,
+        salePrice: price,
+        regularPrice: regular,
+        saleEndDate: null,
+        unitPriceVsRegular: price - regular,
+        savingsPercent: Math.round(((regular - price) / regular) * 100),
+      }
+    : null;
 
   return {
     price,
     unitPrice: price,
     unit: measure ?? pkg?.unit ?? UNKNOWN_PACKAGE_UNIT,
-    saleInfo: null,
+    saleInfo,
     source: {
       adapterId: 'flipp-deals',
       tier: 'flyer',
@@ -446,16 +582,15 @@ export function shelfPriceToPriceResult(
     };
   }
 
-  // Package from the name; otherwise a per-kg / per-lb shelf rate, when the
-  // scraper says so; otherwise one package of unknown content.
-  const pkg = packageFromName(row.name);
-  const scrapedUnit = (row.unit ?? '').trim().toLowerCase();
-  const weighed = !pkg && (scrapedUnit === 'kg' || scrapedUnit === 'lb') && typeof row.unit_price_real === 'number' && row.unit_price_real > 0;
+  // Sold by weight → the per-kg / per-lb rate; otherwise the package from
+  // the scraper's columns or the name; otherwise one package of unknown content.
+  const weighed = shelfWeighedRate(row);
+  const pkg = weighed ? null : shelfPackage(row);
 
   return {
-    price: weighed ? (row.unit_price_real as number) : price,
-    unitPrice: row.unit_price_real ?? price,
-    unit: weighed ? scrapedUnit : pkg?.unit ?? UNKNOWN_PACKAGE_UNIT,
+    price: weighed ? weighed.rate : price,
+    unitPrice: weighed ? weighed.rate : row.unit_price_real ?? price,
+    unit: weighed ? weighed.unit : pkg?.unit ?? UNKNOWN_PACKAGE_UNIT,
     saleInfo,
     source: {
       adapterId: 'store-prices',
@@ -547,6 +682,8 @@ export function findCandidateRows<T>(
   nameOf: (row: T) => string,
   priceOf: (row: T) => number | null,
   timeOf: (row: T) => number = () => 0,
+  /** Which rows are the same product; the name unless the feed knows better (product codes). */
+  keyOf: (row: T) => string = (row) => nameOf(row).trim().toLowerCase(),
 ): T[] {
   const query = extractKeywords(itemName);
   if (query.length === 0) return [];
@@ -562,7 +699,7 @@ export function findCandidateRows<T>(
   const seen = new Set<string>();
   const out: T[] = [];
   for (const s of scored) {
-    const key = nameOf(s.row).trim().toLowerCase();
+    const key = keyOf(s.row);
     if (seen.has(key)) continue; // same product: the newest listing already won
     seen.add(key);
     out.push(s.row);
