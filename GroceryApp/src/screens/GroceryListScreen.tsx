@@ -21,7 +21,6 @@ import {
   FlatList,
   Image,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useIsFocused } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -54,6 +53,8 @@ import { fetchDealsForFSA, matchListItems, type FlippDealRow, type DealMatch } f
 
 // Extracted components
 import SyncIndicator from '../components/SyncIndicator';
+import ScreenHeader from '../components/ScreenHeader';
+import MemberAvatars from '../components/MemberAvatars';
 import ItemRow from '../components/ItemRow';
 import CategoryHeader from '../components/CategoryHeader';
 import GotItHeader from '../components/GotItHeader';
@@ -69,6 +70,7 @@ import SearchBar from '../components/SearchBar';
 import CategoryPill from '../components/CategoryPill';
 import StoreCard from '../components/StoreCard';
 import BottomTabBar, { useTabBarHeight, type TabName } from '../components/BottomTabBar';
+import { fonts } from '../components/typography';
 
 /**
  * Trip Optimizer (StopOptimizer → TripPlanSheet) is the paid tier's hero
@@ -101,7 +103,6 @@ type ToastUndoAction =
 
 export default function GroceryListScreen({ route, navigation }: Props) {
   const { listId, initialTab } = route.params;
-  const insets = useSafeAreaInsets();
   const isFocused = useIsFocused();
 
   const themeMode = useThemeStore((s) => s.themeMode);
@@ -1086,8 +1087,8 @@ export default function GroceryListScreen({ route, navigation }: Props) {
     return (
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
         <View style={{ paddingHorizontal: 20, paddingVertical: 12 }}>
-          <Text style={{ fontSize: 13, color: theme.secondaryText }}>
-            Matched flyer deals for your shopping list items (FSA: <Text style={{ color: theme.primary, fontWeight: 'bold' }}>{fsa}</Text>)
+          <Text style={{ fontFamily: fonts.regular, fontSize: 13, color: theme.secondaryText }}>
+            Matched flyer deals for your shopping list items (FSA: <Text style={{ color: theme.primary, fontFamily: fonts.bold }}>{fsa}</Text>)
           </Text>
           {!isPlus && (
             <TouchableOpacity
@@ -1112,7 +1113,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
           const hiddenCount = allMatches.length - matches.length;
           return (
             <View key={item.id} style={{ marginHorizontal: 16, marginVertical: 8 }}>
-              <Text style={{ fontSize: 16, fontWeight: 'bold', color: theme.text, marginBottom: 8, marginLeft: 4 }}>
+              <Text style={{ fontSize: 16, fontFamily: fonts.bold, color: theme.text, marginBottom: 8, marginLeft: 4 }}>
                 {item.name}
               </Text>
               
@@ -1146,7 +1147,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
                         {deal.price}
                       </Text>
                       {deal.validTo && (
-                        <Text style={{ fontSize: 9, color: theme.secondaryText, marginTop: 2 }}>
+                        <Text style={{ fontFamily: fonts.regular, fontSize: 9, color: theme.secondaryText, marginTop: 2 }}>
                           Ends {new Date(deal.validTo).toLocaleDateString()}
                         </Text>
                       )}
@@ -1169,10 +1170,10 @@ export default function GroceryListScreen({ route, navigation }: Props) {
                     activeOpacity={0.75}
                   >
                     <Ionicons name="lock-closed" size={18} color={isDark ? '#FFC107' : '#B28704'} />
-                    <Text style={{ fontSize: 12, fontWeight: '700', color: isDark ? '#FFC107' : '#B28704', marginTop: 6, textAlign: 'center' }}>
+                    <Text style={{ fontSize: 12, fontFamily: fonts.bold, color: isDark ? '#FFC107' : '#B28704', marginTop: 6, textAlign: 'center' }}>
                       +{hiddenCount} more store{hiddenCount === 1 ? '' : 's'}
                     </Text>
-                    <Text style={{ fontSize: 10, color: theme.secondaryText, marginTop: 2 }}>
+                    <Text style={{ fontFamily: fonts.regular, fontSize: 10, color: theme.secondaryText, marginTop: 2 }}>
                       PantryRun Plus
                     </Text>
                   </TouchableOpacity>
@@ -1202,44 +1203,34 @@ export default function GroceryListScreen({ route, navigation }: Props) {
   return (
     <View style={[styles.container, { backgroundColor: listRowPalette(activeTheme === 'dark').pageBg }]}>
       {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Go back">
-          <Ionicons name="chevron-back" size={24} color={theme.primary} />
-        </TouchableOpacity>
-        <Text style={[styles.title, { color: theme.text }]}>{listName}</Text>
-        <View style={styles.headerRight}>
+      <ScreenHeader
+        title={listName}
+        onBack={() => navigation.goBack()}
+        backLabel="All lists"
+        actions={[
+          ...(activeTab === 'lists'
+            ? [{
+                icon: 'search' as const,
+                label: 'Search groceries',
+                onPress: () => setSearchOpen((open) => !open),
+                active: searchOpen || !!searchQuery,
+                expanded: searchOpen,
+              }]
+            : []),
+          // Flyer scan requires BOTH the feature toggle and the AC-14 pricing
+          // opt-in — without the latter the registry returns no prices and a
+          // scan would appear to silently do nothing.
+          ...((getSettings().flyerScanEnabled ?? false)
+            ? [{ icon: 'camera-outline' as const, label: 'Scan a store flyer for prices', onPress: handleFlyerScanPress }]
+            : []),
+          { icon: 'settings-outline' as const, label: 'Settings', onPress: handleSettings },
+        ]}
+      >
+        <View style={styles.headerMeta}>
+          <MemberAvatars />
           <SyncIndicator listId={listId} />
-          {activeTab === 'lists' && (
-            <TouchableOpacity
-              onPress={() => setSearchOpen((open) => !open)}
-              style={styles.settingsBtn}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityLabel="Search groceries"
-              accessibilityState={{ expanded: searchOpen }}
-            >
-              <Ionicons name="search" size={22} color={searchOpen || searchQuery ? theme.primary : theme.text} />
-            </TouchableOpacity>
-          )}
-          {/* Flyer scan requires BOTH the feature toggle and the AC-14 pricing
-              opt-in — without the latter the registry returns no prices and a
-              scan would appear to silently do nothing. */}
-          {(getSettings().flyerScanEnabled ?? false) && (
-            <TouchableOpacity
-              onPress={handleFlyerScanPress}
-              style={styles.settingsBtn}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-              accessibilityLabel="Scan a store flyer for prices"
-            >
-              <Ionicons name="camera-outline" size={22} color={theme.text} />
-            </TouchableOpacity>
-          )}
-          <TouchableOpacity onPress={handleSettings} style={styles.settingsBtn} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Settings">
-            <Ionicons name="settings-outline" size={22} color={theme.text} />
-          </TouchableOpacity>
         </View>
-      </View>
+      </ScreenHeader>
 
       {activeTab === 'lists' ? (
         <>
@@ -1261,6 +1252,10 @@ export default function GroceryListScreen({ route, navigation }: Props) {
             const extraStoresCount = storeTotals.length > 0
               ? Math.max(0, storeTotals.length - visibleStoreTotals.length)
               : Math.max(0, availableStores.length - visibleAvailable.length);
+            const fullTotals = visibleStoreTotals.filter((st) => st.coveredCount > 0 && st.coveredCount === st.totalCount);
+            const cheapestStoreId = visibleStoreTotals.length >= 2 && fullTotals.length > 0
+              ? fullTotals.reduce((a, b) => (b.total < a.total ? b : a)).storeId
+              : null;
 
             return (
               <View style={styles.storeCardRow}>
@@ -1278,6 +1273,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
                       coveredCount={st.coveredCount}
                       totalCount={st.totalCount}
                       isSelected={selectedStoreId === st.storeId}
+                      isCheapest={st.storeId === cheapestStoreId}
                       onPress={() => {
                         if (selectedStoreId === st.storeId) {
                           setSelectedStoreId(null);
@@ -1315,8 +1311,9 @@ export default function GroceryListScreen({ route, navigation }: Props) {
                           marginVertical: 0,
                           paddingHorizontal: 14,
                           minWidth: 132,
+                          minHeight: 44,
                           justifyContent: 'center',
-                          borderRadius: 16,
+                          borderRadius: 22,
                           borderWidth: 1,
                           borderColor: isDark ? '#FFC107' : '#B28704',
                           backgroundColor: isDark ? 'rgba(255, 193, 7, 0.10)' : 'rgba(255, 179, 0, 0.12)',
@@ -1418,7 +1415,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
           {/* Find Prices button */}
           {!priceLoading && (
             <TouchableOpacity
-              style={[styles.findPricesBtn, { backgroundColor: isDark ? 'rgba(0, 230, 118, 0.08)' : 'rgba(124, 179, 66, 0.1)' }]}
+              style={[styles.findPricesBtn, { backgroundColor: theme.chipBg }]}
               onPress={handleRefreshPrices}
               activeOpacity={0.7}
             >
@@ -1441,8 +1438,8 @@ export default function GroceryListScreen({ route, navigation }: Props) {
               .filter(Boolean);
             return (
               <View style={[styles.priceSummaryBanner, {
-                backgroundColor: isDark ? 'rgba(255, 255, 255, 0.06)' : '#FFFFFF',
-                borderColor: isDark ? 'rgba(0, 230, 118, 0.15)' : 'rgba(0, 0, 0, 0.06)',
+                backgroundColor: theme.cardBg,
+                borderColor: theme.border,
               }]}>
                 <Text style={[styles.priceSummaryName, { color: theme.text }]}>
                   {priceSummaryItem.name}
@@ -1669,9 +1666,11 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     marginTop: 12,
+    fontFamily: fonts.regular,
     fontSize: 16,
   },
   errorText: {
+    fontFamily: fonts.regular,
     fontSize: 16,
     color: '#EF4444',
     marginTop: 12,
@@ -1687,32 +1686,14 @@ const styles = StyleSheet.create({
   retryText: {
     color: '#fff',
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingBottom: 8,
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    flex: 1,
-    marginLeft: 8,
-  },
-  backBtn: {
-    paddingRight: 4,
-    padding: 4,
-  },
-  headerRight: {
+  headerMeta: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-  },
-  settingsBtn: {
-    padding: 6,
+    flexWrap: 'wrap',
+    gap: 12,
+    marginTop: 4,
   },
   categoryPillContainer: {
     paddingVertical: 4,
@@ -1726,6 +1707,7 @@ const styles = StyleSheet.create({
   },
   storeCardScroll: {
     paddingHorizontal: 16,
+    alignItems: 'center',
   },
   listContent: {
     paddingBottom: 16,
@@ -1738,17 +1720,18 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 18,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     marginBottom: 4,
     textAlign: 'center',
   },
   emptySubtitle: {
+    fontFamily: fonts.regular,
     fontSize: 14,
     textAlign: 'center',
   },
   shopTitle: {
     fontSize: 20,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 8,
@@ -1766,7 +1749,7 @@ const styles = StyleSheet.create({
   },
   findPricesText: {
     fontSize: 13,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   livePriceBanner: {
     flexDirection: 'row',
@@ -1782,7 +1765,7 @@ const styles = StyleSheet.create({
   livePriceBannerText: {
     flex: 1,
     fontSize: 12,
-    fontWeight: '500',
+    fontFamily: fonts.semibold,
   },
   priceSummaryBanner: {
     flexDirection: 'row',
@@ -1796,10 +1779,11 @@ const styles = StyleSheet.create({
   },
   priceSummaryName: {
     fontSize: 14,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     marginRight: 10,
   },
   priceSummaryText: {
+    fontFamily: fonts.regular,
     fontSize: 13,
     flex: 1,
   },
@@ -1818,7 +1802,7 @@ const styles = StyleSheet.create({
   createBtnText: {
     color: '#fff',
     fontSize: 15,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   matchedDealCard: {
     width: 220,
@@ -1846,19 +1830,19 @@ const styles = StyleSheet.create({
   },
   matchedDealMerchant: {
     fontSize: 9,
-    fontWeight: 'bold',
+    fontFamily: fonts.bold,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 2,
   },
   matchedDealName: {
     fontSize: 12,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     lineHeight: 15,
   },
   matchedDealPrice: {
     fontSize: 13,
-    fontWeight: 'bold',
+    fontFamily: fonts.bold,
     marginTop: 2,
   },
 });

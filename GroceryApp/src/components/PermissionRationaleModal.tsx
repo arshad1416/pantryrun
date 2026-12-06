@@ -83,6 +83,7 @@ const PERMISSION_INFO: Record<PermissionType, PermissionInfo> = {
 // ─── Theme Colors ────────────────────────────────────────────────────────────
 
 import { themeColors } from './groceryTheme';
+import { fonts } from './typography';
 
 // ─── Component ───────────────────────────────────────────────────────────────
 
@@ -208,16 +209,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   icon: {
+    fontFamily: fonts.regular,
     fontSize: 48,
     marginBottom: 12,
   },
   title: {
     fontSize: 20,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     marginBottom: 8,
     textAlign: 'center',
   },
   reason: {
+    fontFamily: fonts.regular,
     fontSize: 14,
     lineHeight: 20,
     textAlign: 'center',
@@ -234,11 +237,12 @@ const styles = StyleSheet.create({
   },
   detailBullet: {
     fontSize: 14,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     marginRight: 8,
     marginTop: 1,
   },
   detailText: {
+    fontFamily: fonts.regular,
     fontSize: 13,
     lineHeight: 18,
     flex: 1,
@@ -251,6 +255,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   privacyNoteText: {
+    fontFamily: fonts.regular,
     fontSize: 12,
     lineHeight: 17,
     textAlign: 'center',
@@ -272,13 +277,14 @@ const styles = StyleSheet.create({
   allowButton: {},
   buttonText: {
     fontSize: 15,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   settingsLink: {
     marginTop: 12,
     paddingVertical: 4,
   },
   settingsLinkText: {
+    fontFamily: fonts.regular,
     fontSize: 12,
     textDecorationLine: 'underline',
   },

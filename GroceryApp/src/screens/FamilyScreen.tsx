@@ -17,13 +17,13 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../navigation/deepLinks';
 import { pickShopList } from '../navigation/pickShopList';
 import BottomTabBar, { type TabName } from '../components/BottomTabBar';
 import InfoButton from '../components/InfoButton';
+import ScreenHeader from '../components/ScreenHeader';
 import QRCode from '../components/QRCode';
 import { useActiveTheme } from '../state/useThemeStore';
 import { useFamilyStore } from '../state/useFamilyStore';
@@ -34,11 +34,11 @@ import { useGoogleHomeLink, VOICE_ASSISTANT_LINKING_ENABLED } from '../hooks/use
 import { getFamilyId } from '../identity/family';
 import type { KeyBackupStatus } from '../identity/keyBackup';
 import { isFamilyKeyBackedUp } from '../navigation/shouldShowWelcome';
+import { fonts } from '../components/typography';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Family'>;
 
 export default function FamilyScreen({ navigation }: Props) {
-  const insets = useSafeAreaInsets();
   const activeTheme = useActiveTheme();
   const isDark = activeTheme === 'dark';
   const theme = isDark ? themeColors.dark : themeColors.light;
@@ -131,17 +131,10 @@ export default function FamilyScreen({ navigation }: Props) {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.bg }]}>
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <Text style={[styles.title, { color: theme.text }]}>Family</Text>
-        <TouchableOpacity
-          onPress={() => navigation.navigate('Settings')}
-          style={[styles.iconBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#F5F0E8' }]}
-          accessibilityRole="button"
-          accessibilityLabel="Settings"
-        >
-          <Ionicons name="settings-outline" size={22} color={theme.text} />
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader
+        title="Family"
+        actions={[{ icon: 'settings-outline', label: 'Settings', onPress: () => navigation.navigate('Settings') }]}
+      />
 
       <ScrollView contentContainerStyle={styles.content}>
         {/* ── Who's in ── */}
@@ -363,26 +356,11 @@ export default function FamilyScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingBottom: 8,
-  },
-  title: { fontSize: 28, fontWeight: '800' },
-  iconBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   content: { padding: 16, paddingBottom: 32, gap: 16 },
   card: { borderRadius: 20, borderWidth: 1, padding: 18 },
-  cardTitle: { fontSize: 20, fontWeight: '700', marginBottom: 8 },
-  body: { fontSize: 17, lineHeight: 24, marginBottom: 12 },
-  step: { fontSize: 17, fontWeight: '700', marginTop: 8, marginBottom: 6 },
+  cardTitle: { fontSize: 20, fontFamily: fonts.bold, marginBottom: 8 },
+  body: { fontFamily: fonts.regular, fontSize: 17, lineHeight: 24, marginBottom: 12 },
+  step: { fontSize: 17, fontFamily: fonts.bold, marginTop: 8, marginBottom: 6 },
   row: { flexDirection: 'row', alignItems: 'center' },
   flex: { flex: 1 },
   btn: {
@@ -397,16 +375,17 @@ const styles = StyleSheet.create({
   },
   btnOutline: { backgroundColor: 'transparent', borderWidth: 1.5 },
   btnDisabled: { opacity: 0.5 },
-  btnText: { color: '#fff', fontSize: 17, fontWeight: '700', textAlign: 'center' },
-  backedUp: { fontSize: 17, fontWeight: '700', marginTop: 8, marginBottom: 6 },
+  btnText: { color: '#fff', fontSize: 17, fontFamily: fonts.bold, textAlign: 'center' },
+  backedUp: { fontSize: 17, fontFamily: fonts.bold, marginTop: 8, marginBottom: 6 },
   linkBtn: { minHeight: 48, justifyContent: 'center' },
-  linkText: { fontSize: 17, fontWeight: '700', textDecorationLine: 'underline' },
+  linkText: { fontSize: 17, fontFamily: fonts.bold, textDecorationLine: 'underline' },
   qrBlock: { alignItems: 'stretch', marginTop: 4 },
   input: {
     minHeight: 52,
     borderWidth: 1,
     borderRadius: 14,
     paddingHorizontal: 14,
+    fontFamily: fonts.regular,
     fontSize: 17,
     marginBottom: 8,
   },
@@ -419,7 +398,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginRight: 12,
   },
-  avatarText: { color: '#fff', fontSize: 18, fontWeight: '700' },
-  memberName: { fontSize: 17, fontWeight: '600', flex: 1 },
-  thisPhone: { fontSize: 15, fontWeight: '600' },
+  avatarText: { color: '#fff', fontSize: 18, fontFamily: fonts.bold},
+  memberName: { fontSize: 17, fontFamily: fonts.semibold, flex: 1 },
+  thisPhone: { fontSize: 15, fontFamily: fonts.semibold},
 });

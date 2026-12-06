@@ -36,6 +36,7 @@ import {
   shouldClaimHorizontalSwipe,
   SWIPE_ACTION_THRESHOLD,
 } from './swipeGesture';
+import { fonts } from './typography';
 
 export interface ItemRowProps {
   item: GroceryItem;
@@ -507,7 +508,7 @@ const styles = StyleSheet.create({
   swipeActionLabel: {
     color: '#FFFFFF',
     fontSize: 14,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
   itemRow: {
     borderRadius: 20,
@@ -547,7 +548,7 @@ const styles = StyleSheet.create({
   },
   itemName: {
     fontSize: 17,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   itemNameChecked: {
     opacity: 0.7,
@@ -560,6 +561,7 @@ const styles = StyleSheet.create({
     borderRadius: 1,
   },
   itemNotes: {
+    fontFamily: fonts.regular,
     fontSize: 14,
   },
   quantityRow: {
@@ -568,7 +570,7 @@ const styles = StyleSheet.create({
   },
   quantityText: {
     fontSize: 15,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   trailing: {
     alignItems: 'flex-end',
@@ -580,9 +582,10 @@ const styles = StyleSheet.create({
   },
   priceText: {
     fontSize: 17,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
   priceBreakdown: {
+    fontFamily: fonts.regular,
     fontSize: 12,
   },
   saleChip: {
@@ -596,7 +599,7 @@ const styles = StyleSheet.create({
   saleChipText: {
     color: '#2A0A05',
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
   memberDot: {
     width: 20,
@@ -608,6 +611,6 @@ const styles = StyleSheet.create({
   memberInitial: {
     color: '#FFFFFF',
     fontSize: 11,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
 });

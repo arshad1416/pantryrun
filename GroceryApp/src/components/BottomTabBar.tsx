@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useActiveTheme } from '../state/useThemeStore';
 import { themeColors } from './groceryTheme';
+import { fonts } from './typography';
 
 export type TabName = 'lists' | 'shop' | 'family' | 'deals';
 
@@ -76,7 +77,7 @@ export default function BottomTabBar({ activeTab, onTabPress }: BottomTabBarProp
         {
           height: TAB_BAR_CONTENT_HEIGHT + tabBarBottomPadding(insets.bottom),
           paddingBottom: tabBarBottomPadding(insets.bottom),
-          backgroundColor: isDark ? 'rgba(17, 28, 21, 0.95)' : '#FFFFFF',
+          backgroundColor: theme.bg,
           borderTopColor: theme.border,
         },
       ]}
@@ -84,7 +85,7 @@ export default function BottomTabBar({ activeTab, onTabPress }: BottomTabBarProp
       {TABS.map((tab) => {
         const isActive = activeTab === tab.name;
         const iconName = isActive ? tab.iconFocused : tab.icon;
-        const iconColor = isActive ? theme.primary : theme.tabInactiveText;
+        const iconColor = theme.title;
 
         return (
           <TouchableOpacity
@@ -96,17 +97,14 @@ export default function BottomTabBar({ activeTab, onTabPress }: BottomTabBarProp
             accessibilityState={{ selected: isActive }}
             accessibilityLabel={tab.label}
           >
-            <View style={styles.tabContent}>
-              {isActive && isDark && (
-                <View style={[styles.glowDot, { backgroundColor: theme.primary + '4d' }]} />
-              )}
+            <View style={[styles.tabContent, isActive && { backgroundColor: theme.sectionBg }]}>
               <Ionicons name={iconName as any} size={24} color={iconColor} />
               <Text
                 style={[
                   styles.tabLabel,
                   {
                     color: iconColor,
-                    fontWeight: isActive ? '600' : '400',
+                    fontFamily: isActive ? fonts.extrabold : fonts.bold,
                   },
                 ]}
               >
@@ -134,15 +132,12 @@ const styles = StyleSheet.create({
   tabContent: {
     alignItems: 'center',
     gap: 2,
+    minWidth: 88,
+    paddingHorizontal: 16,
+    paddingVertical: 4,
+    borderRadius: 16,
   },
   tabLabel: {
-    fontSize: 13,
-  },
-  glowDot: {
-    position: 'absolute',
-    top: -4,
-    width: 4,
-    height: 4,
-    borderRadius: 2,
+    fontSize: 15,
   },
 });

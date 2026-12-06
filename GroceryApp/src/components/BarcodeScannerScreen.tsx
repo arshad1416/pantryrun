@@ -18,6 +18,7 @@ import {
   TextInput,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { fonts } from './typography';
 
 // ─── Props ───────────────────────────────────────────────────────────────────
 
@@ -289,11 +290,12 @@ const styles = StyleSheet.create({
   scannedText: {
     color: '#10B981',
     fontSize: 16,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     marginTop: 20,
   },
   hintText: {
     color: '#fff',
+    fontFamily: fonts.regular,
     fontSize: 14,
     marginTop: 20,
     opacity: 0.8,
@@ -313,7 +315,7 @@ const styles = StyleSheet.create({
   controlBtnText: {
     color: '#fff',
     fontSize: 16,
-    fontWeight: '500',
+    fontFamily: fonts.semibold,
   },
   manualBtn: {
     backgroundColor: '#334155',
@@ -321,7 +323,7 @@ const styles = StyleSheet.create({
   manualBtnText: {
     color: '#F8FAFC',
     fontSize: 16,
-    fontWeight: '500',
+    fontFamily: fonts.semibold,
   },
   // Manual entry fallback
   manualContainer: {
@@ -333,11 +335,12 @@ const styles = StyleSheet.create({
   },
   manualTitle: {
     fontSize: 24,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: '#F8FAFC',
     marginBottom: 8,
   },
   manualDesc: {
+    fontFamily: fonts.regular,
     fontSize: 14,
     color: '#94A3B8',
     textAlign: 'center',
@@ -351,7 +354,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: 16,
     fontSize: 24,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     color: '#F8FAFC',
     textAlign: 'center',
     letterSpacing: 4,
@@ -373,17 +376,19 @@ const styles = StyleSheet.create({
   submitBtnText: {
     color: '#fff',
     fontSize: 18,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   cancelBtn: {
     padding: 12,
   },
   cancelBtnText: {
     color: '#94A3B8',
+    fontFamily: fonts.regular,
     fontSize: 16,
   },
   loadingText: {
     color: '#94A3B8',
+    fontFamily: fonts.regular,
     fontSize: 14,
     marginTop: 16,
   },

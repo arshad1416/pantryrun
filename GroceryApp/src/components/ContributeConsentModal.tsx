@@ -21,6 +21,7 @@ import {
   StyleSheet,
   ScrollView,
 } from 'react-native';
+import { fonts } from './typography';
 
 // ─── Props ──────────────────────────────────────────────────────────────────
 
@@ -188,12 +189,13 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 20,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: '#222',
     marginBottom: 12,
     textAlign: 'center',
   },
   body: {
+    fontFamily: fonts.regular,
     fontSize: 14,
     color: '#555',
     lineHeight: 20,
@@ -207,11 +209,12 @@ const styles = StyleSheet.create({
   },
   dataBoxTitle: {
     fontSize: 14,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: '#2e7d32',
     marginBottom: 6,
   },
   dataBoxText: {
+    fontFamily: fonts.regular,
     fontSize: 13,
     color: '#2e7d32',
     lineHeight: 20,
@@ -223,13 +226,14 @@ const styles = StyleSheet.create({
     color: '#c62828',
   },
   dataBoxTextNever: {
+    fontFamily: fonts.regular,
     fontSize: 13,
     color: '#c62828',
     lineHeight: 20,
   },
   choiceLabel: {
     fontSize: 15,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     color: '#333',
     marginBottom: 12,
     marginTop: 8,
@@ -243,11 +247,12 @@ const styles = StyleSheet.create({
   },
   primaryButtonText: {
     fontSize: 15,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: '#fff',
     marginBottom: 4,
   },
   primaryButtonSubtext: {
+    fontFamily: fonts.regular,
     fontSize: 12,
     color: 'rgba(255,255,255,0.85)',
     textAlign: 'center',
@@ -264,11 +269,12 @@ const styles = StyleSheet.create({
   },
   secondaryButtonText: {
     fontSize: 15,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: '#4CAF50',
     marginBottom: 4,
   },
   secondaryButtonSubtext: {
+    fontFamily: fonts.regular,
     fontSize: 12,
     color: '#666',
     textAlign: 'center',
@@ -283,11 +289,12 @@ const styles = StyleSheet.create({
   },
   skipButtonText: {
     fontSize: 15,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     color: '#666',
     marginBottom: 4,
   },
   skipButtonSubtext: {
+    fontFamily: fonts.regular,
     fontSize: 12,
     color: '#999',
     textAlign: 'center',

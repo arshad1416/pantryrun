@@ -41,6 +41,7 @@ export interface CameraScannerProps {
 // ─── Constants ──────────────────────────────────────────────────────────────
 
 import { parseInviteUrl } from '../setup/invite-url';
+import { fonts } from './typography';
 export { parseInviteUrl };
 
 // ─── Helper ─────────────────────────────────────────────────────────────────
@@ -565,6 +566,7 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     color: '#fff',
+    fontFamily: fonts.regular,
     fontSize: 14,
     marginTop: 12,
   },
@@ -608,7 +610,7 @@ const styles = StyleSheet.create({
   controlBtnText: {
     color: '#fff',
     fontSize: 16,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   fallbackBox: {
     backgroundColor: '#fff',
@@ -620,11 +622,12 @@ const styles = StyleSheet.create({
   },
   fallbackTitle: {
     fontSize: 18,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     color: '#333',
     marginBottom: 8,
   },
   fallbackDescription: {
+    fontFamily: fonts.regular,
     fontSize: 13,
     color: '#666',
     textAlign: 'center',
@@ -636,6 +639,7 @@ const styles = StyleSheet.create({
     borderColor: '#ddd',
     borderRadius: 8,
     padding: 12,
+    fontFamily: fonts.regular,
     fontSize: 14,
     color: '#333',
     backgroundColor: '#fafafa',
@@ -653,7 +657,7 @@ const styles = StyleSheet.create({
   submitBtnText: {
     color: '#fff',
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   cancelBtn: {
     paddingVertical: 12,
@@ -663,7 +667,7 @@ const styles = StyleSheet.create({
   cancelBtnText: {
     color: '#f44336',
     fontSize: 16,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   // ─── Flyer Mode Styles ────────────────────────────────────────────────────
   captureBtn: {
@@ -730,7 +734,7 @@ const styles = StyleSheet.create({
   thumbnailRemoveText: {
     color: '#fff',
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     lineHeight: 14,
   },
   fallbackThumbnailContainer: {
@@ -753,7 +757,7 @@ const styles = StyleSheet.create({
   },
   flyerActionBtnText: {
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     color: '#333',
   },
   flyerActionBtnTextPrimary: {

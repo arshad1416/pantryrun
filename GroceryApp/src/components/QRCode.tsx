@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import QRCodeSVG from 'react-native-qrcode-svg';
+import { fonts } from './typography';
 
 interface QRCodeProps {
   data: string;
@@ -47,6 +48,7 @@ const styles = StyleSheet.create({
   },
   fallbackText: {
     color: '#999',
+    fontFamily: fonts.regular,
     fontSize: 14,
   },
 });

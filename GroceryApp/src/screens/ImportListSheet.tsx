@@ -33,6 +33,7 @@ import { selectBasketItems } from '../pricing/basket';
 import { inferCategory } from '../utils/inferCategory';
 import { friendlyError } from '../utils/friendlyError';
 import type { GroceryCategory } from '../types';
+import { fonts } from '../components/typography';
 
 interface ImportListSheetProps {
   visible: boolean;
@@ -248,16 +249,17 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  title: { fontSize: 18, fontWeight: '700' },
-  closeText: { fontSize: 16, fontWeight: '600' },
+  title: { fontSize: 18, fontFamily: fonts.bold},
+  closeText: { fontSize: 16, fontFamily: fonts.semibold},
   scroll: { flex: 1 },
   scrollContent: { padding: 12, paddingBottom: 24 },
-  hint: { fontSize: 13, lineHeight: 18, marginBottom: 10 },
+  hint: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, marginBottom: 10 },
   input: {
     minHeight: 160,
     borderRadius: 10,
     borderWidth: 1,
     padding: 12,
+    fontFamily: fonts.regular,
     fontSize: 15,
   },
   toggleRow: {
@@ -267,14 +269,14 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     marginTop: 4,
   },
-  toggleLabel: { fontSize: 14 },
+  toggleLabel: { fontFamily: fonts.regular, fontSize: 14 },
   preview: { borderRadius: 12, borderWidth: 1, padding: 12, marginTop: 8 },
-  previewTitle: { fontSize: 14, fontWeight: '700', marginBottom: 6 },
+  previewTitle: { fontSize: 14, fontFamily: fonts.bold, marginBottom: 6 },
   previewRow: { paddingVertical: 6, borderTopWidth: StyleSheet.hairlineWidth },
-  previewName: { fontSize: 14 },
-  previewNote: { fontSize: 12, marginTop: 1 },
-  skipped: { fontSize: 12, marginTop: 8 },
-  warning: { fontSize: 12, lineHeight: 16, marginBottom: 6 },
+  previewName: { fontFamily: fonts.regular, fontSize: 14 },
+  previewNote: { fontFamily: fonts.regular, fontSize: 12, marginTop: 1 },
+  skipped: { fontFamily: fonts.regular, fontSize: 12, marginTop: 8 },
+  warning: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, marginBottom: 6 },
   importBtn: {
     margin: 12,
     borderRadius: 10,
@@ -283,5 +285,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   importBtnDisabled: { opacity: 0.5 },
-  importBtnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  importBtnText: { color: '#fff', fontSize: 16, fontFamily: fonts.bold},
 });

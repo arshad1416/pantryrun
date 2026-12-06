@@ -62,6 +62,8 @@ import {
 
 import { themeColors } from '../components/groceryTheme';
 import { SUPPORT_HINT } from '../content/supportHint';
+import { fonts } from '../components/typography';
+import ScreenHeader from '../components/ScreenHeader';
 
 function getFallbackAppVersion(): string {
   try {
@@ -531,12 +533,7 @@ export default function SettingsScreen({ navigation }: Props) {
 
   return (
     <ScrollView style={[styles.container, { backgroundColor: theme.bg }]}>
-      <View style={styles.headerBar}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Text style={[styles.backText, { color: theme.primary }]}>← Back</Text>
-        </TouchableOpacity>
-        <Text style={[styles.title, { color: theme.text }]}>Settings</Text>
-      </View>
+      <ScreenHeader title="Settings" onBack={() => navigation.goBack()} />
 
       {/* ── Help & Contact ───────────────────────────────────────────── */}
       <TouchableOpacity
@@ -669,7 +666,7 @@ export default function SettingsScreen({ navigation }: Props) {
             />
             {learnedBrands.length > 0 ? (
               <View style={{ marginTop: 8, marginBottom: 10, gap: 6 }}>
-                <Text style={{ fontSize: 12, fontWeight: '600', color: theme.secondaryText }}>
+                <Text style={{ fontSize: 12, fontFamily: fonts.semibold, color: theme.secondaryText }}>
                   Learned preferences ({learnedBrands.length}):
                 </Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -685,8 +682,8 @@ export default function SettingsScreen({ navigation }: Props) {
                         backgroundColor: isDark ? '#0B0F19' : '#F1F5F9',
                       }}
                     >
-                      <Text style={{ fontSize: 12, color: theme.text }}>
-                        {b.itemKey} → <Text style={{ fontWeight: '700', color: theme.primary }}>{b.brand}</Text>
+                      <Text style={{ fontFamily: fonts.regular, fontSize: 12, color: theme.text }}>
+                        {b.itemKey} → <Text style={{ fontFamily: fonts.bold, color: theme.primary }}>{b.brand}</Text>
                       </Text>
                     </View>
                   ))}
@@ -1211,7 +1208,7 @@ export default function SettingsScreen({ navigation }: Props) {
             <InfoButton helpKey="crowdSourced" />
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Text style={{ fontSize: 11, color: crowdEnabled ? '#10B981' : theme.secondaryText }}>
+            <Text style={{ fontFamily: fonts.regular, fontSize: 11, color: crowdEnabled ? '#10B981' : theme.secondaryText }}>
               {crowdEnabled ? '● On (this device)' : '○ Off'}
             </Text>
             <Switch
@@ -1233,6 +1230,7 @@ export default function SettingsScreen({ navigation }: Props) {
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text style={{
+              fontFamily: fonts.regular,
               fontSize: 11,
               color: instacartAdapter.isAvailable() ? '#10B981' : theme.secondaryText,
             }}>
@@ -1258,7 +1256,7 @@ export default function SettingsScreen({ navigation }: Props) {
             <InfoButton helpKey="scraping" />
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Text style={{ fontSize: 11, color: theme.secondaryText }}>
+            <Text style={{ fontFamily: fonts.regular, fontSize: 11, color: theme.secondaryText }}>
               {!isSelfHosted
                 ? '○ Self-host only'
                 : scrapingEnabled
@@ -1481,31 +1479,9 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     marginTop: 12,
+    fontFamily: fonts.regular,
     fontSize: 16,
     color: '#666',
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#333',
-    padding: 20,
-    paddingBottom: 8,
-  },
-  headerBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 4,
-  },
-  backBtn: {
-    paddingRight: 8,
-    paddingVertical: 4,
-  },
-  backText: {
-    fontSize: 16,
-    color: '#4CAF50',
-    fontWeight: '600',
   },
   section: {
     margin: 12,
@@ -1521,7 +1497,7 @@ const styles = StyleSheet.create({
   },
   groupLabel: {
     fontSize: 15,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
     marginHorizontal: 20,
@@ -1529,17 +1505,18 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   pointerRow: { minHeight: 56, justifyContent: 'center' },
-  pointerText: { fontSize: 17, fontWeight: '600' },
+  pointerText: { fontSize: 17, fontFamily: fonts.semibold},
   advancedHeader: { minHeight: 64, flexDirection: 'row', alignItems: 'center' },
-  advancedHint: { fontSize: 15 },
-  advancedChevron: { fontSize: 24, fontWeight: '700', marginLeft: 8 },
+  advancedHint: { fontFamily: fonts.regular, fontSize: 15 },
+  advancedChevron: { fontSize: 24, fontFamily: fonts.bold, marginLeft: 8 },
   sectionTitle: {
     fontSize: 16,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     color: '#333',
     marginBottom: 12,
   },
   sectionDescription: {
+    fontFamily: fonts.regular,
     fontSize: 13,
     color: '#666',
     marginBottom: 8,
@@ -1549,6 +1526,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   settingsLabel: {
+    fontFamily: fonts.regular,
     fontSize: 13,
     color: '#666',
     marginBottom: 4,
@@ -1558,6 +1536,7 @@ const styles = StyleSheet.create({
     borderColor: '#ddd',
     borderRadius: 8,
     padding: 10,
+    fontFamily: fonts.regular,
     fontSize: 14,
     color: '#333',
     backgroundColor: '#fafafa',
@@ -1583,6 +1562,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   toggleLabel: {
+    fontFamily: fonts.regular,
     fontSize: 15,
     color: '#333',
   },
@@ -1607,11 +1587,11 @@ const styles = StyleSheet.create({
   segmentText: {
     fontSize: 14,
     color: '#666',
-    fontWeight: '500',
+    fontFamily: fonts.semibold,
   },
   segmentTextActive: {
     color: '#fff',
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   testButton: {
     backgroundColor: '#2196F3',
@@ -1632,7 +1612,7 @@ const styles = StyleSheet.create({
   testButtonText: {
     color: '#fff',
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   pairingCodeBox: {
     backgroundColor: '#f0f0f0',
@@ -1654,13 +1634,14 @@ const styles = StyleSheet.create({
   generateQrBtnText: {
     color: '#fff',
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   qrCodeContainer: {
     marginTop: 12,
     alignItems: 'center',
   },
   qrCodeLabel: {
+    fontFamily: fonts.regular,
     fontSize: 12,
     color: '#999',
     marginBottom: 8,
@@ -1698,9 +1679,10 @@ const styles = StyleSheet.create({
   shareInviteBtnText: {
     color: '#fff',
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   planInfo: {
+    fontFamily: fonts.regular,
     fontSize: 13,
     color: '#666',
     marginTop: 4,
@@ -1721,7 +1703,7 @@ const styles = StyleSheet.create({
   clearPricesText: {
     fontSize: 13,
     color: '#f44336',
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   securityButton: {
     backgroundColor: '#4CAF50',
@@ -1736,14 +1718,15 @@ const styles = StyleSheet.create({
   securityButtonText: {
     color: '#fff',
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   securityButtonTextSecondary: {
     color: '#fff',
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   privacyNote: {
+    fontFamily: fonts.regular,
     fontSize: 12,
     color: '#888',
     fontStyle: 'italic',
@@ -1752,6 +1735,7 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   tierDescription: {
+    fontFamily: fonts.regular,
     fontSize: 12,
     color: '#888',
     fontStyle: 'italic',
@@ -1761,7 +1745,7 @@ const styles = StyleSheet.create({
   pricingNote: {
     fontSize: 12,
     color: '#4CAF50',
-    fontWeight: '500',
+    fontFamily: fonts.semibold,
     marginBottom: 8,
     lineHeight: 16,
   },
@@ -1777,7 +1761,7 @@ const styles = StyleSheet.create({
   voiceLinkButtonText: {
     color: '#fff',
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   versionFooter: {
     alignItems: 'center',
@@ -1786,10 +1770,11 @@ const styles = StyleSheet.create({
   },
   versionFooterPrimary: {
     fontSize: 12,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     opacity: 0.75,
   },
   versionFooterDetail: {
+    fontFamily: fonts.regular,
     fontSize: 11,
     marginTop: 2,
     opacity: 0.65,

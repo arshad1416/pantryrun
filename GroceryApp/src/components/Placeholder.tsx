@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { fonts } from './typography';
 
 interface PlaceholderProps {
   text?: string;
@@ -23,6 +24,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   text: {
+    fontFamily: fonts.regular,
     fontSize: 14,
     color: '#999',
     fontStyle: 'italic',

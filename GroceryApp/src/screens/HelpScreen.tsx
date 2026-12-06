@@ -23,6 +23,7 @@ import { useActiveTheme } from '../state/useThemeStore';
 import { themeColors } from '../components/groceryTheme';
 import type { RootStackParamList } from '../navigation/deepLinks';
 import { SUPPORT_EMAIL, SUPPORT_URL, buildSupportMailto } from '../config/support';
+import { fonts } from '../components/typography';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Help'>;
 
@@ -201,8 +202,8 @@ const styles = StyleSheet.create({
     paddingBottom: 4,
   },
   backBtn: { paddingRight: 8, paddingVertical: 4, minHeight: 48, justifyContent: 'center' },
-  backText: { fontSize: 16, fontWeight: '600' },
-  title: { fontSize: 28, fontWeight: 'bold' },
+  backText: { fontSize: 16, fontFamily: fonts.semibold},
+  title: { fontSize: 28, fontFamily: fonts.bold},
   section: {
     margin: 12,
     marginTop: 4,
@@ -214,8 +215,8 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 2,
   },
-  sectionTitle: { fontSize: 16, fontWeight: '600', marginBottom: 12 },
-  bodyText: { fontSize: 14, lineHeight: 20 },
+  sectionTitle: { fontSize: 16, fontFamily: fonts.semibold, marginBottom: 12 },
+  bodyText: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20 },
   primaryButton: {
     minHeight: 56,
     borderRadius: 12,
@@ -223,7 +224,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 16,
   },
-  primaryButtonText: { color: '#fff', fontSize: 18, fontWeight: '700' },
+  primaryButtonText: { color: '#fff', fontSize: 18, fontFamily: fonts.bold},
   secondaryButton: {
     minHeight: 48,
     borderRadius: 12,
@@ -232,8 +233,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 12,
   },
-  secondaryButtonText: { fontSize: 16, fontWeight: '600' },
+  secondaryButtonText: { fontSize: 16, fontFamily: fonts.semibold},
   faqItem: { marginBottom: 14 },
-  faqQ: { fontSize: 15, fontWeight: '600', marginBottom: 4 },
+  faqQ: { fontSize: 15, fontFamily: fonts.semibold, marginBottom: 4 },
   bottomSpacer: { height: 40 },
 });

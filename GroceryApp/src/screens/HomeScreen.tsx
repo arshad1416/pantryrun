@@ -14,7 +14,6 @@ import {
   ActivityIndicator,
   Alert,
   GestureResponderEvent,
-  Platform,
   Modal,
   TextInput,
   FlatList,
@@ -44,6 +43,7 @@ import {
   shouldShowRecoveryBanner,
 } from '../navigation/shouldShowWelcome';
 import BottomTabBar, { useTabBarHeight, type TabName } from '../components/BottomTabBar';
+import ScreenHeader from '../components/ScreenHeader';
 import { extractItems } from '../sync/yjs-adapter';
 import { formatItemMatches, searchLists } from '../utils/searchLists';
 import { themeColors } from '../components/groceryTheme';
@@ -56,8 +56,12 @@ import { getSettings, isFamilyKeyBackupEnabled } from '../config/settings';
 import { ensureBarcodeLookupConsent } from '../services/barcodeConsent';
 import { createSubmitGate } from '../utils/itemEditDraft';
 import { isTursoReady } from '../services/tursoClient';
+import { fonts, fontFor } from '../components/typography';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
+
+/** Set once the launch auto-open of the current list has run. */
+let launchListOpened = false;
 
 export default function HomeScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
@@ -181,6 +185,15 @@ export default function HomeScreen({ navigation }: Props) {
       abortedRef.current = true;
     };
   }, [doLoadLists]);
+
+  // Like the "This week" mockup, the app opens straight into the list in use.
+  // Once per launch only, so going back from it shows all lists.
+  useEffect(() => {
+    if (!loaded || loadError || launchListOpened) return;
+    launchListOpened = true;
+    const list = pickShopList(lists);
+    if (list && navigation.isFocused()) navigation.navigate('GroceryList', { listId: list.id });
+  }, [loaded, loadError, lists, navigation]);
 
   // First-run recovery backup prompt. Shown until the user explicitly taps
   // "I've Stored It Safely" on RecoveryScreen — dismissing the screen or
@@ -722,8 +735,8 @@ export default function HomeScreen({ navigation }: Props) {
 
         <TouchableOpacity
           style={[styles.createListCard, {
-            borderColor: isDark ? 'rgba(0, 230, 118, 0.15)' : 'rgba(124, 179, 66, 0.3)',
-            backgroundColor: isDark ? 'rgba(0, 230, 118, 0.05)' : 'rgba(124, 179, 66, 0.06)',
+            borderColor: theme.primary,
+            backgroundColor: 'transparent',
           }]}
           onPress={handleCreateList}
           activeOpacity={0.7}
@@ -744,8 +757,8 @@ export default function HomeScreen({ navigation }: Props) {
         <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 20 }}>
           <Text style={[styles.title, { color: theme.text }]}>Local Deals</Text>
           {fsa && (
-            <Text style={{ fontSize: 13, color: theme.secondaryText, marginTop: 2 }}>
-              Weekly flyer offers near you (FSA: <Text style={{ color: theme.primary, fontWeight: 'bold' }}>{fsa}</Text>)
+            <Text style={{ fontFamily: fonts.regular, fontSize: 13, color: theme.secondaryText, marginTop: 2 }}>
+              Weekly flyer offers near you (FSA: <Text style={{ color: theme.primary, fontFamily: fonts.bold }}>{fsa}</Text>)
             </Text>
           )}
         </View>
@@ -783,7 +796,7 @@ export default function HomeScreen({ navigation }: Props) {
                 },
               ]}
             >
-              <Text style={{ color: !selectedMerchant ? '#fff' : theme.text, fontWeight: !selectedMerchant ? '600' : '400' }}>
+              <Text style={{ color: !selectedMerchant ? '#fff' : theme.text, fontFamily: fontFor(!selectedMerchant ? '600' : '400') }}>
                 All Stores
               </Text>
             </TouchableOpacity>
@@ -801,7 +814,7 @@ export default function HomeScreen({ navigation }: Props) {
                     },
                   ]}
                 >
-                  <Text style={{ color: active ? '#fff' : theme.text, fontWeight: active ? '600' : '400' }}>
+                  <Text style={{ color: active ? '#fff' : theme.text, fontFamily: fontFor(active ? '600' : '400') }}>
                     {m}
                   </Text>
                 </TouchableOpacity>
@@ -893,7 +906,7 @@ export default function HomeScreen({ navigation }: Props) {
                 <Text style={[styles.dealPrice, { color: theme.accent }]}>
                   {item.price}
                 </Text>
-                <Text style={{ fontSize: 10, color: theme.secondaryText, marginTop: 4 }}>
+                <Text style={{ fontFamily: fonts.regular, fontSize: 10, color: theme.secondaryText, marginTop: 4 }}>
                   Ends {new Date(item.valid_to).toLocaleDateString()}
                 </Text>
               </View>
@@ -935,7 +948,7 @@ export default function HomeScreen({ navigation }: Props) {
             <View style={StyleSheet.absoluteFill}>
               <View style={[styles.loadingOverlay, { backgroundColor: 'rgba(0,0,0,0.7)' }]}>
                 <ActivityIndicator size="large" color={theme.primary} />
-                <Text style={{ color: '#fff', marginTop: 12, fontSize: 16 }}>Looking up barcode...</Text>
+                <Text style={{ color: '#fff', marginTop: 12, fontFamily: fonts.regular, fontSize: 16 }}>Looking up barcode...</Text>
               </View>
             </View>
           )}
@@ -952,49 +965,20 @@ export default function HomeScreen({ navigation }: Props) {
     <View style={[styles.container, { backgroundColor: theme.bg }]}>
       {!scanMode && activeTab === 'lists' && (
         <>
-          {/* Header */}
-          <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-            <Text style={[styles.title, { color: theme.text }]}>PantryRun</Text>
-            <View style={styles.headerRight}>
-              <TouchableOpacity
-                onPress={() => setSearchOpen((open) => !open)}
-                style={[styles.iconBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#F5F0E8' }]}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityLabel="Search lists and groceries"
-                accessibilityState={{ expanded: searchOpen }}
-              >
-                <Ionicons name="search" size={20} color={searchOpen || searchQuery ? theme.primary : theme.text} />
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={openScanner}
-                style={[styles.iconBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#F5F0E8' }]}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityLabel="Scan a barcode"
-              >
-                <Ionicons name="scan-outline" size={20} color={theme.text} />
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => navigation.navigate('Pairing')}
-                style={[styles.iconBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#F5F0E8' }]}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityLabel="Pair a device or join a family"
-              >
-                <Ionicons name="people-outline" size={20} color={theme.text} />
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => navigation.navigate('Settings')}
-                style={[styles.iconBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#F5F0E8' }]}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityLabel="Settings"
-              >
-                <Ionicons name="settings-outline" size={20} color={theme.text} />
-              </TouchableOpacity>
-            </View>
-          </View>
+          <ScreenHeader
+            title="Your lists"
+            actions={[
+              {
+                icon: 'search',
+                label: 'Search lists and groceries',
+                onPress: () => setSearchOpen((open) => !open),
+                active: searchOpen || !!searchQuery,
+                expanded: searchOpen,
+              },
+              { icon: 'scan-outline', label: 'Scan a barcode', onPress: openScanner },
+              { icon: 'settings-outline', label: 'Settings', onPress: () => navigation.navigate('Settings') },
+            ]}
+          />
 
           {/* Sync indicator — tappable when not set up, to reach Pairing */}
           {syncStatus.label === 'Local only' ? (
@@ -1157,7 +1141,7 @@ export default function HomeScreen({ navigation }: Props) {
                     accessibilityRole="button"
                     accessibilityLabel="Cancel"
                   >
-                    <Text style={{ color: theme.secondaryText, opacity: nameSaving ? 0.45 : 1, fontSize: 16, fontWeight: '600' }}>Cancel</Text>
+                    <Text style={{ color: theme.secondaryText, opacity: nameSaving ? 0.45 : 1, fontSize: 16, fontFamily: fonts.semibold }}>Cancel</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.nameModalBtn, styles.nameModalBtnPrimary, { backgroundColor: theme.primary }]}
@@ -1166,7 +1150,7 @@ export default function HomeScreen({ navigation }: Props) {
                     accessibilityRole="button"
                     accessibilityLabel={nameModal?.mode === 'rename' ? 'Save name' : 'Create list'}
                   >
-                    <Text style={{ color: '#fff', fontSize: 16, fontWeight: '700' }}>
+                    <Text style={{ color: '#fff', fontSize: 16, fontFamily: fonts.bold }}>
                       {nameSaving ? 'Saving…' : nameModal?.mode === 'rename' ? 'Save' : 'Create'}
                     </Text>
                   </TouchableOpacity>
@@ -1224,7 +1208,7 @@ export default function HomeScreen({ navigation }: Props) {
                         onPress={() => handleListSelect(list.id)}
                       >
                         <Ionicons name="list" size={20} color={theme.primary} style={{ marginRight: 10 }} />
-                        <Text style={{ fontSize: 16, color: theme.text, fontWeight: '500' }}>
+                        <Text style={{ fontSize: 16, color: theme.text, fontFamily: fonts.semibold }}>
                           {list.name}
                         </Text>
                       </TouchableOpacity>
@@ -1239,7 +1223,7 @@ export default function HomeScreen({ navigation }: Props) {
                     setPendingDealToAdd(null);
                   }}
                 >
-                  <Text style={{ color: theme.secondaryText, fontSize: 16, fontWeight: '600' }}>
+                  <Text style={{ color: theme.secondaryText, fontSize: 16, fontFamily: fonts.semibold }}>
                     Cancel
                   </Text>
                 </TouchableOpacity>
@@ -1272,13 +1256,13 @@ export default function HomeScreen({ navigation }: Props) {
                 <Text style={[styles.newProductTitle, { color: theme.text }]}>
                   Product Not Found
                 </Text>
-                <Text style={{ fontSize: 12, color: theme.secondaryText, textAlign: 'center', marginBottom: 16, paddingHorizontal: 20 }}>
+                <Text style={{ fontFamily: fonts.regular, fontSize: 12, color: theme.secondaryText, textAlign: 'center', marginBottom: 16, paddingHorizontal: 20 }}>
                   Barcode {scanResult?.barcode} is not in our system. Enter details manually to add and contribute it:
                 </Text>
 
                 <View style={{ gap: 12, paddingHorizontal: 20, marginBottom: 20 }}>
                   <View>
-                    <Text style={{ fontSize: 12, fontWeight: '600', color: theme.secondaryText, marginBottom: 4 }}>
+                    <Text style={{ fontSize: 12, fontFamily: fonts.semibold, color: theme.secondaryText, marginBottom: 4 }}>
                       Item Name *
                     </Text>
                     <TextInput
@@ -1292,7 +1276,7 @@ export default function HomeScreen({ navigation }: Props) {
 
                   <View style={{ flexDirection: 'row', gap: 10 }}>
                     <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 12, fontWeight: '600', color: theme.secondaryText, marginBottom: 4 }}>
+                      <Text style={{ fontSize: 12, fontFamily: fonts.semibold, color: theme.secondaryText, marginBottom: 4 }}>
                         Qty
                       </Text>
                       <TextInput
@@ -1303,7 +1287,7 @@ export default function HomeScreen({ navigation }: Props) {
                       />
                     </View>
                     <View style={{ flex: 2 }}>
-                      <Text style={{ fontSize: 12, fontWeight: '600', color: theme.secondaryText, marginBottom: 4 }}>
+                      <Text style={{ fontSize: 12, fontFamily: fonts.semibold, color: theme.secondaryText, marginBottom: 4 }}>
                         Unit
                       </Text>
                       <TextInput
@@ -1317,7 +1301,7 @@ export default function HomeScreen({ navigation }: Props) {
                   </View>
 
                   <View>
-                    <Text style={{ fontSize: 12, fontWeight: '600', color: theme.secondaryText, marginBottom: 4 }}>
+                    <Text style={{ fontSize: 12, fontFamily: fonts.semibold, color: theme.secondaryText, marginBottom: 4 }}>
                       Category
                     </Text>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 2 }}>
@@ -1334,7 +1318,7 @@ export default function HomeScreen({ navigation }: Props) {
                               },
                             ]}
                           >
-                            <Text style={{ color: active ? '#fff' : theme.text, fontSize: 12, fontWeight: active ? '600' : '400' }}>
+                            <Text style={{ color: active ? '#fff' : theme.text, fontSize: 12, fontFamily: fontFor(active ? '600' : '400') }}>
                               {cat}
                             </Text>
                           </TouchableOpacity>
@@ -1353,7 +1337,7 @@ export default function HomeScreen({ navigation }: Props) {
                       setScanMode(false);
                     }}
                   >
-                    <Text style={{ color: theme.secondaryText, fontSize: 16 }}>Cancel</Text>
+                    <Text style={{ color: theme.secondaryText, fontFamily: fonts.regular, fontSize: 16 }}>Cancel</Text>
                   </TouchableOpacity>
                   <View style={{ width: StyleSheet.hairlineWidth, backgroundColor: theme.border }} />
                   <TouchableOpacity
@@ -1366,7 +1350,7 @@ export default function HomeScreen({ navigation }: Props) {
                       setShowListSelector(true);
                     }}
                   >
-                    <Text style={{ color: theme.primary, fontSize: 16, fontWeight: '600' }}>Next</Text>
+                    <Text style={{ color: theme.primary, fontSize: 16, fontFamily: fonts.semibold }}>Next</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -1382,35 +1366,17 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingBottom: 12,
-  },
   title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    fontFamily: Platform.OS === 'ios' ? 'Outfit-Bold' : 'sans-serif-medium',
+    fontSize: 32,
+    fontFamily: fonts.extrabold,
     letterSpacing: -0.5,
   },
   searchMatchText: {
+    fontFamily: fonts.regular,
     fontSize: 12,
     marginTop: -6,
     marginBottom: 10,
     marginHorizontal: 20,
-  },
-  headerRight: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    justifyContent: 'center',
-    alignItems: 'center',
   },
   syncBar: {
     flexDirection: 'row',
@@ -1426,7 +1392,7 @@ const styles = StyleSheet.create({
   },
   syncText: {
     fontSize: 11,
-    fontWeight: '500',
+    fontFamily: fonts.semibold,
   },
   recoveryBanner: {
     flexDirection: 'row',
@@ -1440,6 +1406,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   recoveryBannerIcon: {
+    fontFamily: fonts.regular,
     fontSize: 20,
   },
   recoveryBannerTextWrap: {
@@ -1447,10 +1414,11 @@ const styles = StyleSheet.create({
   },
   recoveryBannerTitle: {
     fontSize: 14,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     marginBottom: 2,
   },
   recoveryBannerSubtitle: {
+    fontFamily: fonts.regular,
     fontSize: 12,
     lineHeight: 16,
   },
@@ -1463,6 +1431,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   loadingText: {
+    fontFamily: fonts.regular,
     fontSize: 14,
   },
   emptyContainer: {
@@ -1473,11 +1442,12 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 18,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     marginBottom: 4,
     textAlign: 'center',
   },
   emptySubtitle: {
+    fontFamily: fonts.regular,
     fontSize: 14,
     textAlign: 'center',
     marginBottom: 20,
@@ -1492,7 +1462,7 @@ const styles = StyleSheet.create({
   createBtnText: {
     color: '#fff',
     fontSize: 15,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   listScroll: {
     flex: 1,
@@ -1514,7 +1484,7 @@ const styles = StyleSheet.create({
   },
   createListText: {
     fontSize: 15,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   tabBodyContainer: {
     flex: 1,
@@ -1536,6 +1506,7 @@ const styles = StyleSheet.create({
   },
   dealsSearchInput: {
     flex: 1,
+    fontFamily: fonts.regular,
     fontSize: 15,
     paddingVertical: 8,
   },
@@ -1582,7 +1553,7 @@ const styles = StyleSheet.create({
   },
   dealMerchantBadge: {
     fontSize: 10,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
@@ -1590,12 +1561,12 @@ const styles = StyleSheet.create({
   },
   dealName: {
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     lineHeight: 18,
   },
   dealPrice: {
     fontSize: 15,
-    fontWeight: 'bold',
+    fontFamily: fonts.bold,
     marginTop: 4,
   },
   addDealBtn: {
@@ -1617,7 +1588,7 @@ const styles = StyleSheet.create({
   },
   listSelectorTitle: {
     fontSize: 20,
-    fontWeight: 'bold',
+    fontFamily: fonts.bold,
     textAlign: 'center',
     marginBottom: 6,
   },
@@ -1626,6 +1597,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 12,
+    fontFamily: fonts.regular,
     fontSize: 16,
     marginTop: 14,
     marginBottom: 16,
@@ -1645,6 +1617,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   listSelectorSubtitle: {
+    fontFamily: fonts.regular,
     fontSize: 14,
     textAlign: 'center',
     marginBottom: 16,
@@ -1673,7 +1646,7 @@ const styles = StyleSheet.create({
   },
   newProductTitle: {
     fontSize: 20,
-    fontWeight: 'bold',
+    fontFamily: fonts.bold,
     textAlign: 'center',
     marginBottom: 6,
   },
@@ -1681,6 +1654,7 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: 10,
     paddingHorizontal: 12,
+    fontFamily: fonts.regular,
     fontSize: 15,
   },
   categoryChip: {

@@ -18,6 +18,7 @@ import type { PriceResult } from '../pricing/types';
 import { formatUnitPrice } from '../pricing/normalizer';
 import { describeEvidence } from '../pricing/basket';
 import { useActiveTheme } from '../state/useThemeStore';
+import { fonts } from './typography';
 
 // ─── Props ──────────────────────────────────────────────────────────────────
 
@@ -141,12 +142,12 @@ const styles = StyleSheet.create({
   regularPrice: {
     fontSize: 13,
     color: '#666',
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   salePrice: {
     fontSize: 13,
     color: '#2E7D32',
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
   saleRow: {
     flexDirection: 'row',
@@ -163,20 +164,21 @@ const styles = StyleSheet.create({
   savingsText: {
     fontSize: 9,
     color: '#2E7D32',
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
   fakeSalePrice: {
     fontSize: 13,
     color: '#D32F2F',
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   fakeSaleLabel: {
     fontSize: 8,
     color: '#D32F2F',
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     letterSpacing: -0.5,
   },
   unitPrice: {
+    fontFamily: fonts.regular,
     fontSize: 9,
     color: '#aaa',
     marginTop: 1,
@@ -190,7 +192,7 @@ const styles = StyleSheet.create({
   sourceBadgeText: {
     fontSize: 8,
     color: '#fff',
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   skeletonLine: {
     width: 50,

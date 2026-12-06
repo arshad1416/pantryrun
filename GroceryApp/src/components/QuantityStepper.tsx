@@ -7,6 +7,7 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useActiveTheme } from '../state/useThemeStore';
 import { themeColors } from './groceryTheme';
+import { fonts } from './typography';
 
 /** 32px buttons + 8px slop each side = 48px touch targets. */
 const STEPPER_HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 };
@@ -85,7 +86,7 @@ const styles = StyleSheet.create({
   },
   qtyText: {
     fontSize: 15,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     minWidth: 40,
     textAlign: 'center',
   },

@@ -22,6 +22,7 @@ import {
   TouchableWithoutFeedback,
   Dimensions,
 } from 'react-native';
+import { fonts } from './typography';
 
 // ─── Props ──────────────────────────────────────────────────────────────────
 
@@ -197,13 +198,14 @@ const styles = StyleSheet.create({
   },
   menuHeaderText: {
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
   menuItem: {
     paddingHorizontal: 16,
     paddingVertical: 14,
   },
   menuItemText: {
+    fontFamily: fonts.regular,
     fontSize: 16,
   },
   destructiveText: {

@@ -18,6 +18,7 @@ import {
   PanResponder,
 } from 'react-native';
 import { shouldClaimToastVerticalSwipe } from './swipeGesture';
+import { fonts } from './typography';
 
 interface UndoToastProps {
   message: string;
@@ -224,7 +225,7 @@ const styles = StyleSheet.create({
   message: {
     color: '#fff',
     fontSize: 14,
-    fontWeight: '500',
+    fontFamily: fonts.semibold,
   },
   undoButton: {
     backgroundColor: '#4CAF50',
@@ -235,6 +236,6 @@ const styles = StyleSheet.create({
   undoText: {
     color: '#fff',
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
   },
 });

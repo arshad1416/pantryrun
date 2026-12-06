@@ -10,6 +10,7 @@ import { useActiveTheme } from '../state/useThemeStore';
 import { themeColors } from './groceryTheme';
 import RiveStateView from './RiveStateView';
 import { SYNCED_RIVE, getRive, getSyncedSource, useReduceMotion } from './riveSupport';
+import { fonts } from './typography';
 
 const SYNCED_ICON_SIZE = 20;
 const CONNECTED_GREEN = '#10B981';
@@ -86,6 +87,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   syncText: {
+    fontFamily: fonts.regular,
     fontSize: 11,
     color: '#999',
   },
