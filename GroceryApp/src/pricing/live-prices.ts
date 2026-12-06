@@ -430,12 +430,38 @@ export function shelfWeighedRate(row: ShelfPriceRow): { rate: number; unit: 'kg'
   return null;
 }
 
-/** Flyer merchants that are not places to buy groceries (a product magazine, a restaurant). */
-export const NON_GROCERY_MERCHANTS = new Set(["president's choice", 'subway']);
+/** Flyer merchants that are not places to buy groceries (restaurants). */
+export const NON_GROCERY_MERCHANTS = new Set(['subway']);
 const GROCERY_CATEGORY_RE = /grocer|supermarket|food|pharmac|drug|warehouse|bulk/i;
 
+function merchantKey(merchant: string | null | undefined): string {
+  return (merchant ?? '').trim().toLowerCase().replace(/[’‘`]/g, "'");
+}
+
+/**
+ * The President's Choice flyer is Loblaw's own-brand flyer, not a store.
+ * Its prices apply at every Loblaw-owned grocery chain (Arshad's call,
+ * Dec 2026), so its deals are offered at each of those stores instead of
+ * as a store of their own: a fallback behind the store's own flyer.
+ */
+export function isPresidentsChoiceFlyer(merchant: string | null | undefined): boolean {
+  return merchantKey(merchant) === "president's choice";
+}
+
+/** Loblaw-owned grocery banners, as app store IDs. */
+export const LOBLAW_BANNER_STORE_IDS = new Set([
+  'no-frills', 'loblaws', 'real-canadian-superstore', 'superstore', 'atlantic-superstore',
+  'zehrs', 'fortinos', 'valu-mart', 'your-independent-grocer', 'independent',
+  'independent-city-market', 'provigo', 'maxi', 'extra-foods', 'dominion',
+  'real-canadian-wholesale-club', 'wholesale-club', 't-t-supermarket',
+]);
+
+export function isLoblawBanner(storeId: string): boolean {
+  return LOBLAW_BANNER_STORE_IDS.has(storeId);
+}
+
 export function isGroceryMerchant(row: Pick<FlyerDealRow, 'merchant' | 'merchant_category'>): boolean {
-  const name = (row.merchant ?? '').trim().toLowerCase().replace(/[’‘`]/g, "'");
+  const name = merchantKey(row.merchant);
   if (NON_GROCERY_MERCHANTS.has(name)) return false;
   const cat = (row.merchant_category ?? '').trim();
   return !cat || GROCERY_CATEGORY_RE.test(cat);
@@ -498,7 +524,12 @@ function perMeasureUnit(price: string): string | null {
   return u === '100g' ? null : u; // per-100g is a unit price, not a sellable rate
 }
 
-export function flyerDealToPriceResult(row: FlyerDealRow, snap: Snapshot<FlyerDealRow>): PriceResult | null {
+export function flyerDealToPriceResult(
+  row: FlyerDealRow,
+  snap: Snapshot<FlyerDealRow>,
+  /** The store the offer is for, when it isn't the flyer's merchant (the PC flyer). */
+  store?: { storeId: string; storeName: string },
+): PriceResult | null {
   if (!isGroceryMerchant(row)) return null;
   const pre = (row.pre_price_text ?? '').trim();
   const post = (row.post_price_text ?? '').trim();
@@ -540,8 +571,8 @@ export function flyerDealToPriceResult(row: FlyerDealRow, snap: Snapshot<FlyerDe
     source: {
       adapterId: 'flipp-deals',
       tier: 'flyer',
-      storeId: storeIdFromName(row.merchant),
-      storeName: row.merchant,
+      storeId: store?.storeId ?? storeIdFromName(row.merchant),
+      storeName: store?.storeName ?? row.merchant,
     },
     timestamp: snap.fetchedAt,
     confidence: 'recent',

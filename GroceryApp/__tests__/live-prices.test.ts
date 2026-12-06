@@ -201,6 +201,33 @@ describe('2. flyer deal → PriceResult', () => {
     expect(packageFromName('Jamaican Beef Patties')).toBeNull();
   });
 
+  it("President's Choice flyer deals are offers at every Loblaw-owned store, not a store of their own", async () => {
+    dealRows = [
+      deal({ merchant: 'No Frills', name: 'Bananas', price: '0.59', price_real: 0.59 }),
+      deal({ merchant: 'Zehrs', name: 'Apples 3 lb', price: '3.99', price_real: 3.99 }),
+      deal({ merchant: 'Food Basics', name: 'Carrots 2 lb', price: '1.99', price_real: 1.99 }),
+      deal({ merchant: 'President’s Choice', name: 'PC Probiotic Yogurt Cups 4 x 100 g', price: '4.0', price_real: 4 }),
+    ];
+    const stores = (await flippDealsAdapter.getAvailableStores()).map((s) => s.storeId);
+    expect(stores).not.toContain('presidents-choice');
+    for (const [storeId, storeName] of [['no-frills', 'No Frills'], ['zehrs', 'Zehrs']]) {
+      const pr = await flippDealsAdapter.getPrice('pc probiotic yogurt', storeId);
+      expect(pr).toMatchObject({ price: 4, source: { storeId, storeName }, packageSize: 400, unit: 'g' });
+    }
+    expect(await flippDealsAdapter.getPrice('pc probiotic yogurt', 'food-basics')).toBeNull();
+  });
+
+  it("a store's own flyer price wins; the President's Choice price is only the fallback", async () => {
+    dealRows = [
+      deal({ merchant: 'No Frills', name: 'PC Probiotic Yogurt Cups 4 x 100 g', price: '3.49', price_real: 3.49 }),
+      deal({ merchant: 'Zehrs', name: 'Apples 3 lb', price: '3.99', price_real: 3.99 }),
+      deal({ merchant: "President's Choice", name: 'PC Probiotic Yogurt Cups 4 x 100 g', price: '4.0', price_real: 4 }),
+    ];
+    const noFrills = (await flippDealsAdapter.getCandidates(['pc probiotic yogurt'], 'no-frills')).get('pc probiotic yogurt') ?? [];
+    expect(noFrills.map((p) => p.price)).toEqual([3.49]);
+    expect((await flippDealsAdapter.getPrice('pc probiotic yogurt', 'zehrs'))?.price).toBe(4);
+  });
+
   it('ended offers are skipped before matching, so they cannot shadow a current one', async () => {
     dealRows = [
       deal({ name: 'Green Seedless Grapes', price: '1.49', price_real: 1.49, valid_to: inDays(-1) }),

@@ -139,10 +139,12 @@ describe('flyer price text', () => {
 });
 
 describe('non-grocery flyer merchants', () => {
-  it("drops the President's Choice magazine and restaurants", () => {
-    expect(flyerPr({ merchant: "President's Choice", name: 'PC Focaccia 400 g' })).toBeNull();
-    expect(flyerPr({ merchant: 'President’s Choice', name: 'PC Focaccia 400 g' })).toBeNull();
+  it('drops restaurants', () => {
     expect(flyerPr({ merchant: 'Subway', name: 'Footlong' })).toBeNull();
+  });
+
+  it('keeps no-price deal rows ("30% OFF") out of costing', () => {
+    expect(flyerPr({ name: 'McCormick Gourmet Spices', price: '', price_real: null, sale_story: '25% off', pricing_basis: 'percent_off' })).toBeNull();
   });
 
   it('uses the merchant category when the scraper sends one', () => {

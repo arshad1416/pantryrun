@@ -8,6 +8,9 @@
  * The region's deals are downloaded once per refresh interval and matched
  * to list items on the device. Merchant names ("No Frills") become store
  * IDs ("no-frills"). Every result is a sale with the flyer's own window.
+ * President's Choice flyer deals are offered at every Loblaw-owned store
+ * in the region, not as a store of their own, and only as a fallback when
+ * that store's own flyer has nothing for the item.
  */
 
 import type { PriceAdapter } from './adapter';
@@ -17,6 +20,8 @@ import {
   findCandidateRows,
   flyerDealToPriceResult,
   flyerOfferEnded,
+  isLoblawBanner,
+  isPresidentsChoiceFlyer,
   loadFlyerDeals,
   normalizeFsa,
   storeIdFromName,
@@ -47,14 +52,20 @@ export class FlippDealsAdapter implements PriceAdapter {
     return !!getSettings().relayUrl;
   }
 
-  private async dealsFor(storeId: string): Promise<{ rows: FlyerDealRow[]; snap: Snapshot<FlyerDealRow> } | null> {
+  private async dealsFor(storeId: string): Promise<{
+    rows: FlyerDealRow[];
+    snap: Snapshot<FlyerDealRow>;
+    storeName: string | null;
+    loblaw: boolean;
+  } | null> {
     const snap = await loadFlyerDeals(userFsa());
     if (!snap) return null;
     const now = Date.now();
-    return {
-      rows: snap.rows.filter((r) => storeIdFromName(r.merchant) === storeId && !flyerOfferEnded(r, now)),
-      snap,
-    };
+    const loblaw = isLoblawBanner(storeId);
+    const own = snap.rows.filter((r) => storeIdFromName(r.merchant) === storeId);
+    const rows = snap.rows.filter((r) => !flyerOfferEnded(r, now)
+      && (storeIdFromName(r.merchant) === storeId || (loblaw && isPresidentsChoiceFlyer(r.merchant))));
+    return { rows, snap, storeName: own[0]?.merchant ?? null, loblaw };
   }
 
   async getPrice(itemName: string, storeId: string): Promise<PriceResult | null> {
@@ -73,8 +84,17 @@ export class FlippDealsAdapter implements PriceAdapter {
     const deals = await this.dealsFor(storeId);
     if (!deals) return results;
     for (const itemName of items) {
-      const list = findCandidateRows(itemName, deals.rows, (r) => r.name, priceOf, timeOf)
-        .map((row) => flyerDealToPriceResult(row, deals.snap))
+      // The store's own flyer comes first; the President's Choice flyer is
+      // only a fallback for items the store's flyer doesn't have.
+      const own = deals.rows.filter((r) => !isPresidentsChoiceFlyer(r.merchant));
+      let rows = findCandidateRows(itemName, own, (r) => r.name, priceOf, timeOf);
+      let pc = false;
+      if (rows.length === 0 && deals.loblaw) {
+        rows = findCandidateRows(itemName, deals.rows.filter((r) => isPresidentsChoiceFlyer(r.merchant)), (r) => r.name, priceOf, timeOf);
+        pc = true;
+      }
+      const list = rows
+        .map((row) => flyerDealToPriceResult(row, deals.snap, pc ? { storeId, storeName: deals.storeName ?? storeId } : undefined))
         .filter((pr): pr is PriceResult => pr !== null);
       if (list.length > 0) results.set(itemName, list);
     }
@@ -85,7 +105,10 @@ export class FlippDealsAdapter implements PriceAdapter {
   async getAvailableStores(): Promise<{ storeId: string; storeName: string }[]> {
     const snap = await loadFlyerDeals(userFsa());
     const stores = new Map<string, string>();
-    for (const row of snap?.rows ?? []) stores.set(storeIdFromName(row.merchant), row.merchant);
+    for (const row of snap?.rows ?? []) {
+      if (isPresidentsChoiceFlyer(row.merchant)) continue; // a brand flyer, not a store
+      stores.set(storeIdFromName(row.merchant), row.merchant);
+    }
     return Array.from(stores, ([storeId, storeName]) => ({ storeId, storeName })).sort((a, b) =>
       a.storeName.localeCompare(b.storeName),
     );
