@@ -14,6 +14,12 @@ name: Android APK
 # Android > Keystore > Download) so new APKs install over existing ones.
 # Until ANDROID_KEYSTORE_BASE64 is set, the build is skipped.
 #
+# Play internal testing: when PLAY_SERVICE_ACCOUNT_JSON (the JSON key of a
+# Google Cloud service account invited in Play Console with release rights)
+# is set, main builds also produce an AAB and upload it to the internal track,
+# so testers' phones update through the Play Store. The AAB is arm64 only
+# (every current Android phone); add ABIs before a public release.
+#
 # Optional, passed to the JS bundle if set: EXPO_PUBLIC_SENTRY_DSN,
 # EXPO_PUBLIC_USDA_API_KEY, EXPO_PUBLIC_AI_CLEANUP_URL, EXPO_PUBLIC_AI_CLEANUP_KEY.
 
@@ -37,7 +43,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-apk
+  # Per branch: a PR build must never cancel the main build.
+  group: android-apk-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -57,8 +64,12 @@ jobs:
         working-directory: .
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PLAY_KEY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           EVENT: ${{ github.event_name }}
         run: |
+          if [ "$EVENT" != "pull_request" ] && [ -n "${KEYSTORE:-}" ] && [ -n "${PLAY_KEY:-}" ]; then
+            echo "play=true" >> "$GITHUB_OUTPUT"
+          fi
           if [ "$EVENT" = "pull_request" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
             echo "signed=false" >> "$GITHUB_OUTPUT"
@@ -115,6 +126,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           SIGNED: ${{ steps.signing.outputs.signed }}
+          PLAY: ${{ steps.signing.outputs.play }}
         # versionCode starts well above anything EAS has issued so each APK
         # installs as an update over the EAS builds and over the previous run.
         run: |
@@ -129,7 +141,9 @@ jobs:
           fi
           # gradle.properties caps the heap at 2 GB for laptops; the runner has
           # 16 GB, and the tight heap slows a release build badly.
-          ./gradlew :app:assembleRelease --no-daemon --console=plain \
+          TASKS=(:app:assembleRelease)
+          if [ "$PLAY" = "true" ]; then TASKS+=(:app:bundleRelease); fi
+          ./gradlew "${TASKS[@]}" --no-daemon --console=plain \
             -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" \
             -PreactNativeArchitectures=arm64-v8a \
             -PpantryrunVersionCode=$((1000 + GITHUB_RUN_NUMBER)) \
@@ -146,3 +160,14 @@ jobs:
           name: pantryrun-${{ github.run_number }}${{ steps.signing.outputs.signed != 'true' && '-debug-signed' || '' }}-apk
           path: GroceryApp/android/app/build/outputs/apk/release/*.apk
           retention-days: 30
+
+      - name: Upload to Play internal testing
+        if: steps.signing.outputs.play == 'true'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.shiftlogichq.pantryrun
+          releaseFiles: GroceryApp/android/app/build/outputs/bundle/release/app-release.aab
+          track: internal
+          status: completed
+          releaseName: ${{ format('{0} ({1})', github.run_number, github.sha) }}
