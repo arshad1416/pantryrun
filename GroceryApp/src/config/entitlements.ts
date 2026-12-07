@@ -367,14 +367,22 @@ function isQaBetaBuild(): boolean {
  * Call once during app init, after the database is available.
  */
 /**
- * Internal test builds made with the EAS `preview` profile set
- * EXPO_PUBLIC_PLUS_TEST_UNLOCK=1 (eas.json), so the owner can try Plus
- * features. The value is inlined into the bundle embedded at build time only:
- * the `production` profile never sets it, and OTA updates published without
- * it re-lock Plus, so it can't reach store builds.
+ * Plus is unlocked for testing on the `preview` channel: builds made with the
+ * EAS `preview` profile (eas.json `build.preview.env`) and OTA updates the
+ * Auto-OTA Preview workflow publishes to the `preview` branch both set
+ * EXPO_PUBLIC_PLUS_TEST_UNLOCK=1. The `production` profile never sets it, so
+ * store builds stay gated. To switch the unlock off when testing ends, remove
+ * the variable from eas.json and from .github/workflows/ota-preview.yml.
+ *
+ * The default must stay the literal `process.env.EXPO_PUBLIC_PLUS_TEST_UNLOCK`
+ * expression: babel-preset-expo inlines only that exact form into release
+ * bundles, and any other read (destructuring, `env.X` on an alias) is
+ * undefined at runtime.
  */
-export function isPlusTestUnlockBuild(env: Record<string, string | undefined> = process.env): boolean {
-  return env.EXPO_PUBLIC_PLUS_TEST_UNLOCK === '1';
+export function isPlusTestUnlockBuild(
+  value: string | undefined = process.env.EXPO_PUBLIC_PLUS_TEST_UNLOCK,
+): boolean {
+  return value === '1';
 }
 
 export async function resolveEntitlement(): Promise<boolean> {
