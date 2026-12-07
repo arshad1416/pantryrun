@@ -43,7 +43,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-apk
+  # Per branch: a PR build must never cancel the main build.
+  group: android-apk-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
