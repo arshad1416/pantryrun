@@ -34,6 +34,7 @@ import { create } from 'zustand';
 import { Q } from '@nozbe/watermelondb';
 import { getDatabase } from '../storage/database';
 import { getDoc } from '../sync/yjs-adapter';
+import { PLUS_UNLOCKED_FOR_TESTING } from './plusTesting';
 
 // ─── Product constants ───────────────────────────────────────────────────────
 // Same SKU on both stores. Products are created by the owner in App Store
@@ -377,8 +378,10 @@ export function isPlusTestUnlockBuild(env: Record<string, string | undefined> = 
   return env.EXPO_PUBLIC_PLUS_TEST_UNLOCK === '1';
 }
 
+export { PLUS_UNLOCKED_FOR_TESTING };
+
 export async function resolveEntitlement(): Promise<boolean> {
-  if (isQaBetaBuild() || isPlusTestUnlockBuild()) {
+  if (PLUS_UNLOCKED_FOR_TESTING || isQaBetaBuild() || isPlusTestUnlockBuild()) {
     useEntitlementStore.setState({ isPlus: true, resolution: 'resolved' });
     return true;
   }

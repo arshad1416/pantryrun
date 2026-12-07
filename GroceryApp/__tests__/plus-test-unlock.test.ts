@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { isPlusTestUnlockBuild } from '../src/config/entitlements';
+import { isPlusTestUnlockBuild, PLUS_UNLOCKED_FOR_TESTING } from '../src/config/entitlements';
 
 const eas = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'eas.json'), 'utf8'));
 
@@ -20,5 +20,9 @@ describe('Plus test unlock', () => {
   it('is not set by the OTA workflow', () => {
     const wf = fs.readFileSync(path.join(__dirname, '..', '..', '.github', 'workflows', 'ota-preview.yml'), 'utf8');
     expect(wf).not.toContain('EXPO_PUBLIC_PLUS_TEST_UNLOCK');
+  });
+
+  it('exposes the testing-period switch as a boolean', () => {
+    expect(typeof PLUS_UNLOCKED_FOR_TESTING).toBe('boolean');
   });
 });
