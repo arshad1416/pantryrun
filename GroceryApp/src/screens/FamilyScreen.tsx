@@ -477,9 +477,7 @@ export default function FamilyScreen({ navigation }: Props) {
               <View style={styles.row}>
                 <Text
                   style={[...cardTitle, { marginBottom: 0, fontSize: 18, flexShrink: 1 }]}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.85}
+                  numberOfLines={2}
                 >
                   Keep your lists safe
                 </Text>
