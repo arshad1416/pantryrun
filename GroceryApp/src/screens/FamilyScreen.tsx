@@ -398,7 +398,7 @@ export default function FamilyScreen({ navigation }: Props) {
                   <InfoButton helpKey="googleHome" />
                 </View>
                 <Text style={[styles.memberSub, { color: theme.secondaryText }]}>
-                  Say “Hey Google, add milk to PantryRun”.
+                  Link your Google account to PantryRun.
                 </Text>
               </View>
               <TouchableOpacity
@@ -415,12 +415,12 @@ export default function FamilyScreen({ navigation }: Props) {
             {voiceOpen && (
               <View style={{ marginTop: 12 }}>
                 <Text style={body}>
-                  On Android, say “Hey Google, add milk to PantryRun” anytime — it works right away with zero setup. To add items from a Google Home / Nest speaker, follow the 2 steps below:
+                  Google Home links in two steps. Note: Google speakers can't add items to non-Google list apps yet, so “add milk to PantryRun” won't work on a speaker even after linking.
                 </Text>
 
-                <Text style={[styles.step, { color: theme.text }]}>Step 1 · Get your pairing code in Google Home</Text>
+                <Text style={[styles.step, { color: theme.text }]}>Step 1 · Link PantryRun in Google Home</Text>
                 <Text style={body}>
-                  Open Google Home → + Add → Works with Google → PantryRun to generate a temporary pairing code.
+                  In Google Home tap + → Works with Google, search PantryRun and pick it. A PantryRun page opens with a code and an Open PantryRun button.
                 </Text>
                 <TouchableOpacity
                   style={outlineBtn}
@@ -430,7 +430,7 @@ export default function FamilyScreen({ navigation }: Props) {
                   <Text style={[styles.btnText, { color: theme.primary }]}>Open Google Home app</Text>
                 </TouchableOpacity>
 
-                <Text style={[styles.step, { color: theme.text }]}>Step 2 · Link your encrypted family list</Text>
+                <Text style={[styles.step, { color: theme.text }]}>Step 2 · Tap Open PantryRun, or type the code here</Text>
                 <Text style={body}>
                   Privacy: cloud voice linking seals a copy of your family key for the voice assistant so it can decrypt and append items. Your server still cannot read your lists.
                 </Text>

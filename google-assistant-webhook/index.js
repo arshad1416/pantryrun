@@ -15,7 +15,7 @@ const crypto = require('crypto');
 
 // ─── Configuration ───────────────────────────────────────────────────────────
 
-const RELAY_BASE_URL = process.env.RELAY_BASE_URL || 'https://relay.groceryapp.local';
+const RELAY_BASE_URL = process.env.RELAY_BASE_URL || 'https://relay.pantryrun.app';
 const API_TIMEOUT = 5000;
 
 // ─── Cryptographic Helpers ───────────────────────────────────────────────────
@@ -737,7 +737,12 @@ exports.fulfillment = async (req, res) => {
         return res.status(200).json({});
       }
       if (command.intent === 'action.devices.SYNC') {
-        const listData = await callRelay('/api/assistant/list-data', 'GET', null, accessToken);
+        let listData;
+        try {
+          listData = await callRelay('/api/assistant/list-data', 'GET', null, accessToken);
+        } catch (_err) {
+          listData = { error: true };
+        }
         if (listData.error) {
           return res.status(200).json({
             requestId: command.requestId,

@@ -54,7 +54,7 @@ export const SETTINGS_HELP: Record<string, { title: string; body: string }> = {
   },
   googleHome: {
     title: 'Google Home',
-    body: "Type the code shown in the Google Home app so your speaker can add items. This gives PantryRun's voice service a key to your lists.",
+    body: "Links Google Home to your family list. Linking gives PantryRun's voice service a sealed key to your lists. Google speakers can't add items to non-Google list apps yet.",
   },
   brandLearning: {
     title: 'Learn preferred brands',
