@@ -27,9 +27,9 @@ import {
   StyleSheet,
   Linking,
   Platform,
-  Alert,
   ActivityIndicator,
 } from 'react-native';
+import { Alert } from './dialog/dialogStore';
 
 import { useActiveTheme } from '../state/useThemeStore';
 import { themeColors } from './groceryTheme';

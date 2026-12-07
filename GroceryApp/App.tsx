@@ -12,12 +12,14 @@ if (!__DEV__) {
 }
 
 import React, { useEffect, useState, useCallback, Suspense, lazy } from 'react';
-import { StyleSheet, View, Text, ActivityIndicator, TouchableOpacity, Linking, Alert, AppState } from 'react-native';
+import { StyleSheet, View, Text, ActivityIndicator, TouchableOpacity, Linking, AppState } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
 import ErrorBoundary from './src/components/ErrorBoundary';
+import AppDialogHost from './src/components/dialog/AppDialogHost';
+import { Alert } from './src/components/dialog/dialogStore';
 import { useActiveTheme } from './src/state/useThemeStore';
 
 // Static screen imports to avoid chunk loading failures in bare React Native CLI
@@ -424,6 +426,7 @@ function App() {
             <Text style={styles.errorDetails}>{error}</Text>
           ) : null}
         </View>
+        <AppDialogHost />
       </SafeAreaProvider>
     );
   }
@@ -478,6 +481,7 @@ function App() {
             <Stack.Screen name="Recovery" component={Screens.Recovery} />
           </Stack.Navigator>
         </NavigationContainer>
+        <AppDialogHost />
         <StatusBar style={statusBarStyle} />
       </ErrorBoundary>
     </SafeAreaProvider>

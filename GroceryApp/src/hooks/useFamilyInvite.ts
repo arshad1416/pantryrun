@@ -11,7 +11,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert } from 'react-native';
+import { Alert } from '../components/dialog/dialogStore';
 
 import { initSettings, getSettings, updateSettings } from '../config/settings';
 import { friendlyError } from '../utils/friendlyError';

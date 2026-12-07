@@ -84,6 +84,7 @@ const PERMISSION_INFO: Record<PermissionType, PermissionInfo> = {
 
 import { themeColors } from './groceryTheme';
 import { fonts } from './typography';
+import { dialogMetrics } from './dialog/dialogStyles';
 
 // ─── Component ───────────────────────────────────────────────────────────────
 
@@ -112,13 +113,13 @@ export default function PermissionRationaleModal({
       animationType="fade"
       onRequestClose={onDeny}
     >
-      <View style={[styles.overlay, { backgroundColor: theme.overlay }]}>
-        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+      <View style={[styles.overlay, { backgroundColor: theme.modalOverlay }]}>
+        <View style={[styles.card, { backgroundColor: theme.cardBg }]}>
           {/* Icon */}
           <Text style={styles.icon}>{info.icon}</Text>
 
           {/* Title */}
-          <Text style={[styles.title, { color: theme.text }]}>{info.title}</Text>
+          <Text style={[styles.title, { color: theme.title }]}>{info.title}</Text>
 
           {/* Reason */}
           <Text style={[styles.reason, { color: theme.secondaryText }]}>
@@ -155,19 +156,19 @@ export default function PermissionRationaleModal({
           {/* Actions */}
           <View style={styles.actions}>
             <TouchableOpacity
-              style={[styles.button, styles.denyButton, { borderColor: theme.border }]}
+              style={[styles.button, { backgroundColor: theme.btnBg }]}
               onPress={onDeny}
             >
-              <Text style={[styles.buttonText, { color: theme.secondaryText }]}>
+              <Text style={[styles.buttonText, { color: theme.btnText }]}>
                 Not Now
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.button, styles.allowButton, { backgroundColor: theme.primary }]}
+              style={[styles.button, { backgroundColor: theme.primary }]}
               onPress={onAllow}
             >
-              <Text style={[styles.buttonText, { color: theme.primaryText }]}>
+              <Text style={[styles.buttonText, { color: theme.onPrimary }]}>
                 Allow Access
               </Text>
             </TouchableOpacity>
@@ -203,9 +204,13 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 400,
-    borderRadius: 16,
-    padding: 24,
-    borderWidth: 1,
+    borderRadius: dialogMetrics.cardRadius,
+    padding: dialogMetrics.cardPadding,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.15,
+    shadowRadius: 24,
+    elevation: 12,
     alignItems: 'center',
   },
   icon: {
@@ -215,7 +220,8 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 20,
-    fontFamily: fonts.bold,
+    lineHeight: 26,
+    fontFamily: fonts.extrabold,
     marginBottom: 8,
     textAlign: 'center',
   },
@@ -250,7 +256,7 @@ const styles = StyleSheet.create({
   privacyNote: {
     width: '100%',
     padding: 12,
-    borderRadius: 8,
+    borderRadius: 14,
     borderWidth: 1,
     marginBottom: 20,
   },
@@ -267,17 +273,15 @@ const styles = StyleSheet.create({
   },
   button: {
     flex: 1,
+    minHeight: dialogMetrics.buttonHeight,
     paddingVertical: 12,
-    borderRadius: 10,
+    borderRadius: 999,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  denyButton: {
-    borderWidth: 1,
-  },
-  allowButton: {},
   buttonText: {
-    fontSize: 15,
-    fontFamily: fonts.semibold,
+    fontSize: 16,
+    fontFamily: fonts.bold,
   },
   settingsLink: {
     marginTop: 12,

@@ -3,7 +3,8 @@
  */
 
 import React from 'react';
-import { Alert, StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { Alert } from './dialog/dialogStore';
 
 import { SETTINGS_HELP, type SettingsHelpKey } from '../content/settingsHelp';
 import { useActiveTheme } from '../state/useThemeStore';

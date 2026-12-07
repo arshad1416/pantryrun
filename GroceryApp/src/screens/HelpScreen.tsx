@@ -14,9 +14,9 @@ import {
   ScrollView,
   StyleSheet,
   Linking,
-  Alert,
   Platform,
 } from 'react-native';
+import { Alert } from '../components/dialog/dialogStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 

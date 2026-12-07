@@ -2,19 +2,14 @@
  * DeleteConfirmationModal — "Are you sure?" dialog for list deletion.
  *
  * Shows the list name in the title with a warning about family-wide impact.
- * Cancel dismisses; Delete proceeds with the deletion.
+ * Cancel dismisses; Delete proceeds with the deletion. Uses the shared popup
+ * look from ./dialog/dialogStyles.
  */
 
 import React from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  Modal,
-  StyleSheet,
-  TouchableWithoutFeedback,
-} from 'react-native';
-import { fonts } from './typography';
+import { View, Text, Pressable, Modal } from 'react-native';
+import type { ThemeColors } from './groceryTheme';
+import { buttonColors, dialogMetrics, dialogStyles } from './dialog/dialogStyles';
 
 // ─── Props ──────────────────────────────────────────────────────────────────
 
@@ -23,12 +18,7 @@ export interface DeleteConfirmationModalProps {
   listName: string;
   onCancel: () => void;
   onConfirm: () => void;
-  theme: {
-    cardBg: string;
-    text: string;
-    secondaryText: string;
-    border: string;
-  };
+  theme: ThemeColors;
 }
 
 // ─── Component ──────────────────────────────────────────────────────────────
@@ -42,6 +32,10 @@ export default function DeleteConfirmationModal({
 }: DeleteConfirmationModalProps) {
   if (!visible) return null;
 
+  const styles = dialogStyles(theme);
+  const cancel = buttonColors(theme, 'secondary');
+  const destroy = buttonColors(theme, 'destructive');
+
   return (
     <Modal
       visible={visible}
@@ -50,113 +44,40 @@ export default function DeleteConfirmationModal({
       onRequestClose={onCancel}
       statusBarTranslucent
     >
-      <TouchableWithoutFeedback onPress={onCancel}>
-        <View style={styles.overlay}>
-          <TouchableWithoutFeedback>
-            <View style={[styles.dialog, { backgroundColor: theme.cardBg }]}>
-              {/* Title */}
-              <Text style={[styles.title, { color: theme.text }]}>
-                Delete "{listName}"?
-              </Text>
-
-              {/* Body */}
-              <Text style={[styles.body, { color: theme.secondaryText }]}>
-                This will remove the list for all family members.
-              </Text>
-
-              {/* Buttons */}
-              <View style={[styles.buttonRow, { borderTopColor: theme.border }]}>
-                <TouchableOpacity
-                  style={[styles.button, styles.cancelButton]}
-                  onPress={onCancel}
-                  activeOpacity={0.6}
-                >
-                  <Text style={[styles.buttonText, { color: theme.text }]}>
-                    Cancel
-                  </Text>
-                </TouchableOpacity>
-
-                <View style={[styles.buttonDivider, { backgroundColor: theme.border }]} />
-
-                <TouchableOpacity
-                  style={[styles.button, styles.deleteButton]}
-                  onPress={onConfirm}
-                  activeOpacity={0.6}
-                >
-                  <Text style={[styles.buttonText, styles.deleteButtonText]}>
-                    Delete
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </TouchableWithoutFeedback>
-        </View>
-      </TouchableWithoutFeedback>
+      <Pressable style={styles.overlay} onPress={onCancel} accessible={false}>
+        <Pressable style={styles.card} onPress={() => {}} accessibilityViewIsModal accessible={false}>
+          <Text style={styles.title} accessibilityRole="header">
+            Delete "{listName}"?
+          </Text>
+          <Text style={styles.message}>
+            This will remove the list for all family members.
+          </Text>
+          <View style={{ flexDirection: 'row', gap: dialogMetrics.buttonGap, marginTop: 24 }}>
+            <Pressable
+              style={({ pressed }) => [
+                styles.button,
+                { flex: 1, backgroundColor: cancel.backgroundColor, opacity: pressed ? 0.8 : 1 },
+              ]}
+              onPress={onCancel}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel"
+            >
+              <Text style={[styles.buttonText, { color: cancel.color }]}>Cancel</Text>
+            </Pressable>
+            <Pressable
+              style={({ pressed }) => [
+                styles.button,
+                { flex: 1, backgroundColor: destroy.backgroundColor, opacity: pressed ? 0.8 : 1 },
+              ]}
+              onPress={onConfirm}
+              accessibilityRole="button"
+              accessibilityLabel="Delete"
+            >
+              <Text style={[styles.buttonText, { color: destroy.color }]}>Delete</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Pressable>
     </Modal>
   );
 }
-
-// ─── Styles ──────────────────────────────────────────────────────────────────
-
-const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 40,
-  },
-  dialog: {
-    width: '100%',
-    borderRadius: 14,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-    elevation: 15,
-  },
-  title: {
-    fontSize: 17,
-    fontFamily: fonts.semibold,
-    textAlign: 'center',
-    paddingTop: 20,
-    paddingHorizontal: 20,
-    marginBottom: 6,
-  },
-  body: {
-    fontFamily: fonts.regular,
-    fontSize: 13,
-    textAlign: 'center',
-    paddingHorizontal: 20,
-    paddingBottom: 20,
-    lineHeight: 18,
-  },
-  buttonRow: {
-    flexDirection: 'row',
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  button: {
-    flex: 1,
-    paddingVertical: 14,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  cancelButton: {
-    // No additional styles
-  },
-  deleteButton: {
-    // No additional styles
-  },
-  buttonDivider: {
-    width: StyleSheet.hairlineWidth,
-  },
-  buttonText: {
-    fontFamily: fonts.regular,
-    fontSize: 17,
-  },
-  deleteButtonText: {
-    color: '#EF4444',
-    fontFamily: fonts.semibold,
-  },
-});

@@ -12,7 +12,6 @@ import {
   ScrollView,
   StyleSheet,
   ActivityIndicator,
-  Alert,
   GestureResponderEvent,
   Modal,
   TextInput,
@@ -20,6 +19,7 @@ import {
   Image,
   TouchableWithoutFeedback,
 } from 'react-native';
+import { Alert } from '../components/dialog/dialogStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useListStore } from '../state/useListStore';

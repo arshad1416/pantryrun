@@ -22,8 +22,8 @@ import {
   Platform,
   Switch,
   ActivityIndicator,
-  Alert,
 } from 'react-native';
+import { Alert } from '../components/dialog/dialogStore';
 import { useGroceryStore } from '../state/useGroceryStore';
 import { useFamilyStore } from '../state/useFamilyStore';
 import { useActiveTheme } from '../state/useThemeStore';

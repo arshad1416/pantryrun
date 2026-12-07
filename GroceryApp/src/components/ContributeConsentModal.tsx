@@ -22,6 +22,9 @@ import {
   ScrollView,
 } from 'react-native';
 import { fonts } from './typography';
+import { themeColors, type ThemeColors } from './groceryTheme';
+import { useActiveTheme } from '../state/useThemeStore';
+import { dialogMetrics } from './dialog/dialogStyles';
 
 // ─── Props ──────────────────────────────────────────────────────────────────
 
@@ -50,6 +53,7 @@ export default function ContributeConsentModal({
   onCancel,
   onSkip,
 }: ContributeConsentModalProps) {
+  const c = themedColors(themeColors[useActiveTheme()]);
   return (
     <Modal
       visible={visible}
@@ -57,24 +61,24 @@ export default function ContributeConsentModal({
       animationType="fade"
       onRequestClose={onCancel}
     >
-      <View style={styles.overlay}>
-        <View style={styles.modalContainer}>
+      <View style={[styles.overlay, c.overlay]}>
+        <View style={[styles.modalContainer, c.modalContainer]}>
           <ScrollView
             style={styles.scrollArea}
             contentContainerStyle={styles.scrollContent}
           >
-            <Text style={styles.title}>Help Improve Prices for Everyone</Text>
+            <Text style={[styles.title, c.title]}>Help Improve Prices for Everyone</Text>
 
-            <Text style={styles.body}>
+            <Text style={[styles.body, c.body]}>
               When you scan a flyer, you can optionally share anonymized
               price information to a shared pool. Other users who search for
               the same items will benefit from prices you've seen.
             </Text>
 
             {/* ── What's Sent ──────────────────────────────────── */}
-            <View style={styles.dataBox}>
-              <Text style={styles.dataBoxTitle}>✓ What's sent:</Text>
-              <Text style={styles.dataBoxText}>
+            <View style={[styles.dataBox, c.dataBox]}>
+              <Text style={[styles.dataBoxTitle, c.dataBoxTitle]}>✓ What's sent:</Text>
+              <Text style={[styles.dataBoxText, c.dataBoxText]}>
                 • Item name and normalized name{'\n'}
                 • Price and unit price{'\n'}
                 • Unit of measurement and size{'\n'}
@@ -87,11 +91,11 @@ export default function ContributeConsentModal({
             </View>
 
             {/* ── What's NEVER Sent ─────────────────────────────── */}
-            <View style={[styles.dataBox, styles.dataBoxNever]}>
-              <Text style={[styles.dataBoxTitle, styles.dataBoxTitleNever]}>
+            <View style={[styles.dataBox, c.dataBox, c.dataBoxNever]}>
+              <Text style={[styles.dataBoxTitle, c.dataBoxTitle, c.dataBoxTitleNever]}>
                 ✗ NEVER sent:
               </Text>
-              <Text style={styles.dataBoxTextNever}>
+              <Text style={[styles.dataBoxTextNever, c.dataBoxTextNever]}>
                 • Your device ID{'\n'}
                 • Your family ID{'\n'}
                 • Your GPS location{'\n'}
@@ -102,57 +106,57 @@ export default function ContributeConsentModal({
               </Text>
             </View>
 
-            <Text style={styles.body}>
+            <Text style={[styles.body, c.body]}>
               All timestamps are coarsened to ISO week granularity (e.g.
               "2026-W22") so that your precise scan time cannot be used
               for fingerprinting.
             </Text>
 
             {/* ── Granularity Choice ─────────────────────────────── */}
-            <Text style={styles.choiceLabel}>
+            <Text style={[styles.choiceLabel, c.choiceLabel]}>
               How specific should the store information be?
             </Text>
 
             <TouchableOpacity
-              style={styles.primaryButton}
+              style={[styles.primaryButton, c.primaryButton]}
               onPress={() => onConfirm('region')}
               accessibilityRole="button"
               accessibilityLabel="Share chain and region only"
             >
-              <Text style={styles.primaryButtonText}>
+              <Text style={[styles.primaryButtonText, c.primaryButtonText]}>
                 🌍 Chain + Region only (recommended)
               </Text>
-              <Text style={styles.primaryButtonSubtext}>
+              <Text style={[styles.primaryButtonSubtext, c.primaryButtonSubtext]}>
                 e.g. "Walmart — Toronto" — protects your exact branch
                 location
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.secondaryButton}
+              style={[styles.secondaryButton, c.secondaryButton]}
               onPress={() => onConfirm('branch')}
               accessibilityRole="button"
               accessibilityLabel="Include exact branch"
             >
-              <Text style={styles.secondaryButtonText}>
+              <Text style={[styles.secondaryButtonText, c.secondaryButtonText]}>
                 🏪 Include exact branch
               </Text>
-              <Text style={styles.secondaryButtonSubtext}>
+              <Text style={[styles.secondaryButtonSubtext, c.secondaryButtonSubtext]}>
                 e.g. "Walmart — 123 Main St." — more precise, but reveals
                 your specific store
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.skipButton}
+              style={[styles.skipButton, c.skipButton]}
               onPress={onCancel}
               accessibilityRole="button"
               accessibilityLabel="Scan for yourself only"
             >
-              <Text style={styles.skipButtonText}>
+              <Text style={[styles.skipButtonText, c.skipButtonText]}>
                 🔒 Scan for yourself only
               </Text>
-              <Text style={styles.skipButtonSubtext}>
+              <Text style={[styles.skipButtonSubtext, c.skipButtonSubtext]}>
                 No data shared. You can enable this later in Settings.
               </Text>
             </TouchableOpacity>
@@ -168,14 +172,12 @@ export default function ContributeConsentModal({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
   },
   modalContainer: {
-    backgroundColor: '#fff',
-    borderRadius: 16,
+    borderRadius: dialogMetrics.cardRadius,
     maxHeight: '90%',
     width: '100%',
     maxWidth: 440,
@@ -189,58 +191,44 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 20,
-    fontFamily: fonts.bold,
-    color: '#222',
+    fontFamily: fonts.extrabold,
+    lineHeight: 26,
     marginBottom: 12,
-    textAlign: 'center',
   },
   body: {
     fontFamily: fonts.regular,
     fontSize: 14,
-    color: '#555',
     lineHeight: 20,
     marginBottom: 12,
   },
   dataBox: {
-    backgroundColor: '#e8f5e9',
-    borderRadius: 10,
+    borderRadius: 18,
     padding: 14,
     marginBottom: 10,
   },
   dataBoxTitle: {
     fontSize: 14,
     fontFamily: fonts.bold,
-    color: '#2e7d32',
     marginBottom: 6,
   },
   dataBoxText: {
     fontFamily: fonts.regular,
     fontSize: 13,
-    color: '#2e7d32',
     lineHeight: 20,
-  },
-  dataBoxNever: {
-    backgroundColor: '#fbe9e7',
-  },
-  dataBoxTitleNever: {
-    color: '#c62828',
   },
   dataBoxTextNever: {
     fontFamily: fonts.regular,
     fontSize: 13,
-    color: '#c62828',
     lineHeight: 20,
   },
   choiceLabel: {
     fontSize: 15,
     fontFamily: fonts.semibold,
-    color: '#333',
     marginBottom: 12,
     marginTop: 8,
   },
   primaryButton: {
-    backgroundColor: '#4CAF50',
-    borderRadius: 10,
+    borderRadius: 18,
     padding: 14,
     marginBottom: 10,
     alignItems: 'center',
@@ -248,41 +236,34 @@ const styles = StyleSheet.create({
   primaryButtonText: {
     fontSize: 15,
     fontFamily: fonts.bold,
-    color: '#fff',
     marginBottom: 4,
   },
   primaryButtonSubtext: {
     fontFamily: fonts.regular,
     fontSize: 12,
-    color: 'rgba(255,255,255,0.85)',
     textAlign: 'center',
     lineHeight: 16,
   },
   secondaryButton: {
-    backgroundColor: '#fff',
-    borderRadius: 10,
+    borderRadius: 18,
     padding: 14,
     marginBottom: 10,
     borderWidth: 1.5,
-    borderColor: '#4CAF50',
     alignItems: 'center',
   },
   secondaryButtonText: {
     fontSize: 15,
     fontFamily: fonts.bold,
-    color: '#4CAF50',
     marginBottom: 4,
   },
   secondaryButtonSubtext: {
     fontFamily: fonts.regular,
     fontSize: 12,
-    color: '#666',
     textAlign: 'center',
     lineHeight: 16,
   },
   skipButton: {
-    backgroundColor: '#f5f5f5',
-    borderRadius: 10,
+    borderRadius: 18,
     padding: 14,
     alignItems: 'center',
     marginBottom: 4,
@@ -290,14 +271,38 @@ const styles = StyleSheet.create({
   skipButtonText: {
     fontSize: 15,
     fontFamily: fonts.semibold,
-    color: '#666',
     marginBottom: 4,
   },
   skipButtonSubtext: {
     fontFamily: fonts.regular,
     fontSize: 12,
-    color: '#999',
     textAlign: 'center',
     lineHeight: 16,
   },
 });
+
+/** Theme colours for the consent popup, in the shared popup look. */
+function themedColors(t: ThemeColors) {
+  return {
+    overlay: { backgroundColor: t.modalOverlay },
+    modalContainer: { backgroundColor: t.cardBg },
+    title: { color: t.title },
+    body: { color: t.secondaryText },
+    dataBox: { backgroundColor: t.noteBg, borderWidth: 1, borderColor: t.noteBorder },
+    dataBoxTitle: { color: t.savingsText },
+    dataBoxText: { color: t.savingsText },
+    dataBoxNever: { backgroundColor: t.danger + '1A', borderColor: t.danger + '40' },
+    dataBoxTitleNever: { color: t.danger },
+    dataBoxTextNever: { color: t.danger },
+    choiceLabel: { color: t.text },
+    primaryButton: { backgroundColor: t.primary },
+    primaryButtonText: { color: t.onPrimary },
+    primaryButtonSubtext: { color: t.onPrimary, opacity: 0.85 },
+    secondaryButton: { backgroundColor: t.cardBg, borderColor: t.primary },
+    secondaryButtonText: { color: t.primary },
+    secondaryButtonSubtext: { color: t.secondaryText },
+    skipButton: { backgroundColor: t.btnBg },
+    skipButtonText: { color: t.btnText },
+    skipButtonSubtext: { color: t.secondaryText },
+  };
+}
