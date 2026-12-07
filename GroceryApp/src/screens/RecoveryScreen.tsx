@@ -18,6 +18,7 @@ import {
   ActivityIndicator,
   Clipboard,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   generateRecoveryPhrase,
@@ -44,6 +45,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Recovery'>;
 export default function RecoveryScreen({ navigation, route }: Props) {
   // Determine mode from route params
   const mode = (route.params as any)?.mode ?? 'show';
+  const insets = useSafeAreaInsets();
 
   const [phrase, setPhrase] = useState('');
   const [phraseInput, setPhraseInput] = useState('');
@@ -245,7 +247,8 @@ export default function RecoveryScreen({ navigation, route }: Props) {
   }
 
   return (
-    <ScrollView style={styles.container}>
+    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
       <View style={styles.headerBar}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Text style={styles.backText}>← Back</Text>
@@ -276,6 +279,7 @@ export default function RecoveryScreen({ navigation, route }: Props) {
 
       <View style={styles.bottomSpacer} />
     </ScrollView>
+    </View>
   );
 }
 

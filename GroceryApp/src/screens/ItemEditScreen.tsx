@@ -222,8 +222,10 @@ export default function ItemEditScreen({ route, navigation }: Props) {
   }, [existingItem, navigation]);
 
   return (
+    <View style={[styles.container, { paddingTop: insets.top }]}>
     <ScrollView
-      style={[styles.container, { paddingTop: insets.top }]}
+      style={styles.container}
+      contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
       keyboardShouldPersistTaps="handled"
     >
       {/* Header */}
@@ -498,6 +500,7 @@ export default function ItemEditScreen({ route, navigation }: Props) {
 
       <View style={{ height: 40 }} />
     </ScrollView>
+    </View>
   );
 }
 

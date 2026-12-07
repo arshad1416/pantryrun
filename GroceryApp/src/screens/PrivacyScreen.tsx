@@ -22,6 +22,7 @@ import {
   Linking,
   Alert,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getSettings, updateSettings } from '../config/settings';
 import { useThemeStore, useActiveTheme } from '../state/useThemeStore';
@@ -155,6 +156,7 @@ export default function PrivacyScreen({ navigation }: Props) {
   const activeTheme = useActiveTheme();
   const isDark = activeTheme === 'dark';
   const theme = isDark ? themeColors.dark : themeColors.light;
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     const s = getSettings();
@@ -190,7 +192,8 @@ export default function PrivacyScreen({ navigation }: Props) {
   }
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.bg }]}>
+    <View style={[styles.container, { backgroundColor: theme.bg, paddingTop: insets.top }]}>
+    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
       {/* ── Header ──────────────────────────────────────────────────── */}
       <View style={styles.headerBar}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
@@ -366,6 +369,7 @@ export default function PrivacyScreen({ navigation }: Props) {
 
       <View style={styles.bottomSpacer} />
     </ScrollView>
+    </View>
   );
 }
 

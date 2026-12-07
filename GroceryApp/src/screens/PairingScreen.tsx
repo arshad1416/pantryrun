@@ -19,6 +19,7 @@ import {
   Alert,
   ActivityIndicator,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { testRelayConnection, updateSettings } from '../config/settings';
 import { parsePairingCode } from '../setup/self-host';
@@ -41,6 +42,7 @@ interface PairingScreenProps {
 // ─── Main Screen ─────────────────────────────────────────────────────────────
 
 export default function PairingScreen({ navigation, route }: Props) {
+  const insets = useSafeAreaInsets();
   // Extract token from route params if navigated from Invite screen
   const inviteToken = (route.params as any)?.token;
   const [pastedInvite, setPastedInvite] = useState('');
@@ -285,7 +287,8 @@ export default function PairingScreen({ navigation, route }: Props) {
           : '•';
 
   return (
-    <ScrollView style={styles.container}>
+    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
       <View style={styles.headerBar}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Text style={styles.backText}>← Back</Text>
@@ -470,6 +473,7 @@ export default function PairingScreen({ navigation, route }: Props) {
 
       <View style={styles.bottomSpacer} />
     </ScrollView>
+    </View>
   );
 }
 

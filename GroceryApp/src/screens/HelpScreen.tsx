@@ -17,6 +17,7 @@ import {
   Alert,
   Platform,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { useActiveTheme } from '../state/useThemeStore';
@@ -71,6 +72,7 @@ export default function HelpScreen({ navigation }: Props) {
 
   const activeTheme = useActiveTheme();
   const theme = activeTheme === 'dark' ? themeColors.dark : themeColors.light;
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     let active = true;
@@ -141,7 +143,8 @@ export default function HelpScreen({ navigation }: Props) {
   };
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.bg }]}>
+    <View style={[styles.container, { backgroundColor: theme.bg, paddingTop: insets.top }]}>
+    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
       <View style={styles.headerBar}>
         <TouchableOpacity
           onPress={() => navigation.goBack()}
@@ -189,6 +192,7 @@ export default function HelpScreen({ navigation }: Props) {
 
       <View style={styles.bottomSpacer} />
     </ScrollView>
+    </View>
   );
 }
 
