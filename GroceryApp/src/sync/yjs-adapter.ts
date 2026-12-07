@@ -178,11 +178,14 @@ export function extractFamilyMembers(): FamilyMember[] {
   const membersMap = doc.getMap('members');
   const members: FamilyMember[] = [];
   membersMap.forEach((yMember: unknown) => {
-    const member: Record<string, any> = {};
-    (yMember as Y.Map<any>).forEach((value: any, key: string) => {
-      member[key] = value;
-    });
-    members.push(member as unknown as FamilyMember);
+    // Records are plain objects (identity/familyMembers.ts); older code wrote Y.Maps.
+    const member =
+      yMember instanceof Y.Map
+        ? (yMember.toJSON() as Record<string, any>)
+        : yMember && typeof yMember === 'object'
+          ? { ...(yMember as Record<string, any>) }
+          : null;
+    if (member && typeof member.id === 'string') members.push(member as unknown as FamilyMember);
   });
   return members;
 }

@@ -88,6 +88,15 @@ export interface FamilyMember {
   // anywhere, and in a shared-key E2EE CRDT they can't be enforced server-side.
   // Reintroduce only together with a real enforcement design.
   isActive: boolean;
+  /** 'owner' started the family; 'member' joined through an invite. */
+  role?: 'owner' | 'member';
+  /** Ed25519 key this phone signs invites with (matches a joiner's invitedBy). */
+  signingKey?: string;
+  /** Signing key of the invite this phone joined with. */
+  invitedBy?: string;
+  /** False while the name is only the phone's device name. */
+  nameIsSet?: boolean;
+  lastSeenAt?: number;
   // Soft delete fields (consistent with GroceryItem)
   isDeleted: boolean;
   deletedAt: number | null;
@@ -247,6 +256,8 @@ export interface AppSettings {
   confirmedMemberships?: string[];
   /** Farthest the person will drive for groceries, in km (route planning) */
   drivingRadiusKm?: number;
+  /** Name this person shows to their family (E2EE family-synced) */
+  memberName?: string;
 }
 
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error';
@@ -290,6 +301,8 @@ export interface FamilyMembership {
   deviceId: string;
   joinedAt: number;
   familyKey?: string; // base64-encoded derived key
+  /** Signing key (invite token deviceId) of the person whose invite this phone accepted. */
+  invitedBy?: string;
 }
 
 export interface RelayEnrollmentRequest {

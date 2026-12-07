@@ -184,6 +184,15 @@ function App() {
           console.warn('[init] Brand preferences init failed:', e);
         }
 
+        // Announce this phone to the family (name + whose family it is in)
+        // through the E2EE family document, and load everyone else's record.
+        try {
+          const { refreshFamilyMembers } = await import('./src/identity/familyMembers');
+          await refreshFamilyMembers();
+        } catch (e) {
+          console.warn('[init] Family members refresh failed:', e);
+        }
+
         // Store branding comes from the static fallback maps in
         // src/pricing/store-branding.ts; the remote (Turso-backed) branding
         // fetch is gated off in v1 along with the rest of the Turso surface.
