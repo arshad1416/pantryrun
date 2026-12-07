@@ -82,11 +82,6 @@ export async function deleteAllLocalData(): Promise<WipeResult> {
   // 1. Stop syncing so nothing re-persists while we wipe.
   await runStage('disconnect-sync', () => syncManager.disconnect(), result);
 
-  // 1b. The copy in the phone's Apple / Google account. Unconditional: it
-  //     holds this family's recovery words, which would otherwise rebuild the
-  //     master key on any phone signed in to that account.
-  await runStage('account-key-backup', () => clearFamilyKeyBackup(), result);
-
   // 2. Attempt known-key cleanup before clearing the identities used to locate it.
   //    clearRecoveryPhrase() and clearPasskeyData() must run BEFORE membership
   //    and device identity are cleared: they resolve their prefixed key names
@@ -95,6 +90,14 @@ export async function deleteAllLocalData(): Promise<WipeResult> {
   await runStage('passkeys', () => clearPasskeyData(), result);
   await runStage('master-key', () => clearMasterKey(), result);
   await runStage('family-membership', () => clearFamilyMembership(), result);
+  // The copy in the phone's Apple / Google account. Unconditional: it holds
+  // this family's recovery words, which would otherwise rebuild the master key
+  // on any phone signed in to that account. It runs only AFTER the recovery
+  // words and membership are gone: backups are queued, so a save already
+  // waiting in line runs before this clear, and any save queued later finds
+  // nothing left to back up. Clearing first let a waiting save re-upload the
+  // family that was just deleted.
+  await runStage('account-key-backup', () => clearFamilyKeyBackup(), result);
   await runStage('relay-credentials', () => clearRelayCredentials(), result);
   await runStage('settings', () => clearSettings(), result);
   await runStage('device-identity', () => clearDeviceIdentity(), result);
