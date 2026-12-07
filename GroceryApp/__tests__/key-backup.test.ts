@@ -229,7 +229,12 @@ describe('saving the family key', () => {
       expect(await reconcileFamilyKeyBackup()).toBe('failed');
       const logged = warn.mock.calls.map((c) => c.map(String).join(' ')).join('\n');
       expect(logged).toContain('ERR_KEY_BACKUP_STORE');
-      for (const word of phrase.split(' ')) expect(logged).not.toMatch(new RegExp(`\\b${word}\\b`));
+      expect(logged).not.toContain(phrase);
+      // The fixed message holds English words ("save", "will", "retry"...)
+      // that are also recovery words, so a random phrase can share one.
+      // Check what is left once the known message is removed.
+      const rest = logged.replace(/\[keyBackup\] save failed \([A-Z_]+\); will retry next launch/g, '');
+      for (const word of phrase.split(' ')) expect(rest).not.toMatch(new RegExp(`\\b${word}\\b`));
     } finally {
       warn.mockRestore();
     }
