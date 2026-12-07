@@ -377,8 +377,16 @@ export function isPlusTestUnlockBuild(env: Record<string, string | undefined> = 
   return env.EXPO_PUBLIC_PLUS_TEST_UNLOCK === '1';
 }
 
+/**
+ * Plus is unlocked on every build while testing runs (owner decision,
+ * 7 Dec 2026). Unlike EXPO_PUBLIC_PLUS_TEST_UNLOCK this does not depend on
+ * the build tool, so local Gradle builds get it too. Set to false when
+ * testing ends, before any store release.
+ */
+export const PLUS_UNLOCKED_FOR_TESTING: boolean = true;
+
 export async function resolveEntitlement(): Promise<boolean> {
-  if (isQaBetaBuild() || isPlusTestUnlockBuild()) {
+  if (PLUS_UNLOCKED_FOR_TESTING || isQaBetaBuild() || isPlusTestUnlockBuild()) {
     useEntitlementStore.setState({ isPlus: true, resolution: 'resolved' });
     return true;
   }
