@@ -34,6 +34,9 @@ import {
 } from '../src/config/entitlements';
 import { getDoc } from '../src/sync/yjs-adapter';
 import { getDatabase } from '../src/storage/database';
+// Exercise real gating, not the testing-period unlock.
+jest.mock('../src/config/plusTesting', () => ({ PLUS_UNLOCKED_FOR_TESTING: false }));
+
 
 // The watermelondb mock (jest moduleNameMapper) exposes _resetDB; the real
 // package types don't, hence the require + any.

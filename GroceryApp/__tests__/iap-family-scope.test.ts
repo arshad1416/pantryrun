@@ -21,6 +21,9 @@ import {
 import { getDatabase } from '../src/storage/database';
 import { getDoc } from '../src/sync/yjs-adapter';
 import { leaveFamily } from '../src/identity/family';
+// Exercise real gating, not the testing-period unlock.
+jest.mock('../src/config/plusTesting', () => ({ PLUS_UNLOCKED_FOR_TESTING: false }));
+
 
 const SecureStore = require('expo-secure-store');
 const { _resetDB } = require('@nozbe/watermelondb') as any;

@@ -34,6 +34,7 @@ import { create } from 'zustand';
 import { Q } from '@nozbe/watermelondb';
 import { getDatabase } from '../storage/database';
 import { getDoc } from '../sync/yjs-adapter';
+import { PLUS_UNLOCKED_FOR_TESTING } from './plusTesting';
 
 // ─── Product constants ───────────────────────────────────────────────────────
 // Same SKU on both stores. Products are created by the owner in App Store
@@ -377,13 +378,7 @@ export function isPlusTestUnlockBuild(env: Record<string, string | undefined> = 
   return env.EXPO_PUBLIC_PLUS_TEST_UNLOCK === '1';
 }
 
-/**
- * Plus is unlocked on every build while testing runs (owner decision,
- * 7 Dec 2026). Unlike EXPO_PUBLIC_PLUS_TEST_UNLOCK this does not depend on
- * the build tool, so local Gradle builds get it too. Set to false when
- * testing ends, before any store release.
- */
-export const PLUS_UNLOCKED_FOR_TESTING: boolean = true;
+export { PLUS_UNLOCKED_FOR_TESTING };
 
 export async function resolveEntitlement(): Promise<boolean> {
   if (PLUS_UNLOCKED_FOR_TESTING || isQaBetaBuild() || isPlusTestUnlockBuild()) {
