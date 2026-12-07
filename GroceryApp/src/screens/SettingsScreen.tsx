@@ -25,6 +25,7 @@ import {
   Linking,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 
 import {
   initSettings,
@@ -49,11 +50,7 @@ import { scrapingAdapter } from '../pricing/scraping';
 import ContributeConsentModal from '../components/ContributeConsentModal';
 import { friendlyError } from '../utils/friendlyError';
 import { useThemeStore, useActiveTheme } from '../state/useThemeStore';
-import {
-  useEntitlementStore,
-  restorePlus,
-  PLUS_PAYWALL_COPY,
-} from '../config/entitlements';
+import { useEntitlementStore } from '../config/entitlements';
 import PlusPaywall, { usePlusPriceLabel, openManageSubscriptions } from '../components/PlusPaywall';
 import {
   useBrandPreferenceStore,
@@ -126,6 +123,70 @@ function SegmentedControl({ options, selected, onSelect, theme }: SegmentedContr
             >
               {opt.label}
             </Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+}
+
+// ─── Grouped list rows (mockup s6) ───────────────────────────────────────────
+
+interface ListRowProps {
+  icon: React.ReactNode;
+  label: string;
+  info?: SettingsHelpKey;
+  theme: typeof themeColors.light;
+  last?: boolean;
+  onPress?: () => void;
+  disabled?: boolean;
+  children?: React.ReactNode;
+}
+
+/** One row of a grouped card: icon, label, optional (i), trailing control. */
+function ListRow({ icon, label, info, theme, last, onPress, disabled, children }: ListRowProps) {
+  const content = (
+    <>
+      <View style={styles.rowIcon}>{icon}</View>
+      <View style={[styles.labelWithInfo, { flex: 1, flexShrink: 1 }]}>
+        <Text style={[styles.rowLabel, { color: theme.text, flexShrink: 1 }]} numberOfLines={1}>
+          {label}
+        </Text>
+        {info ? <InfoButton helpKey={info} /> : null}
+      </View>
+      <View style={styles.rowTrailing}>{children}</View>
+    </>
+  );
+  const rowStyle = [styles.listRow, !last && { borderBottomWidth: StyleSheet.hairlineWidth * 2, borderBottomColor: theme.divider }];
+  return onPress ? (
+    <TouchableOpacity style={rowStyle} onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label}>
+      {content}
+    </TouchableOpacity>
+  ) : (
+    <View style={rowStyle}>{content}</View>
+  );
+}
+
+/** Compact Light / Dark / Auto segment that fits inside a row. */
+function MiniSegmented({ options, selected, onSelect, theme }: SegmentedControlProps) {
+  return (
+    <View style={[styles.miniSegmented, { borderColor: theme.border, backgroundColor: theme.inputBg }]}>
+      {options.map((opt, i) => {
+        const isActive = selected === opt.value;
+        return (
+          <TouchableOpacity
+            key={opt.value}
+            style={[
+              styles.miniSegment,
+              i > 0 && { borderLeftWidth: 1, borderLeftColor: theme.border },
+              isActive && { backgroundColor: theme.segmentActiveBg, borderLeftColor: theme.segmentActiveBg },
+            ]}
+            onPress={() => onSelect(opt.value)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: isActive }}
+            accessibilityLabel={`${opt.label} appearance`}
+          >
+            <Text style={[styles.miniSegmentText, { color: isActive ? '#fff' : theme.secondaryText }]}>{opt.label}</Text>
           </TouchableOpacity>
         );
       })}
@@ -253,6 +314,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Settings'>;
 export default function SettingsScreen({ navigation }: Props) {
   // Advanced (technical) settings are folded away until asked for.
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [fsaEditing, setFsaEditing] = useState(false);
 
   const [settings, setSettingsState] = useState<AppSettings | null>(null);
   const [connectionStatus, setConnectionStatus] =
@@ -519,6 +581,25 @@ export default function SettingsScreen({ navigation }: Props) {
     setTestingConnection(false);
   }, [settings]);
 
+  async function enableNotifications(): Promise<void> {
+    const { requestNotificationPermissions, getNotificationPermissionStatus } = await import(
+      '../notifications/NotificationManager'
+    );
+    const granted = await requestNotificationPermissions();
+    const nextStatus = await getNotificationPermissionStatus();
+    setNotificationStatus(granted ? 'granted' : nextStatus);
+    if (!granted) {
+      Alert.alert(
+        'Notifications Blocked',
+        'Notification permission is turned off in system settings. Open Settings to allow notifications and app icon badges.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Open Settings', onPress: () => void Linking.openSettings() },
+        ],
+      );
+    }
+  }
+
   if (!loaded || !settings) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: theme.bg }]}>
@@ -538,33 +619,181 @@ export default function SettingsScreen({ navigation }: Props) {
     <ScrollView style={[styles.container, { backgroundColor: theme.bg }]} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
       <ScreenHeader title="Settings" onBack={() => navigation.goBack()} />
 
-      {/* ── Help & Contact ───────────────────────────────────────────── */}
+      {/* ── Help & Contact (mockup s6: coral card) ─────────────────────── */}
       <TouchableOpacity
-        style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border, minHeight: 48 }]}
+        style={[styles.helpCard, { backgroundColor: isDark ? '#3A2420' : '#FDE3DD' }]}
         onPress={() => navigation.navigate('Help')}
         accessibilityRole="button"
         accessibilityLabel="Help and Contact"
       >
-        <Text style={[styles.sectionTitle, { color: theme.text, marginBottom: 0 }]}>
-          💬 Help & Contact ›
+        <View style={[styles.helpIcon, { backgroundColor: theme.coral }]}>
+          <Ionicons name="chatbubble-ellipses" size={22} color="#fff" />
+        </View>
+        <View style={[styles.helpDivider, { backgroundColor: isDark ? '#5A3A33' : '#F4C4B9' }]} />
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.helpTitle, { color: theme.title }]}>Help & Contact</Text>
+          <Text style={[styles.helpSub, { color: theme.secondaryText }]}>Email support, FAQs</Text>
+        </View>
+        <Feather name="chevron-right" size={22} color={theme.text} />
+      </TouchableOpacity>
+
+      {/* ── Everyday options: one grouped card of rows ─────────────────── */}
+      <View style={[styles.groupCard, { backgroundColor: theme.cardBg }]} accessibilityLabel="Everyday">
+        <ListRow icon={<Feather name="bell" size={22} color={theme.primary} />} label="Notifications" info="notifications" theme={theme}>
+          <Switch
+            value={notificationStatus === 'granted'}
+            onValueChange={(on) => {
+              if (on) {
+                void enableNotifications();
+              } else {
+                Alert.alert(
+                  'Turn off notifications',
+                  'Notifications are switched off in your phone settings.',
+                  [
+                    { text: 'Cancel', style: 'cancel' },
+                    { text: 'Open Settings', onPress: () => void Linking.openSettings() },
+                  ],
+                );
+              }
+            }}
+            trackColor={{ false: theme.border, true: theme.primary }}
+            thumbColor="#fff"
+            accessibilityLabel="Notifications"
+          />
+        </ListRow>
+        <ListRow icon={<Feather name="moon" size={22} color={theme.primary} />} label="Appearance" info="appearance" theme={theme}>
+          <MiniSegmented
+            options={[
+              { label: 'Light', value: 'light' },
+              { label: 'Dark', value: 'dark' },
+              { label: 'Auto', value: 'system' },
+            ]}
+            selected={themeMode}
+            onSelect={(v) => setThemeMode(v as any)}
+            theme={theme}
+          />
+        </ListRow>
+        <ListRow icon={<Feather name="tag" size={22} color={theme.primary} />} label="Learn favourite brands" info="brandLearning" theme={theme}>
+          <Switch
+            value={isPlus && settings.brandLearningEnabled !== false}
+            onValueChange={(v) => {
+              if (!isPlus) {
+                setShowPlusPaywall(true);
+                return;
+              }
+              void handleUpdate({ brandLearningEnabled: v });
+            }}
+            trackColor={{ false: theme.border, true: theme.primary }}
+            thumbColor="#fff"
+            accessibilityLabel="Learn favourite brands"
+          />
+        </ListRow>
+        <ListRow icon={<Feather name="map-pin" size={22} color={theme.primary} />} label="Flyer deals near me" info="flipp" theme={theme}>
+          <Switch
+            value={settings.flyerScanEnabled ?? false}
+            onValueChange={(v) => handleUpdate({ flyerScanEnabled: v })}
+            trackColor={{ false: theme.border, true: theme.primary }}
+            thumbColor="#fff"
+            accessibilityLabel="Flyer deals near me"
+          />
+        </ListRow>
+        <ListRow
+          icon={<Feather name="mail" size={22} color={theme.primary} />}
+          label={`Postal area ${(((settings as any).flippFsa as string | undefined) ?? '').toUpperCase()}`.trim()}
+          info="fsa"
+          theme={theme}
+          last={!fsaEditing}
+          onPress={() => setFsaEditing((v) => !v)}
+        >
+          <Feather name={fsaEditing ? 'chevron-down' : 'chevron-right'} size={22} color={theme.text} />
+        </ListRow>
+        {fsaEditing && (
+          <View style={{ paddingBottom: 14 }}>
+            <TextInput
+              style={[styles.settingsInput, { backgroundColor: theme.inputBg, color: theme.text, borderColor: theme.border }]}
+              value={(settings as any).flippFsa}
+              onChangeText={(v) => handleUpdate({ flippFsa: v.toUpperCase().slice(0, 3) } as any)}
+              placeholder="First 3 characters of your postal code"
+              placeholderTextColor={theme.secondaryText}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              maxLength={3}
+              accessibilityLabel="Postal area"
+            />
+          </View>
+        )}
+      </View>
+
+      {/* ── Plus ───────────────────────────────────────────────────────── */}
+      {/* Entitlement state is computed ONLY in src/config/entitlements.ts.
+          Plus is sold only on the PlusPaywall modal, which also carries
+          Restore Purchases, terms and manage links (Guideline 3.1.2). */}
+      <Text style={[styles.groupLabel, { color: theme.secondaryText }]}>Plus</Text>
+      <View style={[styles.groupCard, { backgroundColor: theme.cardBg }]}>
+        <ListRow
+          icon={<MaterialCommunityIcons name="crown-outline" size={24} color={theme.coral} />}
+          label="PantryRun Plus"
+          info="plus"
+          theme={theme}
+          last
+          onPress={() => (isPlus ? openManageSubscriptions() : setShowPlusPaywall(true))}
+          disabled={plusBusy}
+        >
+          <View style={[styles.statusPill, { backgroundColor: isPlus ? theme.savingsBg : theme.chipBg }]}>
+            {isPlus ? <Feather name="check" size={14} color={theme.savingsText} /> : null}
+            <Text style={[styles.statusPillText, { color: isPlus ? theme.savingsText : theme.primary }]}>
+              {isPlus ? 'Active' : plusPriceLabel}
+            </Text>
+          </View>
+          <Feather name="chevron-right" size={22} color={theme.text} />
+        </ListRow>
+        <PlusPaywall visible={showPlusPaywall} onClose={() => setShowPlusPaywall(false)} />
+      </View>
+
+      {/* ── Privacy ────────────────────────────────────────────────────── */}
+      <Text style={[styles.groupLabel, { color: theme.secondaryText }]}>Privacy</Text>
+      <View style={[styles.groupCard, { backgroundColor: theme.cardBg }]}>
+        <ListRow
+          icon={<MaterialCommunityIcons name="shield-check-outline" size={24} color={theme.primary} />}
+          label="Privacy & your data"
+          info="privacy"
+          theme={theme}
+          last
+          onPress={() => navigation.navigate('Privacy')}
+        >
+          <Feather name="chevron-right" size={22} color={theme.text} />
+        </ListRow>
+      </View>
+
+      {/* ── Advanced (collapsed by default) ──────────────────────────── */}
+      <TouchableOpacity
+        style={[styles.groupCard, styles.advancedRow, { backgroundColor: theme.cardBg }]}
+        onPress={() => setAdvancedOpen((v) => !v)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: advancedOpen }}
+        accessibilityLabel="Advanced — server, device ID, data reset"
+        testID="settings-advanced-toggle"
+      >
+        <Feather name="settings" size={22} color={theme.primary} />
+        <Text style={[styles.rowLabel, { color: theme.text, flex: 1 }]} numberOfLines={1}>
+          Advanced <Text style={[styles.advancedHint, { color: theme.secondaryText }]}>(server, device ID, data reset)</Text>
+        </Text>
+        <Feather name={advancedOpen ? 'chevron-up' : 'chevron-down'} size={20} color={theme.text} />
+      </TouchableOpacity>
+      {advancedOpen && (
+        <>
+      {/* ── Family & Google Home moved to the Family tab ─────────────── */}
+      <TouchableOpacity
+        style={[styles.section, styles.pointerRow, { backgroundColor: theme.cardBg, borderColor: theme.border }]}
+        onPress={() => navigation.navigate('Family')}
+        accessibilityRole="button"
+        accessibilityLabel="Family sharing and Google Home are on the Family tab"
+      >
+        <Text style={[styles.pointerText, { color: theme.text }]}>
+          Family sharing and Google Home are on the Family tab ›
         </Text>
       </TouchableOpacity>
 
-      <Text style={[styles.groupLabel, { color: theme.secondaryText }]}>Everyday</Text>
-      {/* ── Appearance Selector ─────────────────────────────────────────── */}
-      <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-        <SectionTitle title="Appearance" info="appearance" color={theme.text} />
-        <SegmentedControl
-          options={[
-            { label: 'System Default', value: 'system' },
-            { label: 'Light Mode', value: 'light' },
-            { label: 'Dark Mode', value: 'dark' },
-          ]}
-          selected={themeMode}
-          onSelect={(v) => setThemeMode(v as any)}
-          theme={theme}
-        />
-      </View>
 
       {/* ── Notifications ───────────────────────────────────────────────── */}
       <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
@@ -577,24 +806,7 @@ export default function SettingsScreen({ navigation }: Props) {
         {notificationStatus !== 'granted' && (
           <TouchableOpacity
             style={[styles.generateQrBtn, { backgroundColor: theme.primary }]}
-            onPress={async () => {
-              const { requestNotificationPermissions, getNotificationPermissionStatus } = await import(
-                '../notifications/NotificationManager'
-              );
-              const granted = await requestNotificationPermissions();
-              const nextStatus = await getNotificationPermissionStatus();
-              setNotificationStatus(granted ? 'granted' : nextStatus);
-              if (!granted) {
-                Alert.alert(
-                  'Notifications Blocked',
-                  'Notification permission is turned off in system settings. Open Settings to allow notifications and app icon badges.',
-                  [
-                    { text: 'Cancel', style: 'cancel' },
-                    { text: 'Open Settings', onPress: () => void Linking.openSettings() },
-                  ],
-                );
-              }
-            }}
+            onPress={() => void enableNotifications()}
           >
             <Text style={styles.generateQrBtnText}>Enable Notifications</Text>
           </TouchableOpacity>
@@ -652,6 +864,7 @@ export default function SettingsScreen({ navigation }: Props) {
           </Text>
         </TouchableOpacity>
       </View>
+
 
       {/* ── Smart Brand Learning (PantryRun Plus) ────────────────────────── */}
       <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
@@ -733,122 +946,6 @@ export default function SettingsScreen({ navigation }: Props) {
         )}
       </View>
 
-      {/* ── PantryRun Plus ────────────────────────────────────────────────── */}
-      {/* PantryRun Plus. Entitlement state is computed ONLY in
-          src/config/entitlements.ts; this section reads the store and routes
-          purchase/restore to it. This replaces the old MANAGED_TIER
-          subscription-key field — the two must never ship together
-          (Guideline 3.1.1: no dead purchase path). */}
-      <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-        <SectionTitle title="PantryRun Plus" info="plus" color={theme.text} />
-        {isPlus ? (
-          <>
-            <Text style={[styles.sectionDescription, { color: theme.secondaryText }]}>
-              ✨ Plus is active for your family. Multi-stop Trip Optimizer & auto-sort,
-              Smart Brand Learning, full multi-store weekly flyer deals, and AI Flyer
-              Scanning are unlocked on every family device.
-            </Text>
-            <TouchableOpacity
-              style={[styles.securityButton, styles.securityButtonSecondary]}
-              onPress={openManageSubscriptions}
-            >
-              <Text style={styles.securityButtonTextSecondary}>
-                Manage Subscription
-              </Text>
-            </TouchableOpacity>
-          </>
-        ) : (
-          <>
-            <Text style={[styles.sectionDescription, { color: theme.secondaryText }]}>
-              {PLUS_PAYWALL_COPY}
-            </Text>
-            {/* Plus is sold on the PlusPaywall modal: plan, localized price,
-                renewal terms, Terms of Use / Privacy links (Guideline 3.1.2). */}
-            <TouchableOpacity
-              style={[styles.securityButton, { backgroundColor: theme.primary }, plusBusy && { opacity: 0.5 }]}
-              disabled={plusBusy}
-              onPress={() => setShowPlusPaywall(true)}
-            >
-              <Text style={styles.securityButtonText}>
-                ✨ Get PantryRun Plus • {plusPriceLabel}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.securityButton, styles.securityButtonSecondary, plusBusy && { opacity: 0.5 }]}
-              disabled={plusBusy}
-              onPress={() => {
-                restorePlus().then((ok) => {
-                  if (!ok) {
-                    const { lastError, pendingPayment } = useEntitlementStore.getState();
-                    if (pendingPayment) {
-                      Alert.alert(
-                        'Payment pending',
-                        'Your PantryRun Plus purchase is waiting for the store to confirm payment. Plus unlocks automatically once it goes through.',
-                      );
-                    } else if (lastError) {
-                      console.warn('[SettingsScreen:RestorePlus] restore failed:', lastError);
-                      Alert.alert('Restore failed', "We couldn't restore your purchase. Please try again." + SUPPORT_HINT);
-                    }
-                  }
-                });
-              }}
-            >
-              <Text style={styles.securityButtonTextSecondary}>
-                ↺ Restore Purchase
-              </Text>
-            </TouchableOpacity>
-          </>
-        )}
-        <PlusPaywall visible={showPlusPaywall} onClose={() => setShowPlusPaywall(false)} />
-      </View>
-
-      {/* ── Privacy ──────────────────────────────────────────────────────── */}
-      <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-        <SectionTitle title="Privacy" info="privacy" color={theme.text} />
-        <Text style={[styles.sectionDescription, { color: theme.secondaryText }]}>
-          View how PantryRun handles your data, manage privacy controls, and access legal documents.
-        </Text>
-        <TouchableOpacity
-          style={[styles.securityButton, { backgroundColor: '#6366F1' }]}
-          onPress={() => navigation.navigate('Privacy')}
-        >
-          <Text style={styles.securityButtonText}>
-            🔒 Privacy Settings
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* ── Family & Google Home moved to the Family tab ─────────────── */}
-      <TouchableOpacity
-        style={[styles.section, styles.pointerRow, { backgroundColor: theme.cardBg, borderColor: theme.border }]}
-        onPress={() => navigation.navigate('Family')}
-        accessibilityRole="button"
-        accessibilityLabel="Family sharing and Google Home are on the Family tab"
-      >
-        <Text style={[styles.pointerText, { color: theme.text }]}>
-          Family sharing and Google Home are on the Family tab ›
-        </Text>
-      </TouchableOpacity>
-
-      {/* ── Advanced (collapsed by default) ──────────────────────────── */}
-      <TouchableOpacity
-        style={[styles.section, styles.advancedHeader, { backgroundColor: theme.cardBg, borderColor: theme.border }]}
-        onPress={() => setAdvancedOpen((v) => !v)}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: advancedOpen }}
-        accessibilityLabel="Advanced — server, prices, updates and more"
-        testID="settings-advanced-toggle"
-      >
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.sectionTitle, { color: theme.text, marginBottom: 2 }]}>Advanced</Text>
-          <Text style={[styles.advancedHint, { color: theme.secondaryText }]}>
-            Advanced — server, prices, updates and more
-          </Text>
-        </View>
-        <Text style={[styles.advancedChevron, { color: theme.secondaryText }]}>{advancedOpen ? '⌃' : '⌄'}</Text>
-      </TouchableOpacity>
-      {advancedOpen && (
-        <>
       {/* ── Tier Selector (see MANAGED_TIER_ENABLED) ─────────────────── */}
       {MANAGED_TIER_ENABLED && (
       <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
@@ -1477,6 +1574,42 @@ export default function SettingsScreen({ navigation }: Props) {
 // ─── Styles ──────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
+  helpCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 16,
+    marginTop: 4,
+    marginBottom: 12,
+    paddingVertical: 18,
+    paddingHorizontal: 16,
+    borderRadius: 22,
+    gap: 14,
+  },
+  helpIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  helpDivider: { width: 1, alignSelf: 'stretch', marginVertical: 2 },
+  helpTitle: { fontSize: 20, fontFamily: fonts.bold },
+  helpSub: { fontSize: 15, fontFamily: fonts.regular, marginTop: 2 },
+  groupCard: {
+    marginHorizontal: 16,
+    marginBottom: 12,
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    elevation: 1,
+  },
+  listRow: { flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingVertical: 8, gap: 12 },
+  rowIcon: { width: 28, alignItems: 'center' },
+  rowLabel: { fontSize: 17, fontFamily: fonts.semibold },
+  rowTrailing: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  miniSegmented: { flexDirection: 'row', borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
+  miniSegment: { paddingHorizontal: 12, paddingVertical: 7 },
+  miniSegmentText: { fontSize: 14, fontFamily: fonts.semibold },
+  statusPill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 5, borderRadius: 14 },
+  statusPillText: { fontSize: 15, fontFamily: fonts.semibold },
+  advancedRow: { flexDirection: 'row', alignItems: 'center', minHeight: 56, gap: 12 },
   container: {
     flex: 1,
     backgroundColor: '#f5f5f5',
@@ -1506,13 +1639,11 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   groupLabel: {
-    fontSize: 15,
-    fontFamily: fonts.bold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-    marginHorizontal: 20,
-    marginTop: 12,
-    marginBottom: 2,
+    fontSize: 17,
+    fontFamily: fonts.semibold,
+    marginHorizontal: 26,
+    marginTop: 4,
+    marginBottom: 8,
   },
   pointerRow: { minHeight: 56, justifyContent: 'center' },
   pointerText: { fontSize: 17, fontFamily: fonts.semibold},

@@ -109,7 +109,12 @@ export function useFamilyInvite() {
     };
   }, [pairingCode]);
 
-  const generateInvite = useCallback(async () => {
+  /**
+   * Create a fresh invite. Returns its token, or null on failure. `quiet`
+   * skips the "Invite ready" explainer when the caller goes straight on to
+   * show the QR or the share sheet (a sync warning is still shown).
+   */
+  const generateInvite = useCallback(async (opts?: { quiet?: boolean }): Promise<string | null> => {
     try {
       const { createFamilyInviteLink, attachInPersonFamilyKey } = await import('../identity/invite-link');
       const { getMasterKey } = await import('../crypto');
@@ -118,6 +123,7 @@ export function useFamilyInvite() {
       setPairingCode(token);
       const masterKey = await getMasterKey();
       setInPersonQrToken(masterKey ? attachInPersonFamilyKey(token, masterKey) : token);
+      if (opts?.quiet && !selfEnrollFailed) return token;
       Alert.alert(
         'Invite ready',
         'Have your family member scan this QR code in PantryRun → Family → Join a family — no recovery words needed when scanning in person! (Valid 7 days, single use.)' +
@@ -126,8 +132,10 @@ export function useFamilyInvite() {
             : ''),
         [{ text: 'OK' }],
       );
+      return token;
     } catch (err) {
       Alert.alert('Could not create invite', friendlyError(err, 'Please try again.'));
+      return null;
     }
   }, []);
 
@@ -137,7 +145,8 @@ export function useFamilyInvite() {
   const qrData = pairingCode ? inviteUrl(inPersonQrToken ?? pairingCode) : '';
 
   /** Share the keyless remote link through the system share sheet. */
-  const shareInviteLink = useCallback(() => {
+  const shareInviteLink = useCallback((freshToken?: string) => {
+    if (freshToken) return shareInvite(inviteUrl(freshToken));
     if (!pairingCode) return Promise.resolve();
     return shareInvite(inviteUrl(pairingCode));
   }, [pairingCode, shareInvite]);

@@ -125,6 +125,7 @@ describe('SettingsScreen restructure', () => {
   });
 
   it('puts Help & Contact before the everyday options', () => {
-    expect(src.indexOf('Help & Contact')).toBeLessThan(src.indexOf('>Everyday<'));
+    expect(src.indexOf('Help & Contact')).toBeLessThan(src.indexOf('accessibilityLabel="Everyday"'));
+    expect(src.indexOf('accessibilityLabel="Everyday"')).toBeGreaterThan(-1);
   });
 });
