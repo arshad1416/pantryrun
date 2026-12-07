@@ -34,6 +34,7 @@ import { inferCategory } from '../utils/inferCategory';
 import { friendlyError } from '../utils/friendlyError';
 import type { GroceryCategory } from '../types';
 import { fonts } from '../components/typography';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 interface ImportListSheetProps {
   visible: boolean;
@@ -57,6 +58,7 @@ export default function ImportListSheet({ visible, listId, onClose, onImported }
   const familyMembers = useFamilyStore((s) => s.members);
   const activeTheme = useActiveTheme();
   const theme = themeColors[activeTheme];
+  const insets = useSafeAreaInsets();
 
   const [text, setText] = useState('');
   const [includeChecked, setIncludeChecked] = useState(false);
@@ -220,7 +222,7 @@ export default function ImportListSheet({ visible, listId, onClose, onImported }
         </ScrollView>
 
         <TouchableOpacity
-          style={[styles.importBtn, { backgroundColor: theme.primary }, (count === 0 || importing) && styles.importBtnDisabled]}
+          style={[styles.importBtn, { backgroundColor: theme.primary, marginBottom: 12 + insets.bottom }, (count === 0 || importing) && styles.importBtnDisabled]}
           onPress={handleImport}
           disabled={count === 0 || importing}
           accessibilityRole="button"

@@ -34,6 +34,7 @@ import { flyerScanAdapter } from '../pricing/flyer-scan';
 import type { ScannedFlyerPrice } from '../pricing/flyer-types';
 import { themeColors } from './groceryTheme';
 import { fonts } from './typography';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // ─── Props ──────────────────────────────────────────────────────────────────
 
@@ -58,6 +59,7 @@ export default function FlyerScanFlow({
   onComplete,
   theme,
 }: FlyerScanFlowProps) {
+  const insets = useSafeAreaInsets();
   const [step, setStep] = useState<Step>('store');
   const [store, setStore] = useState<{ storeId: string; storeName: string } | null>(null);
   const [resultCount, setResultCount] = useState(0);
@@ -221,7 +223,14 @@ export default function FlyerScanFlow({
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={handleClose}>
-      <View style={[styles.container, { backgroundColor: theme.bg }]}>{renderBody()}</View>
+      <View
+        style={[
+          styles.container,
+          { backgroundColor: theme.bg, paddingTop: 20 + insets.top, paddingBottom: 20 + insets.bottom },
+        ]}
+      >
+        {renderBody()}
+      </View>
     </Modal>
   );
 }

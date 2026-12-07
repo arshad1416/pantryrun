@@ -99,7 +99,9 @@ function itemRow(item: PlanItem, line: PlanLine, now: number): TripPlanItem {
     itemName: item.name,
     quantity: item.quantity,
     price: o.offer.price,
-    unit: o.offer.unit,
+    // The quantity is in the list item's unit (e.g. 450 g); the offer's unit is
+    // only its pricing basis (e.g. per kg), so pairing them read "×450 kg".
+    unit: item.unit || '',
     lineTotal: o.purchase.costCents / 100,
     evidence: describeEvidence(o.offer, now),
     verified: o.verified,
