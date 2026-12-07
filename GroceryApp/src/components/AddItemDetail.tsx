@@ -19,6 +19,7 @@ import {
   Image,
 } from 'react-native';
 import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BUILT_IN_CATEGORIES } from '../types';
 import ItemIcon from './ItemIcon';
 import { themeColors } from './groceryTheme';
@@ -65,6 +66,9 @@ export default function AddItemDetail({
   imageUrl,
 }: AddItemDetailProps) {
   const theme: Theme = isDark ? themeColors.dark : themeColors.light;
+  // The sheet fills the screen on Android (edge-to-edge): keep it clear of the
+  // status bar and the gesture bar.
+  const insets = useSafeAreaInsets();
   const learned = useBrandPreferenceStore((s) => s.preferences);
   const [brandText, setBrandText] = useState(draft.brand ?? '');
   const [aisleOpen, setAisleOpen] = useState(false);
@@ -85,7 +89,7 @@ export default function AddItemDetail({
   const lockedName = draft.name;
 
   return (
-    <View style={[styles.wrap, { backgroundColor: theme.bg }]}>
+    <View style={[styles.wrap, { backgroundColor: theme.bg, paddingTop: insets.top }]}>
       <View style={styles.grabber}>
         <View style={[styles.grabberBar, { backgroundColor: theme.border }]} />
       </View>
@@ -285,7 +289,7 @@ export default function AddItemDetail({
         )}
       </ScrollView>
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, { paddingBottom: 16 + insets.bottom }]}>
         <TouchableOpacity
           style={[styles.addBtn, { backgroundColor: theme.primary }, adding && { opacity: 0.6 }]}
           onPress={onAdd}
@@ -318,43 +322,43 @@ const styles = StyleSheet.create({
   },
   title: { fontFamily: fonts.bold, fontSize: 28 },
   scroll: { paddingHorizontal: 20, paddingBottom: 24 },
-  topRow: { flexDirection: 'row', gap: 16, marginTop: 8 },
+  topRow: { flexDirection: 'row', gap: 14, marginTop: 8 },
   pictureTile: {
-    width: 116,
-    height: 132,
+    width: 100,
+    height: 124,
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  picture: { width: 96, height: 112 },
-  iconScale: { transform: [{ scale: 1.9 }] },
+  picture: { width: 84, height: 104 },
+  iconScale: { transform: [{ scale: 1.7 }] },
   topRight: { flex: 1 },
   itemName: { fontFamily: fonts.bold, fontSize: 34, marginBottom: 8 },
   sizeQtyRow: { flexDirection: 'row', alignItems: 'flex-start', flexWrap: 'wrap', rowGap: 10 },
   sizeCol: { flexShrink: 1 },
   smallLabel: { fontFamily: fonts.semibold, fontSize: 15, marginBottom: 8 },
-  sizeChips: { flexDirection: 'row', gap: 6 },
+  sizeChips: { flexDirection: 'row', gap: 5 },
   sizeChip: {
-    minWidth: 46,
-    height: 40,
-    paddingHorizontal: 10,
+    minWidth: 40,
+    height: 38,
+    paddingHorizontal: 7,
     borderRadius: 20,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sizeChipText: { fontFamily: fonts.semibold, fontSize: 15 },
-  vDivider: { width: 1, alignSelf: 'stretch', marginHorizontal: 10 },
+  sizeChipText: { fontFamily: fonts.semibold, fontSize: 14 },
+  vDivider: { width: 1, alignSelf: 'stretch', marginHorizontal: 7 },
   stepper: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1.5,
     borderRadius: 22,
-    height: 44,
+    height: 40,
   },
-  stepBtn: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
-  stepValue: { fontFamily: fonts.bold, fontSize: 18, minWidth: 26, textAlign: 'center' },
+  stepBtn: { width: 30, height: 40, alignItems: 'center', justifyContent: 'center' },
+  stepValue: { fontFamily: fonts.bold, fontSize: 17, minWidth: 22, textAlign: 'center' },
   sectionLabel: { fontFamily: fonts.bold, fontSize: 20, marginTop: 22, marginBottom: 10 },
   search: {
     flexDirection: 'row',
