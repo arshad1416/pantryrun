@@ -38,7 +38,9 @@ describe('safe areas', () => {
     expect(src).toMatch(/contentContainerStyle=\{\{ paddingBottom: insets\.bottom \+ 24 \}\}/);
   });
 
-  it('Settings keeps its last rows above the navigation bar', () => {
-    expect(read('src/screens/SettingsScreen.tsx')).toMatch(/contentContainerStyle=\{\{ paddingBottom: insets\.bottom \+ 24 \}\}/);
+  it('Settings keeps its last rows above the navigation bar and scrolled rows out from under the clock', () => {
+    const src = read('src/screens/SettingsScreen.tsx');
+    expect(src).toMatch(/contentContainerStyle=\{\{ paddingBottom: insets\.bottom \+ 24 \}\}/);
+    expect(src).toMatch(/position: 'absolute', top: 0, left: 0, right: 0, height: insets\.top, backgroundColor: theme\.bg/);
   });
 });
