@@ -1,6 +1,13 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { isPlusTestUnlockBuild, PLUS_UNLOCKED_FOR_TESTING } from '../src/config/entitlements';
+import {
+  isPlusTestUnlockBuild,
+  PLUS_UNLOCKED_FOR_TESTING,
+  refreshFamilyScope,
+  resolveEntitlement,
+  startEntitlementLifecycle,
+  useEntitlementStore,
+} from '../src/config/entitlements';
 
 const eas = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'eas.json'), 'utf8'));
 
@@ -24,5 +31,13 @@ describe('Plus test unlock', () => {
 
   it('exposes the testing-period switch as a boolean', () => {
     expect(typeof PLUS_UNLOCKED_FOR_TESTING).toBe('boolean');
+  });
+
+  it('stays unlocked through the lifecycle and foreground refresh while testing', async () => {
+    if (!PLUS_UNLOCKED_FOR_TESTING) return;
+    await resolveEntitlement();
+    await startEntitlementLifecycle();
+    await refreshFamilyScope();
+    expect(useEntitlementStore.getState().isPlus).toBe(true);
   });
 });

@@ -168,6 +168,7 @@ function computeIsPlus(record: PlusEntitlement | null): boolean {
  *  resolve and on foreground; call it after leaving/joining a family to apply
  *  the change immediately. */
 export async function refreshFamilyScope(): Promise<void> {
+  if (isTestingUnlockActive()) return;
   gatingFamilyId = await currentFamilyId();
   const { record, isPlus } = useEntitlementStore.getState();
   const next = computeIsPlus(record);
@@ -380,8 +381,18 @@ export function isPlusTestUnlockBuild(env: Record<string, string | undefined> = 
 
 export { PLUS_UNLOCKED_FOR_TESTING };
 
+/**
+ * True when Plus is unlocked without a purchase (testing period, QA build or
+ * the preview env flag). Every path that sets isPlus must check this first:
+ * the foreground family-scope refresh used to recompute from the (empty)
+ * purchase record and re-lock Plus seconds after launch.
+ */
+export function isTestingUnlockActive(): boolean {
+  return PLUS_UNLOCKED_FOR_TESTING || isQaBetaBuild() || isPlusTestUnlockBuild();
+}
+
 export async function resolveEntitlement(): Promise<boolean> {
-  if (PLUS_UNLOCKED_FOR_TESTING || isQaBetaBuild() || isPlusTestUnlockBuild()) {
+  if (isTestingUnlockActive()) {
     useEntitlementStore.setState({ isPlus: true, resolution: 'resolved' });
     return true;
   }
@@ -1168,7 +1179,7 @@ let lifecycleStarted = false;
  *     returns from the background.
  */
 export async function startEntitlementLifecycle(): Promise<void> {
-  if (isQaBetaBuild()) {
+  if (isTestingUnlockActive()) {
     useEntitlementStore.setState({ isPlus: true, resolution: 'resolved' });
     return;
   }
