@@ -32,6 +32,8 @@ import { themeColors } from '../components/groceryTheme';
 import { useFamilyInvite } from '../hooks/useFamilyInvite';
 import { useGoogleHomeLink, VOICE_ASSISTANT_LINKING_ENABLED } from '../hooks/useGoogleHomeLink';
 import { getFamilyId } from '../identity/family';
+import { resolveFamilyView } from '../identity/familyMembersModel';
+import type { FamilyMember } from '../types';
 import type { KeyBackupStatus } from '../identity/keyBackup';
 import { isFamilyKeyBackedUp } from '../navigation/shouldShowWelcome';
 import { fonts } from '../components/typography';
@@ -46,8 +48,12 @@ export default function FamilyScreen({ navigation }: Props) {
   const lists = useListStore((s) => s.lists);
   const members = useFamilyStore((s) => s.members);
   const activeMemberId = useFamilyStore((s) => s.activeMemberId);
-  const loadMembers = useFamilyStore((s) => s.loadMembers);
   const [inFamily, setInFamily] = useState<boolean | null>(null);
+  const [familyId, setFamilyIdState] = useState<string | null>(null);
+  const [myName, setMyName] = useState<string | null>(null);
+  const [nameDraft, setNameDraft] = useState('');
+  const [editingName, setEditingName] = useState(false);
+  const [savingName, setSavingName] = useState(false);
 
   // Automatic backup of the family key to the phone's Apple / Google account.
   const [backup, setBackup] = useState<KeyBackupStatus | null>(null);
@@ -84,22 +90,45 @@ export default function FamilyScreen({ navigation }: Props) {
   const invite = useFamilyInvite();
   const voice = useGoogleHomeLink();
 
+  // Announce this phone and load everyone's record from the E2EE family doc,
+  // now and whenever the tab comes back into view.
   useEffect(() => {
     let active = true;
-    (async () => {
+    const refresh = async () => {
       try {
-        const familyId = await getFamilyId();
+        const id = await getFamilyId();
         if (!active) return;
-        setInFamily(familyId !== null);
-        if (familyId) await loadMembers(familyId);
+        setFamilyIdState(id);
+        setInFamily(id !== null);
+        const { refreshFamilyMembers, getMyDisplayName } = await import('../identity/familyMembers');
+        await refreshFamilyMembers();
+        const name = await getMyDisplayName();
+        if (active) setMyName(name);
       } catch {
-        if (active) setInFamily(false);
+        if (active) setInFamily((prev) => prev ?? false);
       }
-    })();
+    };
+    void refresh();
+    const unsubscribeFocus = navigation.addListener('focus', () => void refresh());
     return () => {
       active = false;
+      unsubscribeFocus();
     };
-  }, [loadMembers]);
+  }, [navigation]);
+
+  const saveName = useCallback(async () => {
+    setSavingName(true);
+    try {
+      const { setMyDisplayName } = await import('../identity/familyMembers');
+      const saved = await setMyDisplayName(nameDraft);
+      setMyName(saved);
+      setEditingName(false);
+    } catch {
+      Alert.alert("Couldn't save your name", 'Please try again.');
+    } finally {
+      setSavingName(false);
+    }
+  }, [nameDraft]);
 
   const handleTabPress = useCallback(
     (tab: TabName) => {
@@ -121,7 +150,10 @@ export default function FamilyScreen({ navigation }: Props) {
     [navigation, lists],
   );
 
-  const memberList = Object.values(members).filter((m) => !m.isDeleted);
+  const view = resolveFamilyView(Object.values(members), activeMemberId, familyId);
+  const hasOthers = view.others.length > 0;
+  const joinedLabel = (m: FamilyMember) =>
+    m.joinedAt ? `Joined ${new Date(m.joinedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : null;
 
   const card = [styles.card, { backgroundColor: theme.cardBg, borderColor: theme.border }];
   const cardTitle = [styles.cardTitle, { color: theme.text }];
@@ -140,26 +172,101 @@ export default function FamilyScreen({ navigation }: Props) {
         {/* ── Who's in ── */}
         <View style={card}>
           <Text style={cardTitle}>Who's in</Text>
-          {memberList.length > 0 ? (
-            memberList.map((m) => (
-              <View key={m.id} style={styles.memberRow}>
-                <View style={[styles.avatar, { backgroundColor: theme.primary }]}>
-                  <Text style={styles.avatarText}>{(m.displayName || '?').charAt(0).toUpperCase()}</Text>
-                </View>
-                <Text style={[styles.memberName, { color: theme.text }]}>{m.displayName}</Text>
-                {m.id === activeMemberId ? (
-                  <Text style={[styles.thisPhone, { color: theme.primary }]}>This phone</Text>
-                ) : null}
-              </View>
-            ))
-          ) : inFamily === null ? (
+          {inFamily === null ? (
             <ActivityIndicator color={theme.primary} />
+          ) : !inFamily ? (
+            <Text style={body}>This phone is not in a family yet. Add someone below or join one.</Text>
           ) : (
-            <Text style={body}>
-              {inFamily
-                ? 'This phone is set up. No one else has joined yet — add someone below.'
-                : 'This phone is not in a family yet. Add someone below or join one.'}
-            </Text>
+            <>
+              {hasOthers && !view.iAmOwner && view.owner ? (
+                <Text style={[styles.familyOf, { color: theme.text }]}>
+                  {`You're in ${view.owner.displayName}'s family`}
+                </Text>
+              ) : hasOthers ? (
+                <Text style={[styles.familyOf, { color: theme.text }]}>Your family</Text>
+              ) : null}
+
+              {hasOthers ? (
+                (view.iAmOwner && view.self
+                  ? [view.self, ...view.others]
+                  : view.all
+                ).map((m) => {
+                  const isSelf = m.id === activeMemberId;
+                  const isOwner = !view.iAmOwner && view.owner?.id === m.id;
+                  const sub = isSelf ? null : m.nameIsSet === false ? 'Name not set yet' : joinedLabel(m);
+                  return (
+                    <View key={m.id} style={styles.memberRow}>
+                      <View style={[styles.avatar, { backgroundColor: theme.primary }]}>
+                        <Text style={styles.avatarText}>{(m.displayName || '?').charAt(0).toUpperCase()}</Text>
+                      </View>
+                      <View style={styles.flex}>
+                        <Text style={[styles.memberName, { color: theme.text }]}>{m.displayName}</Text>
+                        {sub ? <Text style={[styles.memberSub, { color: theme.secondaryText }]}>{sub}</Text> : null}
+                      </View>
+                      {isSelf ? (
+                        <Text style={[styles.thisPhone, { color: theme.primary }]}>You</Text>
+                      ) : isOwner ? (
+                        <Text style={[styles.thisPhone, { color: theme.primary }]}>Started the family</Text>
+                      ) : null}
+                    </View>
+                  );
+                })
+              ) : (
+                <Text style={body}>
+                  No one else has joined yet — add someone below. If someone already joined, they'll appear here once their phone has the latest PantryRun update and opens the app.
+                </Text>
+              )}
+
+              {/* ── Your name ── */}
+              {myName && !editingName ? (
+                <View style={[styles.row, styles.nameRow]}>
+                  <Text style={[styles.memberSub, styles.flex, { color: theme.secondaryText }]}>
+                    {`Your family sees you as ${myName}`}
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.linkBtn}
+                    onPress={() => {
+                      setNameDraft(myName);
+                      setEditingName(true);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Edit your name"
+                  >
+                    <Text style={[styles.linkText, { color: theme.primary }]}>Edit</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <View style={styles.nameRow}>
+                  <Text style={[styles.step, { color: theme.text }]}>What should your family call you?</Text>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      { color: theme.text, borderColor: theme.border, backgroundColor: theme.inputBg },
+                    ]}
+                    value={nameDraft}
+                    onChangeText={setNameDraft}
+                    placeholder="Your name"
+                    placeholderTextColor={theme.secondaryText}
+                    autoCapitalize="words"
+                    maxLength={40}
+                    returnKeyType="done"
+                    onSubmitEditing={() => void saveName()}
+                    accessibilityLabel="Your name"
+                  />
+                  <TouchableOpacity
+                    style={[...primaryBtn, (!nameDraft.trim() || savingName) && styles.btnDisabled]}
+                    onPress={() => void saveName()}
+                    disabled={!nameDraft.trim() || savingName}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.btnText}>Save name</Text>
+                  </TouchableOpacity>
+                  <Text style={[styles.memberSub, { color: theme.secondaryText }]}>
+                    Only your family can see this — it's end-to-end encrypted.
+                  </Text>
+                </View>
+              )}
+            </>
           )}
         </View>
 
@@ -390,6 +497,9 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   memberRow: { flexDirection: 'row', alignItems: 'center', minHeight: 52 },
+  memberSub: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 20 },
+  familyOf: { fontFamily: fonts.bold, fontSize: 17, marginBottom: 4 },
+  nameRow: { marginTop: 12 },
   avatar: {
     width: 40,
     height: 40,

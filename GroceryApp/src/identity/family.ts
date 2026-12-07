@@ -248,6 +248,9 @@ export async function acceptFamilyInvite(
     familyId: verification.familyId,
     deviceId: uint8ArrayToBase64(deviceKeypair.publicKey),
     joinedAt: Date.now(),
+    // The inviter's signing key; the Family tab uses it to say whose family
+    // this phone joined (it matches the inviter's member record signingKey).
+    invitedBy: inviteToken.deviceId,
   };
 
   // Store membership

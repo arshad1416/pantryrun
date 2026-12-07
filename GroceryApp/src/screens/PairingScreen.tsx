@@ -163,6 +163,10 @@ export default function PairingScreen({ navigation, route }: Props) {
           await bootstrapSync();
           const { useListStore } = await import('../state/useListStore');
           await useListStore.getState().loadLists().catch(() => {});
+          // Tell the family this phone joined (best effort).
+          import('../identity/familyMembers')
+            .then(({ refreshFamilyMembers }) => refreshFamilyMembers())
+            .catch(() => {});
           setStatusMessage('Joined family — sync is starting.');
           Alert.alert(
             'Joined Family',
@@ -191,7 +195,10 @@ export default function PairingScreen({ navigation, route }: Props) {
           );
         } else {
           const { bootstrapSync } = await import('../sync/bootstrap');
-          bootstrapSync().catch(() => {});
+          bootstrapSync()
+            .then(() => import('../identity/familyMembers'))
+            .then(({ refreshFamilyMembers }) => refreshFamilyMembers())
+            .catch(() => {});
           setStatusMessage('Joined family — sync is starting.');
           Alert.alert(
             'Joined Family',
