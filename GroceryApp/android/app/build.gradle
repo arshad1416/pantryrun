@@ -93,6 +93,11 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 31
+        // The Android APK workflow passes -PpantryrunVersionCode so each
+        // build installs over the last one.
+        if (findProperty('pantryrunVersionCode')) {
+            versionCode findProperty('pantryrunVersionCode').toInteger()
+        }
         versionName "1.31.0"
 
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
