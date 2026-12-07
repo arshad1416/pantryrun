@@ -226,11 +226,13 @@ const STATE_FILE =
  * lookup, session TTL, per-IP and per-code budgets, redirect_uri allowlist) is
  * therefore defence for an opt-in deploy, not for the default one: leave
  * ASSISTANT_INTEGRATION unset in production. Turning it on additionally
- * requires ASSISTANT_REDIRECT_URIS, since an empty allowlist refuses every
- * link attempt.
+ * requires ASSISTANT_REDIRECT_URIS and/or GOOGLE_HOME_PROJECT_ID, since an
+ * empty allowlist refuses every link attempt.
  *
  * Operator knobs, all optional, all per minute unless noted:
- *   ASSISTANT_REDIRECT_URIS   required; comma-separated, exact match
+ *   ASSISTANT_REDIRECT_URIS   comma-separated, exact match (generic clients)
+ *   GOOGLE_HOME_PROJECT_ID    comma-separated Google Home Actions project ids;
+ *                             each adds both Google redirect URIs (below)
  *   OAUTH_SESSION_TTL_MS      600000  pairing-session lifetime
  *   OAUTH_AUTHORIZE_LIMIT     15      /oauth/authorize per source IP
  *   OAUTH_POLL_LIMIT          120     /oauth/status + /api/oauth/pair per IP
@@ -298,6 +300,22 @@ const ASSISTANT_REDIRECT_URIS = (process.env.ASSISTANT_REDIRECT_URIS || '')
   .split(',')
   .map((u) => u.trim())
   .filter(Boolean);
+
+/**
+ * Google Home cloud-to-cloud linking sends redirect_uri =
+ * https://oauth-redirect.googleusercontent.com/r/<PROJECT_ID> (production) or
+ * https://oauth-redirect-sandbox.googleusercontent.com/r/<PROJECT_ID> (test).
+ * Set GOOGLE_HOME_PROJECT_ID (comma-separated) and both are allowed for each
+ * project id. Still an exact match; ids that don't look like project ids are
+ * ignored. ASSISTANT_REDIRECT_URIS keeps working alongside.
+ */
+for (const id of (process.env.GOOGLE_HOME_PROJECT_ID || '').split(',').map((v) => v.trim())) {
+  if (!/^[a-z0-9-]{4,63}$/i.test(id)) continue;
+  for (const host of ['oauth-redirect.googleusercontent.com', 'oauth-redirect-sandbox.googleusercontent.com']) {
+    const uri = `https://${host}/r/${id}`;
+    if (!ASSISTANT_REDIRECT_URIS.includes(uri)) ASSISTANT_REDIRECT_URIS.push(uri);
+  }
+}
 
 /**
  * How long an account-linking session stays usable. `createdAt` was already
@@ -1441,11 +1459,18 @@ const server = createServer((req, res) => {
     // used. An unset allowlist means no assistant client is registered and
     // every link attempt is refused.
     if (!ASSISTANT_REDIRECT_URIS.includes(redirectUri)) {
-      res.writeHead(400, { 'Content-Type': 'text/plain' });
+      // Logged so the operator can read the exact URI Google sent (it embeds
+      // the project id) in docker logs. Control chars stripped, length capped.
+      const shown = String(redirectUri).replace(/[\u0000-\u001f\u007f-\u009f]/g, '').slice(0, 200);
+      console.warn(`[oauth] rejected redirect_uri: ${shown}`);
+      // Static page: the URI is deliberately not interpolated into the HTML.
+      res.writeHead(400, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end(
-        ASSISTANT_REDIRECT_URIS.length === 0
-          ? 'No assistant redirect_uri is registered on this relay. Set ASSISTANT_REDIRECT_URIS.'
-          : 'redirect_uri is not registered on this relay'
+        '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+        '<title>PantryRun</title></head><body style="font-family:sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem">' +
+        "<h1>Can't link yet</h1><p>PantryRun's server isn't set up for this Google Home project yet.</p>" +
+        '<p>Please contact <a href="mailto:support@pantryrun.app">support@pantryrun.app</a>.</p>' +
+        '<p style="color:#666;font-size:.85rem">Reason: redirect_uri is not registered on this relay.</p></body></html>'
       );
       return;
     }

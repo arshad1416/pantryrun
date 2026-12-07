@@ -92,7 +92,7 @@ export function useGoogleHomeLink() {
       } catch {
         Alert.alert(
           'Open Google Home',
-          'Open the Google Home app on your phone, tap + Add → Works with Google → PantryRun to get your pairing code.',
+          'Open the Google Home app on your phone, tap + → Works with Google, search PantryRun and pick it to get your pairing code.',
         );
       }
     }
