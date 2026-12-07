@@ -333,7 +333,7 @@ export default function FamilyScreen({ navigation }: Props) {
                 accessibilityRole="button"
                 accessibilityLabel="Show family QR code"
               >
-                <Ionicons name="qr-code-outline" size={30} color="#fff" />
+                <Ionicons name="qr-code-outline" size={28} color="#fff" />
                 <Text style={styles.addBtnText}>{'Show QR code\n(in person)'}</Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -349,8 +349,8 @@ export default function FamilyScreen({ navigation }: Props) {
                 accessibilityRole="button"
                 accessibilityLabel="Send invite link"
               >
-                <Ionicons name="share-social-outline" size={30} color="#fff" />
-                <Text style={styles.addBtnText}>{'Send\ninvite link'}</Text>
+                <Ionicons name="share-social-outline" size={28} color="#fff" />
+                <Text style={styles.addBtnText}>{'Send invite\nlink'}</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -567,17 +567,27 @@ const styles = StyleSheet.create({
   btnDisabled: { opacity: 0.5 },
   btnText: { color: '#fff', fontSize: 17, fontFamily: fonts.bold, textAlign: 'center' },
   addRow: { flexDirection: 'row', gap: 12 },
+  // Icon above the label: side by side, the label ran past the button's
+  // edge on narrow phones and with larger system text.
   addBtn: {
     flex: 1,
-    minHeight: 84,
+    minHeight: 96,
     borderRadius: 16,
-    flexDirection: 'row',
+    flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 12,
-    gap: 12,
+    paddingVertical: 12,
+    gap: 6,
   },
-  addBtnText: { color: '#fff', fontSize: 17, lineHeight: 22, fontFamily: fonts.bold },
+  addBtnText: {
+    color: '#fff',
+    fontSize: 16,
+    lineHeight: 21,
+    fontFamily: fonts.bold,
+    textAlign: 'center',
+    flexShrink: 1,
+  },
   smallBtn: {
     minHeight: 48,
     borderRadius: 14,
