@@ -244,11 +244,20 @@ export function parseFamilyKeyBackupPayload(raw: unknown): FamilyKeyBackupPayloa
   if (typeof o.phrase !== 'string') return null;
   const phrase = o.phrase.trim().toLowerCase().split(/\s+/).join(' ');
   if (!verifyRecoveryPhrase(phrase)) return null;
-  if (typeof o.familyId !== 'string' || o.familyId.length === 0 || o.familyId.length > MAX_FAMILY_ID_LENGTH) {
+  if (
+    typeof o.familyId !== 'string' ||
+    o.familyId.length === 0 ||
+    o.familyId.length > MAX_FAMILY_ID_LENGTH ||
+    // eslint-disable-next-line no-control-regex
+    /[\u0000-\u001f\u007f]/.test(o.familyId)
+  ) {
     return null;
   }
   if (typeof o.savedAt !== 'number' || !Number.isFinite(o.savedAt)) return null;
-  const payload: FamilyKeyBackupPayload = { v: 1, phrase, familyId: o.familyId, savedAt: o.savedAt };
+  // savedAt is informational only: a bad one (negative, fractional) is
+  // normalised rather than allowed to block restoring the key.
+  const savedAt = Number.isSafeInteger(o.savedAt) && o.savedAt >= 0 ? o.savedAt : 0;
+  const payload: FamilyKeyBackupPayload = { v: 1, phrase, familyId: o.familyId, savedAt };
   // An unusable server address is dropped, never allowed to block the key.
   if (isValidServerUrl(o.server)) payload.server = o.server;
   return payload;

@@ -120,6 +120,18 @@ describe('pure helpers', () => {
     expect(parseFamilyKeyBackupPayload('')).toBeNull();
   });
 
+  it('rejects control characters in the family id and normalises a bad savedAt', () => {
+    const parse = (o: unknown) => parseFamilyKeyBackupPayload(JSON.stringify(o));
+    expect(parse({ v: 1, phrase: VALID_PHRASE, familyId: 'a\u0000b', savedAt: 1 })).toBeNull();
+    expect(parse({ v: 1, phrase: VALID_PHRASE, familyId: 'fam\u001b[31m', savedAt: 1 })).toBeNull();
+    expect(parse({ v: 1, phrase: VALID_PHRASE, familyId: 'fam\u007f', savedAt: 1 })).toBeNull();
+    // A bad timestamp never blocks restoring the key.
+    expect(parse({ v: 1, phrase: VALID_PHRASE, familyId: 'f', savedAt: -1 })?.savedAt).toBe(0);
+    expect(parse({ v: 1, phrase: VALID_PHRASE, familyId: 'f', savedAt: 1.5 })?.savedAt).toBe(0);
+    expect(parse({ v: 1, phrase: VALID_PHRASE, familyId: 'f', savedAt: 1e300 })?.savedAt).toBe(0);
+    expect(parse({ v: 1, phrase: VALID_PHRASE, familyId: 'f', savedAt: 1765000000000 })?.savedAt).toBe(1765000000000);
+  });
+
   it('shouldOfferRestore: only a different family, only with no lists', () => {
     const payload = parseFamilyKeyBackupPayload(buildFamilyKeyBackupPayload(VALID_PHRASE, 'f', 1));
     expect(shouldOfferRestore({ payload, localPhrase: 'something else', listCount: 0 })).toBe(true);
