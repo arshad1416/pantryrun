@@ -25,7 +25,6 @@ import {
 import { Alert } from '../components/dialog/dialogStore';
 import { BUILT_IN_CATEGORIES } from '../types';
 import { findCatalogItem } from '../data/groceryCatalog';
-import { inferCategory } from '../utils/inferCategory';
 import { useGroceryStore } from '../state/useGroceryStore';
 import { useFamilyStore } from '../state/useFamilyStore';
 import { parseVoiceText } from '../voice/nlp';
@@ -35,6 +34,10 @@ import BarcodeScannerScreen from '../components/BarcodeScannerScreen';
 import { lookupProduct, submitNewProduct } from '../services/productLookup';
 import { ensureBarcodeLookupConsent } from '../services/barcodeConsent';
 import type { ProductInfo, ScanResult } from '../types/product';
+import AddItemDetail from '../components/AddItemDetail';
+import { draftToItem, initialDraft, type AddItemDraft } from '../utils/addItemDetail';
+import { peekShelfPrices, type ShelfPriceRow } from '../pricing/live-prices';
+import { getSettings } from '../config/settings';
 
 // ─── Props ──────────────────────────────────────────────────────────────────
 
@@ -123,6 +126,9 @@ export default function AddItemSheet({
   /** Set once the person edits quantity or unit; catalog defaults stop applying. */
   const [amountTouched, setAmountTouched] = useState(false);
   const [adding, setAdding] = useState(false);
+  /** The item being set up in the detail step (mockup s3), or null on the picker. */
+  const [draft, setDraft] = useState<AddItemDraft | null>(null);
+  const [draftShelfRows, setDraftShelfRows] = useState<ShelfPriceRow[] | null>(null);
 
   // Barcode scanner state
   const [scanMode, setScanMode] = useState(false);
@@ -145,6 +151,8 @@ export default function AddItemSheet({
     setCustomQty('1');
     setCustomUnit('pcs');
     setAmountTouched(false);
+    setDraft(null);
+    setDraftShelfRows(null);
     setActiveTab('produce');
     setAdding(false);
     setVoiceText('');
@@ -168,7 +176,7 @@ export default function AddItemSheet({
 
   // Add an item
   const handleAddItem = useCallback(
-    async (name: string, category: string, unit: string, quantity: number, imageUrl?: string) => {
+    async (name: string, category: string, unit: string, quantity: number, imageUrl?: string, notes?: string) => {
       setAdding(true);
       try {
         // Find familyId from first existing item or member
@@ -197,6 +205,7 @@ export default function AddItemSheet({
           isChecked: false,
           addedBy: activeMemberId ?? 'unknown',
           imageUrl,
+          ...(notes ? { notes } : {}),
           sortOrder: maxSort + 1,
         });
 
@@ -221,6 +230,29 @@ export default function AddItemSheet({
     [addItem, items, listId, activeMemberId, familyMembers, scanResult, resetForm, onItemAdded],
   );
 
+  // Open the detail step (size, qty, brand, aisle) for one item. Prices for
+  // the hint come only from rows already on the phone: opening the sheet
+  // never starts a network request.
+  const openDetail = useCallback(
+    (name: string, given?: { quantity?: number; unit?: string; category?: string; brand?: string | null }) => {
+      setDraft(initialDraft(name, given));
+      let rows: ShelfPriceRow[] | null = null;
+      try {
+        rows = peekShelfPrices(getSettings().flippFsa);
+      } catch {
+        rows = null;
+      }
+      setDraftShelfRows(rows);
+    },
+    [],
+  );
+
+  const handleAddDraft = useCallback(() => {
+    if (!draft) return;
+    const line = draftToItem(draft);
+    void handleAddItem(line.name, line.category, line.unit, line.quantity, pendingImageUrl, line.notes);
+  }, [draft, handleAddItem, pendingImageUrl]);
+
   // Handle custom item add
   // Typing a known item fills in how it's sold (Milk → 4 L) until the
   // person sets quantity or unit themselves.
@@ -240,8 +272,8 @@ export default function AddItemSheet({
     if (!name) return;
     const parsedQty = parseFloat(customQty);
     const qty = Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 1;
-    handleAddItem(name, inferCategory(name), customUnit.trim() || 'pcs', qty, pendingImageUrl);
-  }, [customName, customQty, customUnit, handleAddItem, pendingImageUrl]);
+    openDetail(name, { quantity: qty, unit: customUnit.trim() || 'pcs', brand: scanResult?.product?.brand ?? null });
+  }, [customName, customQty, customUnit, openDetail, scanResult]);
 
   // ── Voice Input Handlers ───────────────────────────────────────────────
 
@@ -453,12 +485,25 @@ export default function AddItemSheet({
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={handleClose}
+      onRequestClose={draft ? () => setDraft(null) : handleClose}
     >
       <KeyboardAvoidingView
         style={[styles.container, { backgroundColor: theme.bg }]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
+        {draft ? (
+          <AddItemDetail
+            draft={draft}
+            onChange={setDraft}
+            onAdd={handleAddDraft}
+            onClose={() => setDraft(null)}
+            adding={adding}
+            isDark={activeTheme === 'dark'}
+            shelfRows={draftShelfRows}
+            imageUrl={pendingImageUrl}
+          />
+        ) : (
+        <>
         {/* Header */}
         <View style={[styles.header, { backgroundColor: theme.headerBg, borderBottomColor: theme.border }]}>
           <Text style={[styles.title, { color: theme.text }]}>Add Item</Text>
@@ -557,7 +602,7 @@ export default function AddItemSheet({
               {adding ? (
                 <ActivityIndicator size="small" color="#fff" />
               ) : (
-                <Text style={[styles.addBtnText, { color: theme.btnText }]}>Add to List</Text>
+                <Text style={[styles.addBtnText, { color: theme.btnText }]}>Next</Text>
               )}
             </TouchableOpacity>
           </View>
@@ -612,12 +657,11 @@ export default function AddItemSheet({
                   },
                 ]}
                 onPress={() =>
-                  handleAddItem(
-                    quick.name,
-                    quick.category,
-                    quick.unit,
-                    quick.quantity,
-                  )
+                  openDetail(quick.name, {
+                    quantity: quick.quantity,
+                    unit: quick.unit,
+                    category: quick.category,
+                  })
                 }
                 disabled={adding}
               >
@@ -760,6 +804,8 @@ export default function AddItemSheet({
 
           <View style={{ height: 40 }} />
         </ScrollView>
+        </>
+        )}
 
         {/* ── Android Voice Text Input Modal ─────────────────────────── */}
         <Modal

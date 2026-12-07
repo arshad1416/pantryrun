@@ -252,6 +252,21 @@ export function loadShelfPrices(fsa: string | undefined | null, force = false): 
   return region ? load<ShelfPriceRow>('shelf', region, force).then(withinRadius) : Promise.resolve(regionMissing());
 }
 
+/**
+ * The shelf rows already on this phone for `fsa`, or null. Never asks the
+ * relay: screens that only want a hint (the Add item sheet's "usually $X")
+ * must not start a network request just by opening. Rows from an area
+ * beyond the driving radius are left out, as in loadShelfPrices.
+ */
+export function peekShelfPrices(fsa: string | undefined | null): ShelfPriceRow[] | null {
+  const region = normalizeFsa(fsa);
+  const snap = snapshots.shelf;
+  if (!region || !snap || snap.fsa !== region) return null;
+  const distanceKm = snapshotDistanceKm(snap);
+  if (distanceKm !== null && distanceKm > drivingRadiusKm()) return null;
+  return snap.rows;
+}
+
 /** Re-fetch both feeds from the relay now (the "Refresh Prices" button). */
 export async function refreshLivePrices(fsa: string | undefined | null): Promise<void> {
   await Promise.all([loadFlyerDeals(fsa, true), loadShelfPrices(fsa, true)]);
