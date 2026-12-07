@@ -17,12 +17,12 @@ import {
   ScrollView,
   Modal,
   StyleSheet,
-  Alert,
   ActivityIndicator,
   Image,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { Alert } from '../components/dialog/dialogStore';
 import { BUILT_IN_CATEGORIES } from '../types';
 import { findCatalogItem } from '../data/groceryCatalog';
 import { inferCategory } from '../utils/inferCategory';

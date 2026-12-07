@@ -22,8 +22,8 @@ import {
   TextInput,
   Image,
   ScrollView,
-  Alert,
 } from 'react-native';
+import { Alert } from './dialog/dialogStore';
 
 // ─── Props ──────────────────────────────────────────────────────────────────
 

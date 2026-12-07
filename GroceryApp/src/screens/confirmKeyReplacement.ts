@@ -3,7 +3,7 @@
  * (RecoveryOverwriteError). Shared by RecoveryScreen and Welcome.
  */
 
-import { Alert } from 'react-native';
+import { Alert } from '../components/dialog/dialogStore';
 
 /** Resolves true only when the user explicitly taps Replace. */
 export function confirmKeyReplacement(message: string): Promise<boolean> {

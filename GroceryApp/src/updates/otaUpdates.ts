@@ -24,8 +24,9 @@ export type AlertFn = (
 function loadDefaultAlert(): AlertFn {
   try {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const rn = require('react-native') as { Alert?: { alert?: AlertFn } };
-    if (rn?.Alert?.alert) return rn.Alert.alert.bind(rn.Alert);
+    // Themed in-app dialog; it falls back to the system alert by itself.
+    const dialog = require('../components/dialog/dialogStore') as { Alert?: { alert?: AlertFn } };
+    if (dialog?.Alert?.alert) return dialog.Alert.alert;
   } catch {
     // Non-RN test environment
   }

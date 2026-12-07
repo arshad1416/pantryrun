@@ -10,7 +10,8 @@
  */
 
 import { useCallback, useState } from 'react';
-import { Share, Platform, Alert } from 'react-native';
+import { Share, Platform } from 'react-native';
+import { Alert } from '../components/dialog/dialogStore';
 
 export interface UseShareInviteReturn {
   /** Share an invite URL via the system share sheet. */

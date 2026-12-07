@@ -17,7 +17,7 @@
  * caller can reach the network without it.
  */
 
-import { Alert } from 'react-native';
+import { Alert } from '../components/dialog/dialogStore';
 import { getSettings, setBarcodeScanningEnabled } from '../config/settings';
 
 /** The consent text, naming each food database this build sends barcodes to. */

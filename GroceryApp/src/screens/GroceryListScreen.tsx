@@ -11,7 +11,6 @@ import {
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
-  Alert,
   SectionList,
   LayoutAnimation,
   Platform,
@@ -21,6 +20,7 @@ import {
   FlatList,
   Image,
 } from 'react-native';
+import { Alert } from '../components/dialog/dialogStore';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useIsFocused } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';

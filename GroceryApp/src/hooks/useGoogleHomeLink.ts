@@ -10,7 +10,8 @@
  */
 
 import { useCallback, useState } from 'react';
-import { Alert, Linking, Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
+import { Alert } from '../components/dialog/dialogStore';
 
 import { getRelayHttpBaseUrl } from '../pricing/relay-client';
 import { SUPPORT_HINT } from '../content/supportHint';
