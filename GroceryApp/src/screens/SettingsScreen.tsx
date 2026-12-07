@@ -24,6 +24,7 @@ import {
   ActivityIndicator,
   Linking,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   initSettings,
@@ -344,6 +345,7 @@ export default function SettingsScreen({ navigation }: Props) {
   const activeTheme = useActiveTheme();
   const isDark = activeTheme === 'dark';
   const theme = isDark ? themeColors.dark : themeColors.light;
+  const insets = useSafeAreaInsets();
 
   // Load settings on mount
   useEffect(() => {
@@ -532,7 +534,8 @@ export default function SettingsScreen({ navigation }: Props) {
   const isSelfHosted = !MANAGED_TIER_ENABLED || settings.hostingTier === 'self_hosted';
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.bg }]}>
+    <View style={[styles.container, { backgroundColor: theme.bg }]}>
+    <ScrollView style={[styles.container, { backgroundColor: theme.bg }]} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
       <ScreenHeader title="Settings" onBack={() => navigation.goBack()} />
 
       {/* ── Help & Contact ───────────────────────────────────────────── */}
@@ -1461,6 +1464,13 @@ export default function SettingsScreen({ navigation }: Props) {
         }}
       />
     </ScrollView>
+      {/* ScreenHeader scrolls with the page, so paint the status-bar strip to
+          keep scrolled rows from showing through under the clock. */}
+      <View
+        pointerEvents="none"
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: theme.bg }}
+      />
+    </View>
   );
 }
 

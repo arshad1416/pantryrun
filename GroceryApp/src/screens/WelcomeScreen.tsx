@@ -205,7 +205,12 @@ export default function WelcomeScreen({ navigation }: Props) {
 
   const renderPage = (image: ImageSourcePropType, title: string, bodyText: string, sparkle: boolean) => (
     <>
-      <Image source={image} style={styles.illustration} resizeMode="cover" accessibilityElementsHidden />
+      <Image
+        source={image}
+        style={{ width, height: Math.round((width * 678) / 900) }}
+        resizeMode="contain"
+        accessibilityElementsHidden
+      />
       <View style={styles.textBlock}>
         <Text accessibilityRole="header" style={styles.title}>
           {title}
@@ -384,7 +389,6 @@ const styles = StyleSheet.create({
   },
   pillText: { fontFamily: 'Nunito_700Bold', fontSize: 15, color: '#C2410C' },
   pageContent: { flexGrow: 1, paddingBottom: 8 },
-  illustration: { width: '100%', aspectRatio: 900 / 678 },
   textBlock: { paddingHorizontal: 24, alignItems: 'center' },
   title: {
     fontFamily: 'Nunito_800ExtraBold',
