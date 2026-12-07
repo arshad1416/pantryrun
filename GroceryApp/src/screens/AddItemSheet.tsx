@@ -98,6 +98,7 @@ const CATEGORY_TABS = [...BUILT_IN_CATEGORIES];
 
 import { themeColors } from '../components/groceryTheme';
 import { fonts, fontFor } from '../components/typography';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // ─── Main Component ─────────────────────────────────────────────────────────
 
@@ -117,6 +118,7 @@ export default function AddItemSheet({
 
   const activeTheme = useActiveTheme();
   const theme = themeColors[activeTheme];
+  const insets = useSafeAreaInsets();
 
   // Local state
   const [activeTab, setActiveTab] = useState('produce');
@@ -802,7 +804,7 @@ export default function AddItemSheet({
             </View>
           )}
 
-          <View style={{ height: 40 }} />
+          <View style={{ height: 40 + insets.bottom }} />
         </ScrollView>
         </>
         )}

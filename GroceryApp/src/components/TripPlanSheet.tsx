@@ -25,6 +25,7 @@ import {
   Dimensions,
 } from 'react-native';
 import { useActiveTheme } from '../state/useThemeStore';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { TripPlan, TripPlanItem } from '../pricing/trip-plan';
 import { describeReason } from '../pricing/basket';
 import { navigateToStore } from '../utils/storeNavigation';
@@ -46,6 +47,7 @@ export default function TripPlanSheet({
 }: TripPlanSheetProps) {
   const activeTheme = useActiveTheme();
   const theme = themeColors[activeTheme];
+  const insets = useSafeAreaInsets();
 
   const { height: SCREEN_H } = Dimensions.get('window');
   const COLLAPSED = SCREEN_H * 0.4;
@@ -277,7 +279,7 @@ export default function TripPlanSheet({
 
           {/* Footer */}
           <TouchableOpacity
-            style={[styles.doneBtn, { backgroundColor: theme.primary }]}
+            style={[styles.doneBtn, { backgroundColor: theme.primary, marginBottom: 16 + insets.bottom }]}
             onPress={onClose}
             activeOpacity={0.8}
           >

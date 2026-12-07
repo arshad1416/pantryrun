@@ -50,6 +50,7 @@ import {
   PRIVACY_POLICY_URL,
 } from '../config/plus-paywall';
 import { fonts } from './typography';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /** "$14.99/year" from the store once loaded, the fallback until then. */
 export function usePlusPriceLabel(): string {
@@ -80,6 +81,7 @@ export default function PlusPaywall({ visible, onClose }: PlusPaywallProps) {
   const activeTheme = useActiveTheme();
   const isDark = activeTheme === 'dark';
   const theme = isDark ? themeColors.dark : themeColors.light;
+  const insets = useSafeAreaInsets();
 
   const isPlus = useEntitlementStore((s) => s.isPlus);
   const busy = useEntitlementStore((s) => s.busy);
@@ -113,7 +115,12 @@ export default function PlusPaywall({ visible, onClose }: PlusPaywallProps) {
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={[styles.overlay, { backgroundColor: theme.overlay }]}>
+      <View
+        style={[
+          styles.overlay,
+          { backgroundColor: theme.overlay, paddingTop: 20 + insets.top, paddingBottom: 20 + insets.bottom },
+        ]}
+      >
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
             <Text style={styles.icon}>✨</Text>

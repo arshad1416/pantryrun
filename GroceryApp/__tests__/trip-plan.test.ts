@@ -372,3 +372,15 @@ describe('computeTripPlan — quantity multiplies into totalCost and stop subtot
     expect(plan.savings).toBeCloseTo(6.0);
   });
 });
+
+describe('computeTripPlan — costed lines keep the list item unit', () => {
+  it('labels 450 g of beef priced per kg as g, not kg', () => {
+    const items = [makeItem('beef', 450, 'g')];
+    const perStorePrices = { store_a: { beef: makePrice(16.51, { unitPrice: 16.51, unit: 'kg', pricingBasis: 'measure' } as Partial<PriceResult>) } };
+    const plan = computeTripPlan(items, perStorePrices);
+    const line = plan.stops[0]?.items[0];
+    expect(line).toBeDefined();
+    expect(line!.quantity).toBe(450);
+    expect(line!.unit).toBe('g');
+  });
+});
