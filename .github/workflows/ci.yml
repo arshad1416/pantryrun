@@ -138,6 +138,35 @@ jobs:
       - name: Run unit tests
         run: npm test
 
+  # ─── Alexa skill (Lambda handler + interaction model) ──────────────────────
+  alexa:
+    name: Alexa Skill
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: alexa-skill/lambda
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: alexa-skill/lambda/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint (syntax check)
+        run: node --check index.js && node --check core.js && node --check ../../google-assistant-webhook/index.js
+
+      # Includes an end-to-end add against a fake relay, encrypted the way the
+      # app encrypts, and checks on the interaction model JSON.
+      - name: Run tests
+        run: npm test
+
   # ─── Docker Build (multi-arch) ────────────────────────────────────────────
   # Each architecture builds on a runner of that architecture — no QEMU.
   # Emulated arm64 crashed (SIGILL in V8-JITted code, exit 132) on every

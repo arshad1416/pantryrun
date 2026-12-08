@@ -89,6 +89,7 @@ services:
       - ASSISTANT_PUBLIC_KEY_PATH=${ASSISTANT_PUBLIC_KEY_PATH:-/app/keys/assistant-public-key.pem}
       - ASSISTANT_REDIRECT_URIS=${ASSISTANT_REDIRECT_URIS:-}
       - GOOGLE_HOME_PROJECT_ID=${GOOGLE_HOME_PROJECT_ID:-}
+      - ALEXA_VENDOR_ID=${ALEXA_VENDOR_ID:-}
       # Beta-only sanitized error logging (opt-in; off by default).
       - BETA_ERROR_LOGS=${BETA_ERROR_LOGS:-false}
       - BETA_ERROR_LOG_TOKEN=${BETA_ERROR_LOG_TOKEN:-}
