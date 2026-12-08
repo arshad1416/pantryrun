@@ -1,0 +1,90 @@
+{
+  "manifest": {
+    "manifestVersion": "1.0",
+    "publishingInformation": {
+      "locales": {
+        "en-US": {
+          "summary": "Add groceries to your family's PantryRun list by voice.",
+          "description": "Say \"Alexa, ask Pantry Run to add milk\" and it lands on your family's PantryRun list on every phone. You can add several items at once with quantities (\"add two cartons of eggs and bread\"), hear what's on the list, and check items off. Link the skill to your PantryRun family from the PantryRun app.",
+          "examplePhrases": [
+            "Alexa, ask pantry run to add milk",
+            "Alexa, ask pantry run what's on my list",
+            "Alexa, ask pantry run to check off eggs"
+          ],
+          "name": "PantryRun",
+          "keywords": [
+            "grocery",
+            "shopping list",
+            "groceries",
+            "pantry"
+          ]
+        },
+        "en-CA": {
+          "summary": "Add groceries to your family's PantryRun list by voice.",
+          "description": "Say \"Alexa, ask Pantry Run to add milk\" and it lands on your family's PantryRun list on every phone. You can add several items at once with quantities (\"add two cartons of eggs and bread\"), hear what's on the list, and check items off. Link the skill to your PantryRun family from the PantryRun app.",
+          "examplePhrases": [
+            "Alexa, ask pantry run to add milk",
+            "Alexa, ask pantry run what's on my list",
+            "Alexa, ask pantry run to check off eggs"
+          ],
+          "name": "PantryRun",
+          "keywords": [
+            "grocery",
+            "shopping list",
+            "groceries",
+            "pantry"
+          ]
+        },
+        "en-GB": {
+          "summary": "Add groceries to your family's PantryRun list by voice.",
+          "description": "Say \"Alexa, ask Pantry Run to add milk\" and it lands on your family's PantryRun list on every phone. You can add several items at once with quantities (\"add two cartons of eggs and bread\"), hear what's on the list, and check items off. Link the skill to your PantryRun family from the PantryRun app.",
+          "examplePhrases": [
+            "Alexa, ask pantry run to add milk",
+            "Alexa, ask pantry run what's on my list",
+            "Alexa, ask pantry run to check off eggs"
+          ],
+          "name": "PantryRun",
+          "keywords": [
+            "grocery",
+            "shopping list",
+            "groceries",
+            "pantry"
+          ]
+        }
+      },
+      "isAvailableWorldwide": false,
+      "distributionCountries": [
+        "US",
+        "CA",
+        "GB"
+      ],
+      "category": "SHOPPING",
+      "testingInstructions": "Install the PantryRun app, create a family, then enable the skill and complete account linking from the code page. Say: ask pantry run to add milk."
+    },
+    "apis": {
+      "custom": {
+        "endpoint": {
+          "uri": "arn:aws:lambda:us-east-1:ACCOUNT_ID:function:pantryrun-alexa"
+        }
+      }
+    },
+    "privacyAndCompliance": {
+      "allowsPurchases": false,
+      "usesPersonalInfo": false,
+      "isChildDirected": false,
+      "isExportCompliant": true,
+      "containsAds": false,
+      "locales": {
+        "en-US": {
+          "privacyPolicyUrl": "https://pantryrun.app/privacy"
+        },
+        "en-CA": {
+          "privacyPolicyUrl": "https://pantryrun.app/privacy"
+        },
+        "en-GB": {
+          "privacyPolicyUrl": "https://pantryrun.app/privacy"
+        }
+      }
+    }
+  }
+}

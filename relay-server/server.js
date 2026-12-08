@@ -226,13 +226,15 @@ const STATE_FILE =
  * lookup, session TTL, per-IP and per-code budgets, redirect_uri allowlist) is
  * therefore defence for an opt-in deploy, not for the default one: leave
  * ASSISTANT_INTEGRATION unset in production. Turning it on additionally
- * requires ASSISTANT_REDIRECT_URIS and/or GOOGLE_HOME_PROJECT_ID, since an
+ * requires ASSISTANT_REDIRECT_URIS, GOOGLE_HOME_PROJECT_ID or ALEXA_VENDOR_ID, since an
  * empty allowlist refuses every link attempt.
  *
  * Operator knobs, all optional, all per minute unless noted:
  *   ASSISTANT_REDIRECT_URIS   comma-separated, exact match (generic clients)
  *   GOOGLE_HOME_PROJECT_ID    comma-separated Google Home Actions project ids;
  *                             each adds both Google redirect URIs (below)
+ *   ALEXA_VENDOR_ID           comma-separated Amazon developer Vendor IDs;
+ *                             each adds the three Alexa redirect URIs (below)
  *   OAUTH_SESSION_TTL_MS      600000  pairing-session lifetime
  *   OAUTH_AUTHORIZE_LIMIT     15      /oauth/authorize per source IP
  *   OAUTH_POLL_LIMIT          120     /oauth/status + /api/oauth/pair per IP
@@ -313,6 +315,22 @@ for (const id of (process.env.GOOGLE_HOME_PROJECT_ID || '').split(',').map((v) =
   if (!/^[a-z0-9-]{4,63}$/i.test(id)) continue;
   for (const host of ['oauth-redirect.googleusercontent.com', 'oauth-redirect-sandbox.googleusercontent.com']) {
     const uri = `https://${host}/r/${id}`;
+    if (!ASSISTANT_REDIRECT_URIS.includes(uri)) ASSISTANT_REDIRECT_URIS.push(uri);
+  }
+}
+
+/**
+ * Alexa account linking (Auth Code grant) sends redirect_uri =
+ * https://<host>/api/skill/link/<VENDOR_ID>, where host is pitangui.amazon.com
+ * (North America), layla.amazon.com (Europe) or alexa.amazon.co.jp (Japan)
+ * depending on the user's Alexa region. Set ALEXA_VENDOR_ID (comma-separated;
+ * the Vendor ID from the Amazon developer account settings) and all three are
+ * allowed. Exact match, like GOOGLE_HOME_PROJECT_ID; malformed ids are ignored.
+ */
+for (const id of (process.env.ALEXA_VENDOR_ID || '').split(',').map((v) => v.trim())) {
+  if (!/^[A-Z0-9]{6,32}$/i.test(id)) continue;
+  for (const host of ['pitangui.amazon.com', 'layla.amazon.com', 'alexa.amazon.co.jp']) {
+    const uri = `https://${host}/api/skill/link/${id}`;
     if (!ASSISTANT_REDIRECT_URIS.includes(uri)) ASSISTANT_REDIRECT_URIS.push(uri);
   }
 }
@@ -1468,7 +1486,7 @@ const server = createServer((req, res) => {
       res.end(
         '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
         '<title>PantryRun</title></head><body style="font-family:sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem">' +
-        "<h1>Can't link yet</h1><p>PantryRun's server isn't set up for this Google Home project yet.</p>" +
+        "<h1>Can't link yet</h1><p>PantryRun's server isn't set up for this voice assistant yet.</p>" +
         '<p>Please contact <a href="mailto:support@pantryrun.app">support@pantryrun.app</a>.</p>' +
         '<p style="color:#666;font-size:.85rem">Reason: redirect_uri is not registered on this relay.</p></body></html>'
       );

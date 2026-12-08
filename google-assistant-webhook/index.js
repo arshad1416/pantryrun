@@ -40,17 +40,14 @@ function decryptFamilyKey(encryptedFamilyKeyB64) {
 }
 
 /**
- * Derive the sync key from the family master key using libsodium's KDF.
+ * The key the app encrypts the Yjs wire with. Today that is the family master
+ * key itself: GroceryApp/src/sync/bootstrap.ts passes `encryptionKey: masterKey`
+ * and the 'yjs-sync' KDF sub-key (deriveSyncKey in src/crypto/index.ts) is not
+ * wired up. Deriving a sub-key here made every relay update undecryptable.
+ * If the app ever switches to the sub-key, this must change with it.
  */
 async function getSyncKey(familyMasterKey) {
-  const sodium = require('libsodium-wrappers');
-  await sodium.ready;
-  return sodium.crypto_kdf_derive_from_key(
-    32, // KEY_LENGTH_BYTES
-    0,  // subKeyIndex
-    'yjs-sync',
-    familyMasterKey
-  );
+  return new Uint8Array(familyMasterKey);
 }
 
 /**
@@ -59,10 +56,13 @@ async function getSyncKey(familyMasterKey) {
 async function decryptUpdate(encryptedUpdate, listId, syncKey) {
   const sodium = require('libsodium-wrappers');
   await sodium.ready;
-  
-  const nonce = sodium.from_base64(encryptedUpdate.iv);
-  const tag = sodium.from_base64(encryptedUpdate.tag);
-  const ciphertext = sodium.from_base64(encryptedUpdate.ciphertext);
+  // The app writes standard base64 with padding (y-websocket.ts), not
+  // libsodium-wrappers' default URL-safe variant.
+  const B64 = sodium.base64_variants.ORIGINAL;
+
+  const nonce = sodium.from_base64(encryptedUpdate.iv, B64);
+  const tag = sodium.from_base64(encryptedUpdate.tag, B64);
+  const ciphertext = sodium.from_base64(encryptedUpdate.ciphertext, B64);
 
   const cipherWithTag = new Uint8Array(ciphertext.length + tag.length);
   cipherWithTag.set(ciphertext);
@@ -102,9 +102,9 @@ async function encryptUpdate(updateUint8Array, listId, syncKey) {
   const tag = cipherWithTag.slice(cipherWithTag.length - abytes);
 
   return {
-    ciphertext: sodium.to_base64(ciphertext),
-    iv: sodium.to_base64(nonce),
-    tag: sodium.to_base64(tag)
+    ciphertext: sodium.to_base64(ciphertext, sodium.base64_variants.ORIGINAL),
+    iv: sodium.to_base64(nonce, sodium.base64_variants.ORIGINAL),
+    tag: sodium.to_base64(tag, sodium.base64_variants.ORIGINAL)
   };
 }
 
@@ -157,6 +157,18 @@ async function callRelay(endpoint, method, payload, accessToken) {
     }
     req.end();
   });
+}
+
+/**
+ * Post an encrypted update and fail loudly if the relay did not store it, so a
+ * voice reply never says "added" for an item that never reached the list.
+ */
+async function submitUpdate(body, accessToken) {
+  const resp = await callRelay('/api/assistant/submit-update', 'POST', body, accessToken);
+  if (!resp || resp.success !== true) {
+    throw new Error(`Relay rejected the update: ${(resp && resp.error) || 'unknown error'}`);
+  }
+  return resp;
 }
 
 // ─── Yjs List Resolution ─────────────────────────────────────────────────────
@@ -297,7 +309,7 @@ async function handleAddItem(parameters, listData, syncKey, accessToken) {
   const stateUpdate = Y.encodeStateAsUpdate(doc);
   const encrypted = await encryptUpdate(stateUpdate, listId, syncKey);
 
-  await callRelay('/api/assistant/submit-update', 'POST', {
+  await submitUpdate({
     listId,
     payload: encrypted
   }, accessToken);
@@ -382,7 +394,7 @@ async function handleCheckOff(parameters, listData, syncKey, accessToken) {
   const stateUpdate = Y.encodeStateAsUpdate(activeDoc);
   const encrypted = await encryptUpdate(stateUpdate, activeListId, syncKey);
 
-  await callRelay('/api/assistant/submit-update', 'POST', {
+  await submitUpdate({
     listId: activeListId,
     payload: encrypted
   }, accessToken);
@@ -483,7 +495,7 @@ function parseSpokenItem(phrase) {
  * Add one or more spoken items ("milk and 2 cartons of organic eggs") in a
  * single E2EE Yjs CRDT transaction so every connected family device syncs at once.
  */
-async function handleAddSpokenItems(rawItemText, preferredListName, listData, syncKey, accessToken, explicitQty, explicitUnit) {
+async function handleAddSpokenItems(rawItemText, preferredListName, listData, syncKey, accessToken, explicitQty, explicitUnit, source = 'google-home') {
   const phrases = splitSpokenItems(rawItemText);
   if (phrases.length === 0) {
     return { speech: 'What item would you like to add to your grocery list?', items: [] };
@@ -564,7 +576,7 @@ async function handleAddSpokenItems(rawItemText, preferredListName, listData, sy
         yItem.set('category', inferItemCategory(item.name));
         yItem.set('isChecked', false);
         yItem.set('isDeleted', false);
-        yItem.set('addedBy', 'google-home');
+        yItem.set('addedBy', source);
         yItem.set('version', 1);
         yItem.set('createdAt', Date.now());
         yItem.set('updatedAt', Date.now());
@@ -582,7 +594,7 @@ async function handleAddSpokenItems(rawItemText, preferredListName, listData, sy
   const stateUpdate = Y.encodeStateAsUpdate(doc);
   const encrypted = await encryptUpdate(stateUpdate, listId, syncKey);
 
-  await callRelay('/api/assistant/submit-update', 'POST', {
+  await submitUpdate({
     listId,
     payload: encrypted
   }, accessToken);
@@ -848,3 +860,12 @@ exports.buildSmartHomeSyncResponse = buildSmartHomeSyncResponse;
 exports.splitSpokenItems = splitSpokenItems;
 exports.parseSpokenItem = parseSpokenItem;
 exports.inferItemCategory = inferItemCategory;
+exports.callRelay = callRelay;
+exports.decryptFamilyKey = decryptFamilyKey;
+exports.getSyncKey = getSyncKey;
+exports.encryptUpdate = encryptUpdate;
+exports.decryptUpdate = decryptUpdate;
+exports.handleAddSpokenItems = handleAddSpokenItems;
+exports.handleGetList = handleGetList;
+exports.handleCheckOff = handleCheckOff;
+exports.stripControlChars = stripControlChars;
