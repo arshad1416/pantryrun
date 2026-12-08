@@ -1,0 +1,85 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "pantry run",
+      "intents": [
+        {
+          "name": "AddItemIntent",
+          "slots": [
+            {
+              "name": "Item",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "add {Item}",
+            "to add {Item}",
+            "put {Item}",
+            "buy {Item}",
+            "get {Item}",
+            "we need {Item}",
+            "we're out of {Item}",
+            "I need {Item}",
+            "add some {Item}"
+          ]
+        },
+        {
+          "name": "ReadListIntent",
+          "slots": [],
+          "samples": [
+            "what's on my list",
+            "what is on my list",
+            "what's on the list",
+            "what is on the list",
+            "read my list",
+            "read the list",
+            "what do I need",
+            "what do we need",
+            "what's on the shopping list",
+            "what's on my grocery list"
+          ]
+        },
+        {
+          "name": "CheckOffIntent",
+          "slots": [
+            {
+              "name": "Item",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "check off {Item}",
+            "cross off {Item}",
+            "remove {Item}",
+            "I got {Item}",
+            "we got {Item}",
+            "tick off {Item}",
+            "to check off {Item}",
+            "to remove {Item}"
+          ]
+        },
+        {
+          "name": "AMAZON.HelpIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.CancelIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.StopIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.FallbackIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.NavigateHomeIntent",
+          "samples": []
+        }
+      ],
+      "types": []
+    }
+  }
+}
