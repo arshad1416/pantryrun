@@ -1,0 +1,4 @@
+# End-to-end tests in tests/home_assistant/ha (pins Home Assistant itself)
+pytest-homeassistant-custom-component==0.13.316
+pycrdt==0.14.13
+PyNaCl==1.6.2

@@ -398,7 +398,7 @@ export default function FamilyScreen({ navigation }: Props) {
                   <InfoButton helpKey="googleHome" />
                 </View>
                 <Text style={[styles.memberSub, { color: theme.secondaryText }]}>
-                  Link your Google account to PantryRun.
+                  Link Google Home or Home Assistant to PantryRun.
                 </Text>
               </View>
               <TouchableOpacity
@@ -432,6 +432,9 @@ export default function FamilyScreen({ navigation }: Props) {
 
                 <Text style={[styles.step, { color: theme.text }]}>Step 2 · Tap Open PantryRun, or type the code here</Text>
                 <Text style={body}>
+                  Using Home Assistant? Skip step 1 and type the code Home Assistant shows you.
+                </Text>
+                <Text style={body}>
                   Privacy: cloud voice linking seals a copy of your family key for the voice assistant so it can decrypt and append items. Your server still cannot read your lists.
                 </Text>
                 <TextInput
@@ -459,7 +462,7 @@ export default function FamilyScreen({ navigation }: Props) {
                   {voice.linkingVoice ? (
                     <ActivityIndicator size="small" color="#fff" />
                   ) : (
-                    <Text style={styles.btnText}>Link Google Home</Text>
+                    <Text style={styles.btnText}>Link</Text>
                   )}
                 </TouchableOpacity>
               </View>

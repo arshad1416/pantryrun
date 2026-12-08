@@ -1,0 +1,12 @@
+{
+  "domain": "pantryrun",
+  "name": "PantryRun",
+  "codeowners": ["@arshad1416"],
+  "config_flow": true,
+  "documentation": "https://github.com/arshad1416/pantryrun/blob/main/docs/home-assistant.md",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/arshad1416/pantryrun/issues",
+  "requirements": ["pycrdt==0.14.13", "PyNaCl>=1.5.0"],
+  "version": "0.1.0"
+}

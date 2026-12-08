@@ -1,0 +1,38 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect PantryRun",
+        "description": "Your PantryRun lists will show up as to-do lists. Home Assistant creates its own encryption key, so PantryRun's server still can't read your lists.",
+        "data": {
+          "relay_url": "PantryRun server",
+          "name": "Name shown in PantryRun"
+        },
+        "data_description": {
+          "relay_url": "Leave as is unless your family runs its own PantryRun server.",
+          "name": "Helps you recognise this link later."
+        }
+      },
+      "link": {
+        "title": "Enter this code in PantryRun",
+        "description": "Your code: **{code}**\n\n1. On your phone, open PantryRun and go to **Family**.\n2. Tap **Connect** on the Google Home card.\n3. Type the code into the pairing code box and tap **Link**, then confirm.\n\nOn the phone that has PantryRun you can also tap [this link]({link}).\n\nWhen PantryRun says it's linked, press **Submit**. The code works for 10 minutes."
+      },
+      "reauth_confirm": {
+        "title": "Link PantryRun again",
+        "description": "PantryRun no longer accepts this Home Assistant's link. Press Submit to get a new code and enter it in the PantryRun app."
+      }
+    },
+    "error": {
+      "cannot_connect": "Couldn't reach the PantryRun server, or it has voice assistant linking turned off.",
+      "invalid_url": "Enter a full address starting with https://",
+      "not_linked": "PantryRun hasn't linked yet. Enter the code in the app, wait for it to say linked, then press Submit.",
+      "code_expired": "The code expired. A new code is shown above."
+    },
+    "abort": {
+      "already_configured": "This PantryRun family is already connected.",
+      "app_update_needed": "Your PantryRun app is too old to link Home Assistant. Update the app, then add the integration again.",
+      "wrong_family": "That code was entered in a different PantryRun family than the one this entry belongs to.",
+      "reauth_successful": "PantryRun is linked again."
+    }
+  }
+}

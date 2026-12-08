@@ -229,6 +229,14 @@ const STATE_FILE =
  * requires ASSISTANT_REDIRECT_URIS and/or GOOGLE_HOME_PROJECT_ID, since an
  * empty allowlist refuses every link attempt.
  *
+ * LOCAL CLIENTS (Home Assistant, custom_components/pantryrun): instead of
+ * the OAuth redirect dance, a client POSTs its own RSA public key to
+ * /api/link/start and shows the user the pairing code. The app fetches
+ * /api/assistant/public-key?code=… (which returns that client's key), seals
+ * the family key to it and calls /api/oauth/pair as usual; the client polls
+ * /api/link/claim with its claim secret for the token. Such a session is
+ * invisible to /oauth/status and /oauth/token. No global key is needed.
+ *
  * Operator knobs, all optional, all per minute unless noted:
  *   ASSISTANT_REDIRECT_URIS   comma-separated, exact match (generic clients)
  *   GOOGLE_HOME_PROJECT_ID    comma-separated Google Home Actions project ids;
@@ -445,6 +453,55 @@ function cleanOauthSessions() {
   return removed;
 }
 
+
+/** Lifetime of an assistant / local-client access token. */
+const ACCESS_TOKEN_TTL_S = 365 * 24 * 60 * 60;
+
+/**
+ * Mint a Bearer token for a linked pairing session. Shared by /oauth/token
+ * and /api/link/claim so both store the same shape.
+ */
+function mintAccessToken(session) {
+  const accessToken = crypto.randomBytes(32).toString('hex');
+  const data = {
+    familyId: session.familyId,
+    encryptedMasterKey: session.encryptedMasterKey,
+    expiresAt: Date.now() + ACCESS_TOKEN_TTL_S * 1000,
+  };
+  if (session.clientPublicKey) {
+    data.client = 'local';
+    data.name = session.clientName || '';
+  }
+  oauthTokens.set(accessToken, data);
+  return accessToken;
+}
+
+/**
+ * Validate an untrusted SPKI PEM for POST /api/link/start: RSA, 2048–4096 bits.
+ * Returns the re-exported PEM, or null.
+ */
+function normalizeClientPublicKey(pem) {
+  if (typeof pem !== 'string' || pem.length > 4096) return null;
+  try {
+    const key = crypto.createPublicKey(pem);
+    if (key.asymmetricKeyType !== 'rsa') return null;
+    const bits = key.asymmetricKeyDetails && key.asymmetricKeyDetails.modulusLength;
+    if (!bits || bits < 2048 || bits > 4096) return null;
+    return key.export({ type: 'spki', format: 'pem' });
+  } catch {
+    return null;
+  }
+}
+
+/** Resolve `Authorization: Bearer <token>` to live token data, or null. */
+function bearerTokenData(req) {
+  const authHeader = req.headers['authorization'];
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
+  const accessToken = authHeader.slice('Bearer '.length).trim();
+  const data = oauthTokens.get(accessToken);
+  if (!data || Date.now() > data.expiresAt) return null;
+  return { accessToken, data };
+}
 
 // ─── Pool Server ────────────────────────────────────────────────────────────────
 
@@ -1411,7 +1468,8 @@ const server = createServer((req, res) => {
     !ASSISTANT_INTEGRATION &&
     (req.url.startsWith('/api/assistant/') ||
       req.url.startsWith('/oauth/') ||
-      req.url.startsWith('/api/oauth/'))
+      req.url.startsWith('/api/oauth/') ||
+      req.url.startsWith('/api/link/'))
   ) {
     res.writeHead(404, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ error: 'Voice assistant integration is disabled on this relay' }));
@@ -1421,7 +1479,29 @@ const server = createServer((req, res) => {
   // GET /api/assistant/public-key — returns the voice-assistant PUBLIC key.
   // Fails closed if no public key has been provisioned (the relay never
   // generates one — see assistant-keygen.js).
-  if (req.url === '/api/assistant/public-key' && req.method === 'GET') {
+  //
+  // With ?code=<pairing code> it returns the key that session should be sealed
+  // to: a local client's own key (POST /api/link/start), or the global
+  // assistant key for an ordinary OAuth session.
+  if (
+    (req.url === '/api/assistant/public-key' || req.url.startsWith('/api/assistant/public-key?')) &&
+    req.method === 'GET'
+  ) {
+    const code = new URL(req.url, 'http://relay').searchParams.get('code');
+    if (code !== null) {
+      const found = findPairingSession(code.trim().toUpperCase());
+      if (!found) {
+        if (rejectIfRateLimited(req, res, 'oauth-miss', OAUTH_MISS_LIMIT)) return;
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Invalid or expired pairing code' }));
+        return;
+      }
+      if (found.session.clientPublicKey) {
+        res.writeHead(200, { 'Content-Type': 'text/plain' });
+        res.end(found.session.clientPublicKey);
+        return;
+      }
+    }
     const pubKey = getAssistantPublicKey();
     if (!pubKey) {
       res.writeHead(503, { 'Content-Type': 'application/json' });
@@ -1432,6 +1512,143 @@ const server = createServer((req, res) => {
     }
     res.writeHead(200, { 'Content-Type': 'text/plain' });
     res.end(pubKey);
+    return;
+  }
+
+  // POST /api/link/start — a local client (the Home Assistant integration)
+  // registers its own RSA public key and gets a pairing code to show the
+  // user, plus a claim secret only it knows. The app seals the family key to
+  // that key (GET /api/assistant/public-key?code=), so the client, not a cloud
+  // webhook, holds the only private key that can open it.
+  if (req.url === '/api/link/start' && req.method === 'POST') {
+    if (rejectIfRateLimited(req, res, 'oauth-authorize', OAUTH_AUTHORIZE_LIMIT)) return;
+    collectBody(req, 8192).then((body) => {
+      if (body === null) {
+        res.writeHead(413, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Request body too large (max 8192 bytes)' }));
+        return;
+      }
+      let parsed;
+      try {
+        parsed = JSON.parse(body);
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Invalid JSON payload' }));
+        return;
+      }
+      const clientPublicKey = normalizeClientPublicKey(parsed && parsed.publicKey);
+      if (!clientPublicKey) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'publicKey must be an RSA SPKI PEM of 2048-4096 bits' }));
+        return;
+      }
+      if (oauthSessions.size >= OAUTH_MAX_SESSIONS) {
+        cleanOauthSessions();
+        if (oauthSessions.size >= OAUTH_MAX_SESSIONS) {
+          res.writeHead(503, { 'Content-Type': 'application/json', 'Retry-After': '60' });
+          res.end(JSON.stringify({ error: 'Too many pending linking sessions. Try again shortly.' }));
+          return;
+        }
+      }
+      const clientName = typeof parsed.name === 'string'
+        ? parsed.name.replace(/[\u0000-\u001f\u007f-\u009f]/g, '').trim().slice(0, 40)
+        : '';
+      const claimSecret = crypto.randomBytes(32).toString('hex');
+      const pairingCode = generatePairingCodeString();
+      oauthSessions.set(pairingCode, {
+        redirectUri: null,
+        state: null,
+        scope: '',
+        clientId: 'local',
+        clientPublicKey,
+        clientName,
+        claimSecretHash: crypto.createHash('sha256').update(claimSecret).digest(),
+        linked: false,
+        familyId: null,
+        encryptedMasterKey: null,
+        authCode: null,
+        createdAt: Date.now(),
+        attempts: 0,
+      });
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({
+        pairingCode,
+        claimSecret,
+        expiresIn: Math.floor(OAUTH_SESSION_TTL_MS / 1000),
+      }));
+    });
+    return;
+  }
+
+  // POST /api/link/claim — the local client polls with its code and claim
+  // secret. 202 until the app has paired, then a Bearer token plus the sealed
+  // family key, once (the session is deleted).
+  if (req.url === '/api/link/claim' && req.method === 'POST') {
+    if (rejectIfRateLimited(req, res, 'oauth-status', OAUTH_POLL_LIMIT)) return;
+    collectBody(req, 4096).then((body) => {
+      if (body === null) {
+        res.writeHead(413, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Request body too large (max 4096 bytes)' }));
+        return;
+      }
+      let parsed;
+      try {
+        parsed = JSON.parse(body);
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Invalid JSON payload' }));
+        return;
+      }
+      const { pairingCode, claimSecret } = parsed || {};
+      const found = typeof pairingCode === 'string' ? findPairingSession(pairingCode) : null;
+      const secretOk = Boolean(
+        found &&
+        found.session.claimSecretHash &&
+        typeof claimSecret === 'string' &&
+        crypto.timingSafeEqual(
+          crypto.createHash('sha256').update(claimSecret).digest(),
+          found.session.claimSecretHash,
+        ),
+      );
+      if (!secretOk) {
+        if (rejectIfRateLimited(req, res, 'oauth-miss', OAUTH_MISS_LIMIT)) return;
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Invalid or expired pairing code' }));
+        return;
+      }
+      const session = found.session;
+      if (!session.linked) {
+        res.writeHead(202, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ status: 'pending' }));
+        return;
+      }
+      const accessToken = mintAccessToken(session);
+      oauthSessions.delete(found.code);
+      persistState();
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({
+        access_token: accessToken,
+        token_type: 'Bearer',
+        expires_in: ACCESS_TOKEN_TTL_S,
+        familyId: session.familyId,
+        encryptedMasterKey: session.encryptedMasterKey,
+      }));
+    });
+    return;
+  }
+
+  // POST /api/assistant/revoke — a linked client unlinks itself.
+  if (req.url === '/api/assistant/revoke' && req.method === 'POST') {
+    const auth = bearerTokenData(req);
+    if (!auth) {
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Invalid or expired access token' }));
+      return;
+    }
+    oauthTokens.delete(auth.accessToken);
+    persistState();
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ success: true }));
     return;
   }
 
@@ -1525,8 +1742,11 @@ const server = createServer((req, res) => {
       return;
     }
 
+    // A local-client session (POST /api/link/start) has no redirect and is
+    // claimed with its secret, never through here: knowing the code it shows
+    // must not yield an OAuth code.
     const found = findPairingSession(pairingCode);
-    if (!found) {
+    if (!found || found.session.clientPublicKey) {
       if (rejectIfRateLimited(req, res, 'oauth-miss', OAUTH_MISS_LIMIT)) return;
       res.writeHead(404, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'Session not found or expired' }));
@@ -1670,7 +1890,7 @@ const server = createServer((req, res) => {
         let foundSession = null;
         const nowMs = Date.now();
         for (const [pCode, session] of oauthSessions.entries()) {
-          if (session.authCode === code) {
+          if (session.authCode === code && !session.clientPublicKey) {
             if (nowMs - session.createdAt > OAUTH_SESSION_TTL_MS) {
               oauthSessions.delete(pCode);
               break; // expired: treat as no match
@@ -1687,13 +1907,7 @@ const server = createServer((req, res) => {
           return;
         }
 
-        const accessToken = crypto.randomBytes(32).toString('hex');
-        oauthTokens.set(accessToken, {
-          familyId: foundSession.familyId,
-          encryptedMasterKey: foundSession.encryptedMasterKey,
-          expiresAt: Date.now() + 365 * 24 * 60 * 60 * 1000 // 1 year
-        });
-
+        const accessToken = mintAccessToken(foundSession);
         oauthSessions.delete(foundCode);
         persistState();
 
@@ -1701,7 +1915,7 @@ const server = createServer((req, res) => {
         res.end(JSON.stringify({
           access_token: accessToken,
           token_type: 'Bearer',
-          expires_in: 31536000
+          expires_in: ACCESS_TOKEN_TTL_S
         }));
       } catch (err) {
         res.writeHead(400, { 'Content-Type': 'application/json' });

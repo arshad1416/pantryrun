@@ -61,6 +61,9 @@ on — see [Where prices come from](#-where-prices-come-from)), and a multi-stop
 
 ---
 
+### 🏠 Home Assistant
+Every PantryRun list can show up in Home Assistant as a to-do list, so Assist ("add milk to Weekly Groceries"), dashboards and automations can use it. Home Assistant keeps its own key, so the relay still sees only ciphertext. Setup: [docs/home-assistant.md](docs/home-assistant.md).
+
 ## 🔐 What the relay can and cannot see
 
 List content is end-to-end encrypted with XChaCha20-Poly1305 under a family key the relay never

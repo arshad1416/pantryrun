@@ -1,0 +1,21 @@
+# Home Assistant's own manifest/translation validator for the PantryRun
+# integration (custom_components/pantryrun).
+name: Hassfest
+
+on:
+  push:
+    paths:
+      - "custom_components/**"
+      - ".github/workflows/hassfest.yml"
+  pull_request:
+    paths:
+      - "custom_components/**"
+      - ".github/workflows/hassfest.yml"
+
+jobs:
+  hassfest:
+    name: Validate integration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: home-assistant/actions/hassfest@master

@@ -1,0 +1,9 @@
+{
+  "name": "pantryrun-ha-interop",
+  "private": true,
+  "description": "Checks the Home Assistant integration speaks the app's wire format (JS Yjs + libsodium).",
+  "dependencies": {
+    "libsodium-wrappers": "^0.8.4",
+    "yjs": "^13.6.31"
+  }
+}
