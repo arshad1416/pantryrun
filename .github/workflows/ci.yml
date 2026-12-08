@@ -167,6 +167,42 @@ jobs:
       - name: Run tests
         run: npm test
 
+  # ─── Home Assistant integration (custom_components/pantryrun) ─────────────
+  # test_api.py checks the wire format both ways against the app's own JS
+  # libraries; ha/ runs the config flow and to-do entity on a pinned Home
+  # Assistant against a real relay-server process.
+  home-assistant:
+    name: Home Assistant Integration
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: "pip"
+          cache-dependency-path: tests/home_assistant/requirements*.txt
+
+      - name: Install dependencies
+        run: |
+          npm ci --prefix relay-server
+          npm ci --prefix tests/home_assistant/interop
+          pip install -r tests/home_assistant/requirements-ha.txt -r tests/home_assistant/requirements.txt
+
+      - name: Wire-format tests
+        run: python -m pytest -q tests/home_assistant/test_api.py
+
+      - name: Home Assistant end-to-end tests
+        working-directory: tests/home_assistant/ha
+        run: python -m pytest -q
+
   # ─── Docker Build (multi-arch) ────────────────────────────────────────────
   # Each architecture builds on a runner of that architecture — no QEMU.
   # Emulated arm64 crashed (SIGILL in V8-JITted code, exit 132) on every

@@ -41,8 +41,8 @@ export function useGoogleHomeLink() {
         return;
       }
       Alert.alert(
-        'Google Home Linked',
-        'Your smart-home voice assistant is securely linked. Items you add by voice will automatically sync to every connected family device.',
+        'Voice Assistant Linked',
+        'Google Home or Home Assistant is securely linked. Items it adds will sync to every connected family device.',
         [{ text: 'OK', onPress: () => setVoicePairingCodeState('') }],
       );
     } catch (err) {

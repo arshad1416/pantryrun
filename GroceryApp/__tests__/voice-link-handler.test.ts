@@ -2,8 +2,18 @@
  * One-tap Google Home deep-link parser & dedupe tests (`pantryrun://link-voice?code=XXXXXX`).
  */
 
-import { describe, it, expect, beforeEach } from '@jest/globals';
+import { describe, it, expect, beforeEach, jest } from '@jest/globals';
+
+jest.mock('../src/identity/family', () => ({
+  getFamilyId: jest.fn(async () => 'fam-1'),
+}));
+jest.mock('../src/crypto', () => ({
+  getMasterKey: jest.fn(async () => new Uint8Array(32)),
+  encryptMasterKeyWithAssistantPublicKey: jest.fn(async () => 'sealed-b64'),
+}));
+
 import {
+  linkGoogleHomeWithCode,
   parseVoiceLinkDeepLink,
   shouldProcessVoiceLinkUrl,
   resetVoiceLinkDedupeForTests,
@@ -56,5 +66,27 @@ describe('shouldProcessVoiceLinkUrl', () => {
     expect(shouldProcessVoiceLinkUrl(u1, 14_999)).toBe(false);
     expect(shouldProcessVoiceLinkUrl(u1, 15_000)).toBe(true);
     expect(shouldProcessVoiceLinkUrl(u2, 15_100)).toBe(true);
+  });
+});
+
+describe('linkGoogleHomeWithCode', () => {
+  it('asks the relay for the key of this pairing session (?code=), then pairs', async () => {
+    const calls: string[] = [];
+    const realFetch = global.fetch;
+    global.fetch = jest.fn(async (url: any) => {
+      calls.push(String(url));
+      return String(url).includes('/api/assistant/public-key')
+        ? new Response('-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----', { status: 200 })
+        : new Response('{"success":true}', { status: 200 });
+    }) as any;
+    try {
+      await expect(linkGoogleHomeWithCode('k7m9p2x4', 'https://relay.example')).resolves.toEqual({ ok: true });
+    } finally {
+      global.fetch = realFetch;
+    }
+    expect(calls).toEqual([
+      'https://relay.example/api/assistant/public-key?code=K7M9P2X4',
+      'https://relay.example/api/oauth/pair',
+    ]);
   });
 });

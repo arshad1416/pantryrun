@@ -107,7 +107,10 @@ export async function linkGoogleHomeWithCode(
     }
 
     const httpUrl = relayHttpUrl || getRelayHttpBaseUrl();
-    const pubKeyRes = await fetch(`${httpUrl}/api/assistant/public-key`, {
+    // ?code= lets the relay hand back the key this pairing session must be
+    // sealed to: Home Assistant registers its own key (POST /api/link/start);
+    // Google Home sessions get the relay's global assistant key as before.
+    const pubKeyRes = await fetch(`${httpUrl}/api/assistant/public-key?code=${encodeURIComponent(cleanCode)}`, {
       signal: AbortSignal.timeout(10_000),
     });
     if (!pubKeyRes.ok) {
