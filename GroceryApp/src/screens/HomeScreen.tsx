@@ -31,7 +31,7 @@ import type { RootStackParamList } from '../navigation/deepLinks';
 import { useShareInvite } from '../hooks/useShareInvite';
 import { useThemeStore, useActiveTheme } from '../state/useThemeStore';
 import SwipeableListCard from '../components/SwipeableListCard';
-import ContextMenu from '../components/ContextMenu';
+import ContextMenu, { type MenuAnchor } from '../components/ContextMenu';
 import DeleteConfirmationModal from '../components/DeleteConfirmationModal';
 import UndoToast from '../components/UndoToast';
 import GlassCard from '../components/GlassCard';
@@ -110,7 +110,7 @@ export default function HomeScreen({ navigation }: Props) {
   const [contextMenu, setContextMenu] = useState<{
     visible: boolean;
     list: GroceryList | null;
-    position?: { x: number; y: number };
+    anchor?: MenuAnchor;
   }>({ visible: false, list: null });
 
   const { shareInvite } = useShareInvite();
@@ -380,7 +380,7 @@ export default function HomeScreen({ navigation }: Props) {
       setContextMenu({
         visible: true,
         list,
-        position: { x: pageX - 100, y: pageY - 60 },
+        anchor: { x: pageX, y: pageY, width: 0, height: 0 },
       });
     },
     [],
@@ -420,10 +420,6 @@ export default function HomeScreen({ navigation }: Props) {
   }, [shareInvite]);
 
   const handleContextMenuShare = useCallback(() => {
-    shareFamilyInvite();
-  }, [shareFamilyInvite]);
-
-  const handleShare = useCallback(() => {
     shareFamilyInvite();
   }, [shareFamilyInvite]);
 
@@ -718,7 +714,7 @@ export default function HomeScreen({ navigation }: Props) {
               list={list}
               onPress={() => handleListPress(list)}
               onDelete={() => handleDeleteInitiated(list)}
-              onShare={() => handleShare()}
+              onMenuPress={(anchor) => setContextMenu({ visible: true, list, anchor })}
               onLongPress={(event) => handleLongPress(list, event)}
             />
             {searchQuery.trim() && itemMatchesByList[list.id]?.length > 0 ? (
@@ -1071,7 +1067,7 @@ export default function HomeScreen({ navigation }: Props) {
         onRename={contextMenu.list ? () => handleRenameList(contextMenu.list!) : undefined}
         onClose={handleContextMenuClose}
         theme={theme}
-        position={contextMenu.position}
+        anchor={contextMenu.anchor}
       />
 
       {/* Delete Confirmation Modal */}
