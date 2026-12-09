@@ -9,14 +9,15 @@
  * - Releasing past threshold (80px) triggers onDelete callback.
  * - Releasing before threshold springs back to rest position.
  * - Long-press triggers onLongPress for context menu.
- * - Fades out Share button during swipe to prevent overlap.
+ * - The ⋯ button opens the list actions menu (Rename, Share, Delete).
+ * - Fades out the ⋯ button during swipe to prevent overlap.
  *
  * Bug fix history:
  * - v1.26: Restructured to use flex row layout instead of absolute positioning
  *   so the delete panel is never visible behind the card at rest.
  */
 
-import React, { useRef, useCallback, useState } from 'react';
+import React, { useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -26,8 +27,9 @@ import {
   StyleSheet,
   type GestureResponderEvent,
   type PanResponderGestureState,
-  type LayoutChangeEvent,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import type { MenuAnchor } from './ContextMenu';
 import { useActiveTheme } from '../state/useThemeStore';
 import { themeColors } from './groceryTheme';
 import { fonts } from './typography';
@@ -44,7 +46,7 @@ interface SwipeableListCardProps {
   list: { id: string; name: string; description?: string; storePreference?: string };
   onPress: () => void;
   onDelete: () => void;
-  onShare: () => void;
+  onMenuPress: (anchor: MenuAnchor) => void;
   onLongPress?: (event: GestureResponderEvent) => void;
   deleteLabel?: string;
 }
@@ -55,11 +57,12 @@ export default function SwipeableListCard({
   list,
   onPress,
   onDelete,
-  onShare,
+  onMenuPress,
   onLongPress,
   deleteLabel = 'Delete',
 }: SwipeableListCardProps) {
   const theme = themeColors[useActiveTheme()];
+  const menuBtnRef = useRef<View>(null);
 
   const translateX = useRef(new Animated.Value(0)).current;
   const isSwiping = useRef(false);
@@ -194,11 +197,19 @@ export default function SwipeableListCard({
             ]}
           >
             <TouchableOpacity
-              style={[styles.shareBtn, { backgroundColor: theme.primary }]}
-              onPress={onShare}
+              ref={menuBtnRef}
+              style={styles.menuBtn}
+              onPress={() => {
+                menuBtnRef.current?.measureInWindow((x, y, width, height) =>
+                  onMenuPress({ x, y, width, height }),
+                );
+              }}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityRole="button"
+              accessibilityLabel={`More options for ${list.name}`}
+              testID="list-card-menu"
             >
-              <Text style={styles.shareBtnText}>Share</Text>
+              <Ionicons name="ellipsis-vertical" size={20} color={theme.secondaryText} />
             </TouchableOpacity>
             <Text style={[styles.cardArrow, { color: theme.secondaryText }]}>›</Text>
           </Animated.View>
@@ -271,15 +282,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  shareBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 8,
-  },
-  shareBtnText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontFamily: fonts.bold,
+  menuBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cardArrow: {
     fontSize: 20,

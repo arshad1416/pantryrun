@@ -1,18 +1,15 @@
 /**
- * ContextMenu — Long-press context menu overlay for list actions.
+ * ContextMenu — the list actions popup (Rename, Share, Delete List).
  *
- * Shows a positioned popup menu near the long-pressed card with:
- *  - "Delete List" (destructive, red)
- *  - "Share" (normal)
+ * Opened from a list card's ⋯ button or by long-pressing the card. The menu
+ * is anchored to the button (or touch point), measured once it lays out, and
+ * then placed so it always sits fully on screen.
  *
- * Uses React Native's Modal with transparent background.
+ * Styled to match the app's themed popups (dialog/dialogStyles.ts).
  * Tap outside dismisses.
- *
- * Fix: Uses Dimensions.get('window') for screen-relative clamping
- * instead of hardcoded pixel values (Bug 4).
  */
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -20,9 +17,15 @@ import {
   Modal,
   StyleSheet,
   TouchableWithoutFeedback,
-  Dimensions,
+  useWindowDimensions,
+  type LayoutChangeEvent,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import type { ThemeColors } from './groceryTheme';
 import { fonts } from './typography';
+import { computeMenuPosition, SCREEN_MARGIN, type MenuAnchor } from './menuPosition';
+
+export type { MenuAnchor };
 
 // ─── Props ──────────────────────────────────────────────────────────────────
 
@@ -33,20 +36,12 @@ export interface ContextMenuProps {
   onShare: () => void;
   onRename?: () => void;
   onClose: () => void;
-  theme: {
-    cardBg: string;
-    text: string;
-    secondaryText: string;
-    border: string;
-  };
-  /** Touch coordinates for positioning (optional — centers if not provided) */
-  position?: { x: number; y: number };
+  theme: ThemeColors;
+  /** Where the menu opens from (centered if not provided). */
+  anchor?: MenuAnchor;
 }
 
-// ─── Constants ──────────────────────────────────────────────────────────────
-
-const MENU_WIDTH = 180;
-const MENU_HEIGHT_ESTIMATE = 150; // Approximate menu height for clamping
+const MENU_WIDTH = 200;
 
 // ─── Component ──────────────────────────────────────────────────────────────
 
@@ -58,19 +53,53 @@ export default function ContextMenu({
   onRename,
   onClose,
   theme,
-  position,
+  anchor,
 }: ContextMenuProps) {
+  const screen = useWindowDimensions();
+  const [menuSize, setMenuSize] = useState<{ width: number; height: number } | null>(null);
+
+  // Re-measure each time the menu opens (list names differ in width).
+  useEffect(() => {
+    if (!visible) setMenuSize(null);
+  }, [visible]);
+
   if (!visible) return null;
 
-  const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
+  const handleLayout = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    if (!menuSize || menuSize.width !== width || menuSize.height !== height) {
+      setMenuSize({ width, height });
+    }
+  };
 
-  // Clamp position to stay within screen bounds (Bug 4 fix)
-  const clampedPosition = position
-    ? {
-        top: Math.min(position.y, screenHeight - MENU_HEIGHT_ESTIMATE - 20),
-        left: Math.min(position.x, screenWidth - MENU_WIDTH - 16),
-      }
-    : styles.menuCentered;
+  const placement = menuSize
+    ? anchor
+      ? computeMenuPosition(anchor, menuSize, screen)
+      : {
+          left: (screen.width - menuSize.width) / 2,
+          top: (screen.height - menuSize.height) / 2,
+        }
+    : { left: 0, top: 0 };
+
+  const runAfterClose = (action: () => void) => () => {
+    onClose();
+    // Small delay so the modal closes before the next popup or share sheet.
+    setTimeout(action, 200);
+  };
+
+  const items: Array<{
+    key: string;
+    label: string;
+    icon: keyof typeof Ionicons.glyphMap;
+    color: string;
+    onPress: () => void;
+  }> = [
+    ...(onRename
+      ? [{ key: 'rename', label: 'Rename', icon: 'create-outline' as const, color: theme.text, onPress: onRename }]
+      : []),
+    { key: 'share', label: 'Share', icon: 'share-social-outline', color: theme.text, onPress: onShare },
+    { key: 'delete', label: 'Delete List', icon: 'trash-outline', color: theme.danger, onPress: onDelete },
+  ];
 
   return (
     <Modal
@@ -81,83 +110,41 @@ export default function ContextMenu({
       statusBarTranslucent
     >
       <TouchableWithoutFeedback onPress={onClose}>
-        <View style={styles.overlay}>
+        <View style={[styles.overlay, { backgroundColor: theme.modalOverlay }]}>
           <TouchableWithoutFeedback>
             <View
+              onLayout={handleLayout}
               style={[
                 styles.menu,
                 {
                   backgroundColor: theme.cardBg,
-                  borderColor: theme.border,
+                  maxWidth: screen.width - SCREEN_MARGIN * 2,
+                  opacity: menuSize ? 1 : 0,
                 },
-                clampedPosition,
+                placement,
               ]}
             >
-              {/* Header — List name */}
               <View style={[styles.menuHeader, { borderBottomColor: theme.border }]}>
-                <Text
-                  style={[styles.menuHeaderText, { color: theme.text }]}
-                  numberOfLines={1}
-                >
+                <Text style={[styles.menuHeaderText, { color: theme.title }]} numberOfLines={1}>
                   {listName}
                 </Text>
               </View>
 
-              {/* Rename option */}
-              {onRename ? (
-                <>
+              {items.map((item, i) => (
+                <React.Fragment key={item.key}>
+                  {i > 0 ? <View style={[styles.divider, { backgroundColor: theme.border }]} /> : null}
                   <TouchableOpacity
                     style={styles.menuItem}
-                    onPress={() => {
-                      onClose();
-                      setTimeout(onRename, 200);
-                    }}
+                    onPress={runAfterClose(item.onPress)}
                     activeOpacity={0.6}
                     accessibilityRole="button"
-                    accessibilityLabel={`Rename ${listName}`}
+                    accessibilityLabel={`${item.label} ${listName}`}
                   >
-                    <Text style={[styles.menuItemText, { color: theme.text }]}>
-                      Rename
-                    </Text>
+                    <Ionicons name={item.icon} size={20} color={item.color} />
+                    <Text style={[styles.menuItemText, { color: item.color }]}>{item.label}</Text>
                   </TouchableOpacity>
-                  <View style={[styles.divider, { backgroundColor: theme.border }]} />
-                </>
-              ) : null}
-
-              {/* Share option */}
-              <TouchableOpacity
-                style={styles.menuItem}
-                onPress={() => {
-                  onClose();
-                  // Small delay so modal closes first
-                  setTimeout(onShare, 200);
-                }}
-                activeOpacity={0.6}
-                accessibilityRole="button"
-                accessibilityLabel={`Share ${listName}`}
-              >
-                <Text style={[styles.menuItemText, { color: theme.text }]}>
-                  Share
-                </Text>
-              </TouchableOpacity>
-
-              {/* Divider */}
-              <View style={[styles.divider, { backgroundColor: theme.border }]} />
-
-              {/* Delete option */}
-              <TouchableOpacity
-                style={styles.menuItem}
-                onPress={() => {
-                  onClose();
-                  // Small delay so modal closes first
-                  setTimeout(onDelete, 200);
-                }}
-                activeOpacity={0.6}
-              >
-                <Text style={[styles.menuItemText, styles.destructiveText]}>
-                  Delete List
-                </Text>
-              </TouchableOpacity>
+                </React.Fragment>
+              ))}
             </View>
           </TouchableWithoutFeedback>
         </View>
@@ -171,45 +158,38 @@ export default function ContextMenu({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.4)',
-    justifyContent: 'center',
-    alignItems: 'center',
   },
   menu: {
     position: 'absolute',
     minWidth: MENU_WIDTH,
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: 20,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 10,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.15,
+    shadowRadius: 24,
+    elevation: 12,
     overflow: 'hidden',
   },
-  menuCentered: {
-    top: '40%',
-    left: '25%',
-  },
   menuHeader: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: 18,
+    paddingTop: 16,
+    paddingBottom: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   menuHeaderText: {
-    fontSize: 14,
-    fontFamily: fonts.semibold,
+    fontFamily: fonts.extrabold,
+    fontSize: 16,
   },
   menuItem: {
-    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 18,
     paddingVertical: 14,
   },
   menuItemText: {
-    fontFamily: fonts.regular,
+    fontFamily: fonts.semibold,
     fontSize: 16,
-  },
-  destructiveText: {
-    color: '#EF4444',
   },
   divider: {
     height: StyleSheet.hairlineWidth,
