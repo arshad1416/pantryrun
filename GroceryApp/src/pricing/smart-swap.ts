@@ -51,12 +51,33 @@ function asList(o: Offers | undefined): PriceResult[] {
   return Array.isArray(o) ? o : [o];
 }
 
-/** Same rule as matchPreferredBrand: explicit brand, or the brand phrase in the title. */
+/** Brand keys (from normalizeBrandName) that name the same brand. Local to Smart Swap. */
+const BRAND_ALIASES: Record<string, string> = {
+  pc: "president's choice",
+};
+
+function canonicalKey(key: string): string {
+  return BRAND_ALIASES[key] ?? key;
+}
+
+/** Same brand family: equal after aliasing, or one is the other plus a sub-line ("lactantia purfiltre"). */
+function sameBrandFamily(a: string, b: string): boolean {
+  const x = canonicalKey(a);
+  const y = canonicalKey(b);
+  return x === y || x.startsWith(`${y} `) || y.startsWith(`${x} `);
+}
+
+/** Same rule as matchPreferredBrand: explicit brand, or the brand phrase in the title (aliases included). */
 function offerCarriesBrand(pr: PriceResult, brandKey: string): boolean {
-  if (normalizeBrandName(pr.brand)?.key === brandKey) return true;
+  const canon = canonicalKey(brandKey);
+  const keys = [brandKey, ...Object.keys(BRAND_ALIASES).filter((k) => BRAND_ALIASES[k] === canon), canon];
+  const explicit = normalizeBrandName(pr.brand)?.key;
+  if (explicit && keys.includes(explicit)) return true;
   const title = ` ${(pr.matchedName ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ')} `;
-  const phrase = brandKey.replace(/[^a-z0-9]+/g, ' ').trim();
-  return phrase.length >= 2 && title.includes(` ${phrase} `);
+  return keys.some((k) => {
+    const phrase = k.replace(/[^a-z0-9]+/g, ' ').trim();
+    return phrase.length >= 2 && title.includes(` ${phrase} `);
+  });
 }
 
 function hardAttributes(pr: PriceResult): string {
@@ -132,7 +153,7 @@ export function findCheaperBrand(item: SwapItem, ctx: CheaperBrandContext): Chea
     const offers = asList(byItem[item.id]).filter((pr) => !pr.isDemo);
 
     const currentBest = cheapest(
-      offers.filter((pr) => offerCarriesBrand(pr, currentKey) && assessOffer(pr, asWritten, plan).eligible),
+      offers.filter((pr) => pr.packageSize != null && offerCarriesBrand(pr, currentKey) && assessOffer(pr, asWritten, plan).eligible),
       item,
     );
     if (!currentBest || currentBest.offer.packageSize == null) continue;
@@ -142,7 +163,8 @@ export function findCheaperBrand(item: SwapItem, ctx: CheaperBrandContext): Chea
       offers.filter((pr) => {
         const key = brandOf(pr, known)?.key;
         return key !== undefined
-          && key !== currentKey
+          && !sameBrandFamily(key, currentKey)
+          && !offerCarriesBrand(pr, currentKey)
           && sameSize(pr, currentBest.offer)
           && hardAttributes(pr) === attrs
           && assessOffer(pr, unbranded, plan).eligible;

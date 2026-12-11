@@ -139,4 +139,22 @@ describe('findCheaperBrand', () => {
     expect(found?.brand).toBe('Great Value');
     expect(found?.saving).toBeCloseTo(2.5, 2);
   });
+
+  it('treats a brand alias (PC / President\'s Choice) as the same brand', () => {
+    const pc = offer('PC', 'PC Skim Milk', 6.49);
+    const full = offer("President's Choice", "President's Choice Skim Milk", 4.99);
+    expect(findCheaperBrand(milk({ notes: 'Brand: PC' }), { perStorePrices: { s1: { milk: [pc, full] } }, plan: PLAN })).toBeNull();
+  });
+
+  it('treats a sub-line of the current brand as the same brand', () => {
+    const sub = offer('Lactantia PurFiltre', 'PurFiltre Skim Milk', 4.99);
+    expect(findCheaperBrand(milk(), { perStorePrices: { s1: { milk: [LACTANTIA, sub] } }, plan: PLAN })).toBeNull();
+  });
+
+  it('compares against the cheapest sized current offer when another current offer has no size', () => {
+    const unsized = offer('Lactantia', 'Lactantia Skim Milk', 5.49, { packageSize: undefined });
+    const found = findCheaperBrand(milk(), { perStorePrices: { s1: { milk: [unsized, LACTANTIA, NO_NAME] } }, plan: PLAN });
+    expect(found?.brand).toBe('No Name');
+    expect(found?.saving).toBeCloseTo(1.5, 2);
+  });
 });
