@@ -29,6 +29,9 @@ export const STORE_PLAN_CATEGORY_ORDER = BUILT_IN_CATEGORIES;
  */
 export type GroceryCategory = string;
 
+/** How Smart Swap may swap one list item (PantryRun Plus). */
+export type SwapMode = 'cheaper' | 'fallback' | 'both';
+
 export interface GroceryItem {
   id: string;
   listId: string;
@@ -41,6 +44,10 @@ export interface GroceryItem {
   addedBy: string;          // family member id
   assignedTo?: string;      // family member id
   notes?: string;
+  /** How Smart Swap may swap this item. Absent = off. */
+  swapMode?: SwapMode;
+  /** Family-named backup used when the item is out of stock (encrypted at rest). */
+  swapBackup?: string;
   /** URL for product image (Open Food Facts, USDA, or user-captured) */
   imageUrl?: string;
   sortOrder: number;
