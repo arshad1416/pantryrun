@@ -31,6 +31,7 @@ import { canHydrateField, createSubmitGate, dirtyItemChanges, requireEditTarget,
 import { storeIdFromName } from '../pricing/live-prices';
 import { brandSuggestions, getItemBrand, setItemBrand } from '../pricing/item-brand';
 import { useBrandPreferenceStore } from '../pricing/brand-preferences';
+import { useEntitlementStore } from '../config/entitlements';
 import { fonts } from '../components/typography';
 
 // ─── Props ──────────────────────────────────────────────────────────────────
@@ -71,11 +72,13 @@ export default function ItemEditScreen({ route, navigation }: Props) {
   // The chosen brand lives as a "Brand: X" line in the notes (no schema
   // change); the Notes box shows the rest of the note.
   const learnedBrands = useBrandPreferenceStore((s) => s.preferences);
+  const isPlus = useEntitlementStore((s) => s.isPlus);
   const brand = getItemBrand(notes) ?? '';
   const notesBody = setItemBrand(notes, null);
   // Typed text is kept as-is (trailing spaces included) while typing.
   const [brandInput, setBrandInput] = useState(brand);
-  const suggestedBrands = brandSuggestions(name, learnedBrands).slice(0, 12);
+  // Smart Brand Preference Learning is Plus-only; catalog brands stay free.
+  const suggestedBrands = brandSuggestions(name, isPlus ? learnedBrands : undefined).slice(0, 12);
   const changeBrand = (next: string | null) => {
     markDirty('notes');
     setBrandInput(next ?? '');
