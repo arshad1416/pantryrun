@@ -4,7 +4,7 @@
 
 **Goal:** Per-item Smart Swap for PantryRun Plus: a one-tap cheaper-brand chip and an out-of-stock substitute flow.
 
-**Architecture:** Two optional typed fields on `GroceryItem` (`swapMode`, `swapBackup`) sync through the existing Yjs item map and persist through a WatermelonDB v7 migration (backup name encrypted). Matching is pure functions in `src/pricing/smart-swap.ts` built on the existing basket/eligibility/brand helpers. The UI adds a chip on `ItemRow`, a Smart Swap section on `ItemEditScreen`, and a new `ItemActionSheet` that replaces the item long-press `Alert` (Android's `Alert` drops all but the last three buttons, which already hides "Edit" there) and hosts the out-of-stock choices.
+**Architecture:** Two optional typed fields on `GroceryItem` (`swapMode`, `swapBackup`) sync through the existing Yjs item map and persist through a WatermelonDB v7 migration (backup name encrypted). Matching is pure functions in `src/pricing/smart-swap.ts` built on the existing basket/eligibility/brand helpers. The UI adds a chip on `ItemRow`, a Smart Swap section on `ItemEditScreen`, and an "Out of stock" button in the item long-press dialog. That dialog is the app's themed in-app `Alert` (`components/dialog/dialogStore`), which shows any number of buttons on both platforms.
 
 **Tech Stack:** React Native / Expo 56, TypeScript, Zustand, Yjs, WatermelonDB, Jest 29 + ts-jest (tests live in `GroceryApp/__tests__/*.test.ts` only; screens are checked with source-text assertions, the repo's existing convention).
 
@@ -879,284 +879,14 @@ git commit -m "feat(smart-swap): persist swap settings (schema v7, encrypted bac
 
 ---
 
-## T5 Item action sheet replaces the long-press Alert
-
-files: GroceryApp/src/components/ItemActionSheet.tsx, GroceryApp/src/screens/GroceryListScreen.tsx, GroceryApp/__tests__/item-action-sheet.test.ts
-do: Add an ItemActionSheet modal component and switch the item long-press menu in GroceryListScreen from Alert.alert to it, keeping the same Edit / View prices / Delete actions and the Delete confirmation.
-done-when: `cd GroceryApp && npx jest __tests__/item-action-sheet.test.ts`
-
-Why: on Android, `Alert.alert` keeps only the last three buttons. The current four-button menu (Edit, View prices, Delete, Cancel) silently loses "Edit" there, and T6 adds a fifth action. This task changes no behaviour on iOS.
-
-- [ ] **Step 1: Write the failing test** — create `GroceryApp/__tests__/item-action-sheet.test.ts`:
-
-```ts
-/**
- * The item long-press menu is an ItemActionSheet, not Alert.alert: Android's
- * Alert keeps only the last three buttons, which dropped "Edit".
- *
- * Run: npx jest __tests__/item-action-sheet.test.ts
- */
-import { describe, it, expect } from '@jest/globals';
-import * as fs from 'fs';
-import * as path from 'path';
-
-const APP_ROOT = path.resolve(__dirname, '..');
-const read = (rel: string) => fs.readFileSync(path.join(APP_ROOT, rel), 'utf8');
-
-describe('ItemActionSheet component', () => {
-  const sheet = read('src/components/ItemActionSheet.tsx');
-
-  it('is a modal with a configurable cancel label', () => {
-    expect(sheet).toContain('<Modal');
-    expect(sheet).toMatch(/cancelLabel = 'Cancel'/);
-    expect(sheet).toContain('export interface SheetAction');
-  });
-
-  it('closes before running an action so the action can open a new sheet', () => {
-    expect(sheet).toMatch(/onClose\(\);\s*action\.onPress\(\);/);
-  });
-});
-
-describe('GroceryListScreen long-press menu', () => {
-  const screen = read('src/screens/GroceryListScreen.tsx');
-  const handler = screen.slice(
-    screen.indexOf('const handleItemLongPress = useCallback('),
-    screen.indexOf('const handleClaim = useCallback('),
-  );
-
-  it('opens the sheet instead of a multi-button Alert', () => {
-    expect(handler).toContain('setItemSheet(');
-    expect(handler).not.toContain("Alert.alert(name, 'What would you like to do?'");
-  });
-
-  it('keeps Edit, View prices and Delete', () => {
-    expect(handler).toContain("label: 'Edit'");
-    expect(handler).toContain("label: 'View prices'");
-    expect(handler).toContain("label: 'Delete'");
-    expect(handler).toContain("Alert.alert('Delete Item'");
-  });
-
-  it('renders the sheet', () => {
-    expect(screen).toContain("import ItemActionSheet, { type SheetAction } from '../components/ItemActionSheet';");
-    expect(screen).toMatch(/<ItemActionSheet[\s\S]*visible=\{!!itemSheet\}/);
-  });
-});
-```
-
-- [ ] **Step 2: Run it to see it fail**
-
-Run: `npx jest __tests__/item-action-sheet.test.ts`
-Expected: FAIL, `ENOENT ... ItemActionSheet.tsx`.
-
-- [ ] **Step 3: Create `GroceryApp/src/components/ItemActionSheet.tsx`**
-
-```tsx
-/**
- * ItemActionSheet — bottom action sheet for one list item.
- *
- * Used instead of Alert.alert for item menus: on Android, Alert shows at
- * most three buttons and silently drops the rest.
- */
-
-import React from 'react';
-import {
-  Modal,
-  View,
-  Text,
-  TouchableOpacity,
-  TouchableWithoutFeedback,
-  StyleSheet,
-} from 'react-native';
-import { fonts } from './typography';
-
-export interface SheetAction {
-  label: string;
-  onPress: () => void;
-  style?: 'default' | 'destructive';
-  accessibilityHint?: string;
-}
-
-export interface ItemActionSheetProps {
-  visible: boolean;
-  title: string;
-  message?: string;
-  actions: SheetAction[];
-  /** Label of the dismiss button, e.g. "Keep" or "OK". */
-  cancelLabel?: string;
-  onClose: () => void;
-  theme: { cardBg: string; text: string; secondaryText: string; border: string };
-}
-
-const DESTRUCTIVE = '#C62828';
-
-export default function ItemActionSheet({
-  visible,
-  title,
-  message,
-  actions,
-  cancelLabel = 'Cancel',
-  onClose,
-  theme,
-}: ItemActionSheetProps) {
-  return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <TouchableWithoutFeedback onPress={onClose} accessibilityRole="button" accessibilityLabel="Close menu">
-        <View style={styles.backdrop} />
-      </TouchableWithoutFeedback>
-      <View style={[styles.sheet, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-        <Text style={[styles.title, { color: theme.text }]} numberOfLines={2} accessibilityRole="header">
-          {title}
-        </Text>
-        {message ? <Text style={[styles.message, { color: theme.secondaryText }]}>{message}</Text> : null}
-        {actions.map((action) => (
-          <TouchableOpacity
-            key={action.label}
-            style={[styles.row, { borderTopColor: theme.border }]}
-            onPress={() => {
-              onClose();
-              action.onPress();
-            }}
-            accessibilityRole="button"
-            accessibilityHint={action.accessibilityHint}
-          >
-            <Text
-              style={[styles.rowText, { color: action.style === 'destructive' ? DESTRUCTIVE : theme.text }]}
-            >
-              {action.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
-        <TouchableOpacity
-          style={[styles.row, { borderTopColor: theme.border }]}
-          onPress={onClose}
-          accessibilityRole="button"
-        >
-          <Text style={[styles.rowText, styles.cancelText, { color: theme.secondaryText }]}>{cancelLabel}</Text>
-        </TouchableOpacity>
-      </View>
-    </Modal>
-  );
-}
-
-const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
-  sheet: {
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingTop: 16,
-    paddingBottom: 28,
-  },
-  title: { fontSize: 17, fontFamily: fonts.bold, paddingHorizontal: 20, marginBottom: 4 },
-  message: { fontSize: 14, fontFamily: fonts.regular, paddingHorizontal: 20, marginBottom: 8 },
-  row: { paddingVertical: 14, paddingHorizontal: 20, borderTopWidth: StyleSheet.hairlineWidth },
-  rowText: { fontSize: 16, fontFamily: fonts.semibold },
-  cancelText: { fontFamily: fonts.regular },
-});
-```
-
-Before saving, open `GroceryApp/src/components/typography.ts` and use the `fonts` keys it actually exports. `fonts.bold` is used by `ItemRow`; replace `regular` / `semibold` with the nearest existing keys if those names differ.
-
-- [ ] **Step 4: Wire it into `GroceryApp/src/screens/GroceryListScreen.tsx`**
-
-Add the import next to the other component imports (e.g. after `import ItemRow from '../components/ItemRow';`):
-
-```ts
-import ItemActionSheet, { type SheetAction } from '../components/ItemActionSheet';
-```
-
-Add state next to `const [showPlusPaywall, setShowPlusPaywall] = useState(false);`:
-
-```ts
-  // Item menus use a sheet, not Alert.alert (Android drops buttons past three).
-  const [itemSheet, setItemSheet] = useState<
-    { title: string; message?: string; actions: SheetAction[]; cancelLabel?: string } | null
-  >(null);
-```
-
-Replace the whole `handleItemLongPress` `useCallback` (from `const handleItemLongPress = useCallback(` through its closing `);` before `const handleClaim`) with:
-
-```ts
-  const handleItemLongPress = useCallback(
-    (id: string, name: string) => {
-      const actions: SheetAction[] = [
-        {
-          label: 'Edit',
-          onPress: () => navigation.navigate('ItemEdit', { listId, itemId: id }),
-        },
-        {
-          label: 'View prices',
-          onPress: () => {
-            LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-            setPriceSummaryItem({ id, name });
-          },
-        },
-        {
-          label: 'Delete',
-          style: 'destructive',
-          onPress: () => {
-            Alert.alert('Delete Item', `Delete "${name}"?`, [
-              { text: 'Cancel', style: 'cancel' },
-              {
-                text: 'Delete',
-                style: 'destructive',
-                onPress: () => {
-                  deleteItem(id).catch((err: Error) => {
-                    Alert.alert('Something went wrong', friendlyError(err));
-                  });
-                },
-              },
-            ]);
-          },
-        },
-      ];
-      setItemSheet({ title: name, actions });
-    },
-    [deleteItem, navigation, listId],
-  );
-```
-
-Render the sheet directly above the existing `<PlusPaywall visible={showPlusPaywall} ... />` line:
-
-```tsx
-      <ItemActionSheet
-        visible={!!itemSheet}
-        title={itemSheet?.title ?? ''}
-        message={itemSheet?.message}
-        actions={itemSheet?.actions ?? []}
-        cancelLabel={itemSheet?.cancelLabel}
-        onClose={() => setItemSheet(null)}
-        theme={theme}
-      />
-```
-
-`theme` is the screen's existing `themeColors.dark | themeColors.light` value; `HomeScreen` passes the same object to `ContextMenu`, which needs the same four keys.
-
-- [ ] **Step 5: Run the test**
-
-Run: `npx jest __tests__/item-action-sheet.test.ts`
-Expected: PASS (5 tests).
-
-- [ ] **Step 6: Type check**
-
-Run: `npx tsc --noEmit -p tsconfig.json`
-Expected: only the baseline `App.tsx` error.
-
-- [ ] **Step 7: Commit**
-
-```bash
-git add GroceryApp/src/components/ItemActionSheet.tsx GroceryApp/src/screens/GroceryListScreen.tsx GroceryApp/__tests__/item-action-sheet.test.ts
-git commit -m "fix(list): item long-press menu as a sheet so Android keeps every action"
-```
-
----
-
-## T6 Out-of-stock action and substitute sheet
+## T6 Out-of-stock action and substitute dialog
 
 files: GroceryApp/src/screens/GroceryListScreen.tsx, GroceryApp/__tests__/smart-swap-screens.test.ts
-needs: T3, T5
-do: For Plus users, add an "Out of stock" action to the item sheet when the item's mode allows fallback; it opens a second sheet listing suggestFallbacks results (family backup labelled), and choosing one renames the item, appends "Swapped from:" via withSwappedFrom and clears swapBackup.
+needs: T3
+do: For Plus users, add an "Out of stock" button to the item long-press dialog when the item's mode allows fallback; it opens a second dialog listing suggestFallbacks results (family backup labelled, plus Keep), and choosing one renames the item, appends "Swapped from:" via withSwappedFrom and clears swapBackup.
 done-when: `cd GroceryApp && npx jest __tests__/smart-swap-screens.test.ts`
+
+`GroceryListScreen` imports `Alert` from `../components/dialog/dialogStore` (#72), the themed in-app dialog. It stacks three or more buttons with no limit (`orderButtons` in `dialogStyles.ts`) and dequeues itself before running a button's `onPress` (`dialogStore.ts:110-113`), so a button can open a second dialog. Do **not** switch this file back to React Native's `Alert`: on Android that keeps only the last three buttons.
 
 - [ ] **Step 1: Write the failing test** — create `GroceryApp/__tests__/smart-swap-screens.test.ts`:
 
@@ -1181,16 +911,21 @@ describe('out of stock (GroceryListScreen)', () => {
     screen.indexOf('const handleClaim = useCallback('),
   );
 
+  it('uses the in-app dialog, which shows every button on Android', () => {
+    expect(screen).toContain("import { Alert } from '../components/dialog/dialogStore';");
+  });
+
   it('offers "Out of stock" only to Plus users on fallback items', () => {
-    expect(handler).toMatch(/if \(isPlus && current && allowsFallback\(current\.swapMode\)\)/);
-    expect(handler).toContain("label: 'Out of stock'");
+    expect(handler).toMatch(/const outOfStock = isPlus && current && allowsFallback\(current\.swapMode\)/);
+    expect(handler).toContain("text: 'Out of stock'");
+    expect(handler).toContain('...outOfStock,');
     expect(handler).toMatch(/\[deleteItem, navigation, listId, isPlus, openOutOfStock\]/);
   });
 
   it('lists suggestions with Keep, or says no backup was set with OK', () => {
     expect(screen).toContain('suggestFallbacks(current)');
-    expect(screen).toContain("cancelLabel: 'Keep'");
-    expect(screen).toContain("cancelLabel: 'OK'");
+    expect(screen).toContain("{ text: 'Keep', style: 'cancel' as const }");
+    expect(screen).toContain("[{ text: 'OK', style: 'cancel' }]");
     expect(screen).toContain('No backup was set for this item.');
   });
 
@@ -1205,7 +940,7 @@ describe('out of stock (GroceryListScreen)', () => {
 - [ ] **Step 2: Run it to see it fail**
 
 Run: `npx jest __tests__/smart-swap-screens.test.ts`
-Expected: FAIL (`allowsFallback` / `Out of stock` not found).
+Expected: the Plus/fallback, suggestions and apply tests FAIL (the dialog-import test already passes).
 
 - [ ] **Step 3: Implement in `GroceryApp/src/screens/GroceryListScreen.tsx`**
 
@@ -1237,48 +972,43 @@ Directly **above** `const handleItemLongPress = useCallback(` add:
     if (!current || current.isDeleted) return;
     const suggestions = suggestFallbacks(current);
     if (suggestions.length === 0) {
-      setItemSheet({
-        title: `${current.name} is out of stock`,
-        message: 'No backup was set for this item.',
-        actions: [],
-        cancelLabel: 'OK',
-      });
+      Alert.alert(`${current.name} is out of stock`, 'No backup was set for this item.', [{ text: 'OK', style: 'cancel' }]);
       return;
     }
-    setItemSheet({
-      title: `${current.name} is out of stock`,
-      message: 'Get one of these instead?',
-      actions: suggestions.map((s) => ({
-        label: s.source === 'family' ? `${s.name} (family backup)` : s.name,
+    Alert.alert(`${current.name} is out of stock`, 'Get one of these instead?', [
+      ...suggestions.map((s) => ({
+        text: s.source === 'family' ? `${s.name} (family backup)` : s.name,
         onPress: () => applyFallback(id, s.name),
       })),
-      cancelLabel: 'Keep',
-    });
+      { text: 'Keep', style: 'cancel' as const },
+    ]);
   }, [applyFallback]);
 ```
 
-Note the test expects the literal `updateItem(id, {` text; `store.updateItem(id, {` contains it.
+The test expects the literal `updateItem(id, {`; `store.updateItem(id, {` contains it.
 
-In `handleItemLongPress` (from T5), directly after `const actions: SheetAction[] = [ ... ];` (the array with Edit, View prices, Delete) **and before** `setItemSheet(...)`, insert "Out of stock" ahead of Delete:
+In `handleItemLongPress`, make three edits and leave everything else as it is:
+
+At the top of the callback body, before `Alert.alert(name, 'What would you like to do?', [`, add:
 
 ```ts
       const current = useGroceryStore.getState().items[id];
-      if (isPlus && current && allowsFallback(current.swapMode)) {
-        actions.splice(actions.length - 1, 0, {
-          label: 'Out of stock',
-          onPress: () => openOutOfStock(id),
-          accessibilityHint: 'Offers a substitute for this item',
-        });
-      }
+      const outOfStock = isPlus && current && allowsFallback(current.swapMode)
+        ? [{ text: 'Out of stock', onPress: () => openOutOfStock(id) }]
+        : [];
 ```
 
-and change the hook's dependency array from `[deleteItem, navigation, listId]` to `[deleteItem, navigation, listId, isPlus, openOutOfStock]`.
+In the button array, between the `View prices` button object and the `Delete` button object, add the line:
 
-The sheet closes before an action runs (`onClose(); action.onPress();`), so `openOutOfStock` replacing `itemSheet` leaves the new sheet open.
+```ts
+        ...outOfStock,
+```
 
-- [ ] **Step 4: Run the tests**
+Change the hook's dependency array from `[deleteItem, navigation, listId]` to `[deleteItem, navigation, listId, isPlus, openOutOfStock]`.
 
-Run: `npx jest __tests__/smart-swap-screens.test.ts __tests__/item-action-sheet.test.ts`
+- [ ] **Step 4: Run the test**
+
+Run: `npx jest __tests__/smart-swap-screens.test.ts`
 Expected: PASS.
 
 - [ ] **Step 5: Type check**
@@ -1462,7 +1192,7 @@ git commit -m "feat(smart-swap): one-tap cheaper-brand chip on list items"
 ## T8 Smart Swap control on the item edit screen
 
 files: GroceryApp/src/utils/itemEditDraft.ts, GroceryApp/src/screens/ItemEditScreen.tsx, GroceryApp/__tests__/smart-swap-screens.test.ts, GroceryApp/__tests__/item-edit-swap-draft.test.ts
-needs: T1
+needs: T1, T6
 do: Add swapMode and swapBackup as editable dirty-tracked fields and a Smart Swap section (Off/Cheaper/Fallback/Both chips, plus a backup field for fallback modes) to ItemEditScreen, where non-Plus taps open PlusPaywall instead of changing the value.
 done-when: `cd GroceryApp && npx jest __tests__/item-edit-swap-draft.test.ts __tests__/smart-swap-screens.test.ts __tests__/item-edit-brand-plus-gate.test.ts`
 
@@ -1698,6 +1428,7 @@ git commit -m "feat(smart-swap): per-item Smart Swap setting on the edit screen"
 ## T9 List Smart Swap among Plus features
 
 files: GroceryApp/src/config/entitlements.ts, GroceryApp/__tests__/smart-swap-screens.test.ts
+needs: T6
 do: Add a Smart Swap line to PLUS_FEATURES and mention Smart Swap in PLUS_PAYWALL_COPY.
 done-when: `cd GroceryApp && npx jest __tests__/smart-swap-screens.test.ts`
 
@@ -1752,9 +1483,9 @@ git commit -m "feat(smart-swap): list Smart Swap on the Plus paywall"
 ## T10 Final verification
 
 files: (none changed)
-needs: T1, T2, T3, T4, T5, T6, T7, T8, T9
+needs: T1, T2, T3, T4, T6, T7, T8, T9
 do: Run every Smart Swap test file plus the existing tests that cover the touched modules, and the type check, and report results without changing code.
-done-when: `cd GroceryApp && npx jest __tests__/smart-swap-mode.test.ts __tests__/smart-swap.test.ts __tests__/smart-swap-storage.test.ts __tests__/item-action-sheet.test.ts __tests__/smart-swap-screens.test.ts __tests__/item-edit-swap-draft.test.ts __tests__/item-edit-brand-plus-gate.test.ts __tests__/hydrate-scoping.test.ts __tests__/schema-downgrade.test.ts __tests__/basket-correctness.test.ts __tests__/sync-recovery-copy.test.ts`
+done-when: `cd GroceryApp && npx jest __tests__/smart-swap-mode.test.ts __tests__/smart-swap.test.ts __tests__/smart-swap-storage.test.ts __tests__/smart-swap-screens.test.ts __tests__/item-edit-swap-draft.test.ts __tests__/item-edit-brand-plus-gate.test.ts __tests__/hydrate-scoping.test.ts __tests__/schema-downgrade.test.ts __tests__/basket-correctness.test.ts __tests__/sync-recovery-copy.test.ts`
 
 - [ ] **Step 1: Run the test files above.** Expected: all PASS.
 - [ ] **Step 2: Type check.** `npx tsc --noEmit -p tsconfig.json`. Expected: only the baseline `App.tsx` error.
@@ -1776,7 +1507,7 @@ done-when: `cd GroceryApp && npx jest __tests__/smart-swap-mode.test.ts __tests_
 | §2 `suggestFallbacks` | T3 |
 | §3 edit-screen control and backup field | T8 |
 | §3 cheaper chip writes `Brand:` line | T7 |
-| §3 out-of-stock sheet: Keep / OK / `Swapped from:` / clears backup | T5, T6 |
+| §3 out-of-stock choices: Keep / OK / `Swapped from:` / clears backup (in-app dialog) | T6 |
 | §3 paywall feature line | T9 |
 | §4 Plus gating (chip, action, edit control; settings kept on lapse) | T6, T7, T8 |
 | §5 privacy (on-device, encrypted) | T4 |
