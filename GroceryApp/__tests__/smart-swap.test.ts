@@ -7,7 +7,8 @@
 import { describe, it, expect } from '@jest/globals';
 import type { PriceResult } from '../src/pricing/types';
 import type { GroceryItem } from '../src/types';
-import { findCheaperBrand, MIN_SWAP_SAVING_CENTS } from '../src/pricing/smart-swap';
+import { findCheaperBrand, suggestFallbacks, withSwappedFrom, MIN_SWAP_SAVING_CENTS } from '../src/pricing/smart-swap';
+import type { CatalogItem } from '../src/data/groceryCatalog';
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.now();
@@ -156,5 +157,59 @@ describe('findCheaperBrand', () => {
     const found = findCheaperBrand(milk(), { perStorePrices: { s1: { milk: [unsized, LACTANTIA, NO_NAME] } }, plan: PLAN });
     expect(found?.brand).toBe('No Name');
     expect(found?.saving).toBeCloseTo(1.5, 2);
+  });
+});
+
+describe('suggestFallbacks', () => {
+  const yogurt = { name: 'Greek yogurt', category: 'dairy', swapMode: 'fallback' as const, swapBackup: undefined };
+
+  it('offers the family backup first and only', () => {
+    expect(suggestFallbacks({ ...yogurt, swapBackup: '  Plain yogurt ' }))
+      .toEqual([{ name: 'Plain yogurt', source: 'family' }]);
+  });
+
+  it('without a backup, suggests catalog items from the same aisle sharing a word', () => {
+    expect(suggestFallbacks(yogurt)).toContainEqual({ name: 'Yogurt', source: 'app' });
+
+    const cheese = suggestFallbacks({ name: 'Mozzarella cheese', category: 'dairy', swapMode: 'both' });
+    const names = cheese.map((s) => s.name);
+    expect(names).toContain('Cheese');
+    expect(names).toContain('Cream Cheese');
+    expect(cheese.every((s) => s.source === 'app')).toBe(true);
+  });
+
+  it('stays in the item’s category and skips the item itself', () => {
+    const catalog: CatalogItem[] = [
+      { name: 'Yogurt', aliases: [], category: 'produce', unit: 'g', quantity: 1, emoji: '', brands: [] },
+      { name: 'Greek yogurt', aliases: [], category: 'dairy', unit: 'g', quantity: 1, emoji: '', brands: [] },
+    ];
+    expect(suggestFallbacks(yogurt, catalog)).toEqual([]);
+  });
+
+  it('returns at most 3', () => {
+    const catalog: CatalogItem[] = ['A bread', 'B bread', 'C bread', 'D bread', 'E bread'].map((name) => ({
+      name, aliases: [], category: 'bakery' as const, unit: 'loaf', quantity: 1, emoji: '', brands: [],
+    }));
+    expect(suggestFallbacks({ name: 'Rye bread', category: 'bakery', swapMode: 'fallback' }, catalog)).toHaveLength(3);
+  });
+
+  it('returns nothing when nothing matches or the mode is not a fallback mode', () => {
+    expect(suggestFallbacks({ name: 'Dragonfruit', category: 'produce', swapMode: 'fallback' }, [])).toEqual([]);
+    expect(suggestFallbacks({ ...yogurt, swapMode: 'cheaper', swapBackup: 'Plain yogurt' })).toEqual([]);
+    expect(suggestFallbacks({ ...yogurt, swapMode: undefined })).toEqual([]);
+  });
+});
+
+describe('withSwappedFrom', () => {
+  it('adds the original name as a note line', () => {
+    expect(withSwappedFrom(undefined, 'Greek yogurt')).toBe('Swapped from: Greek yogurt');
+    expect(withSwappedFrom('', 'Greek yogurt')).toBe('Swapped from: Greek yogurt');
+    expect(withSwappedFrom('Brand: Oikos\nfor smoothies', 'Greek yogurt'))
+      .toBe('Brand: Oikos\nfor smoothies\nSwapped from: Greek yogurt');
+  });
+
+  it('keeps the first original when swapped again', () => {
+    const once = withSwappedFrom(undefined, 'Greek yogurt');
+    expect(withSwappedFrom(once, 'Yogurt')).toBe('Swapped from: Greek yogurt');
   });
 });

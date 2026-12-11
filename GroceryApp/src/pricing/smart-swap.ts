@@ -16,8 +16,8 @@ import { assessOffer } from './eligibility';
 import { extractKeywords, HARD_ATTRIBUTES } from './intent';
 import { getItemBrand, setItemBrand } from './item-brand';
 import { getPreferredBrands, normalizeBrandName, type BrandPreferenceMap } from './brand-preferences';
-import { findCatalogItem } from '../data/groceryCatalog';
-import { allowsCheaper } from './swap-mode';
+import { findCatalogItem, GROCERY_CATALOG, type CatalogItem } from '../data/groceryCatalog';
+import { allowsCheaper, allowsFallback } from './swap-mode';
 
 export { normalizeSwapMode, allowsCheaper, allowsFallback, SWAP_MODES } from './swap-mode';
 
@@ -187,4 +187,57 @@ export function findCheaperBrand(item: SwapItem, ctx: CheaperBrandContext): Chea
     };
   }
   return best;
+}
+
+// ─── Out-of-stock substitutes ───────────────────────────────────────────────
+
+/** Most catalog suggestions offered when the family named no backup. */
+export const MAX_APP_FALLBACKS = 3;
+
+export interface FallbackSuggestion {
+  name: string;
+  /** 'family' = the backup someone typed; 'app' = picked from the catalog. */
+  source: 'family' | 'app';
+}
+
+/**
+ * Substitutes for an out-of-stock item set to `fallback` / `both`: the
+ * family's backup if there is one, else up to MAX_APP_FALLBACKS catalog
+ * items in the same category sharing a keyword. Never guesses across aisles.
+ */
+export function suggestFallbacks(
+  item: Pick<GroceryItem, 'name' | 'category' | 'swapMode' | 'swapBackup'>,
+  catalog: readonly CatalogItem[] = GROCERY_CATALOG,
+): FallbackSuggestion[] {
+  if (!allowsFallback(item.swapMode)) return [];
+
+  const backup = item.swapBackup?.trim();
+  if (backup) return [{ name: backup, source: 'family' }];
+
+  const words = new Set(extractKeywords(item.name));
+  if (words.size === 0) return [];
+  const own = item.name.trim().toLowerCase();
+
+  return catalog
+    .filter((c) =>
+      c.category === item.category
+      && c.name.trim().toLowerCase() !== own
+      && extractKeywords(c.name).some((w) => words.has(w)))
+    .slice(0, MAX_APP_FALLBACKS)
+    .map((c) => ({ name: c.name, source: 'app' as const }));
+}
+
+const SWAPPED_FROM_RE = /^[ \t]*swapped from[ \t]*:/im;
+
+/**
+ * Notes with a "Swapped from: <original>" line appended, so the family sees
+ * what was replaced. A note that already records a swap keeps its first
+ * original.
+ */
+export function withSwappedFrom(notes: string | null | undefined, original: string): string {
+  const text = notes ?? '';
+  if (SWAPPED_FROM_RE.test(text)) return text;
+  const lines = text === '' ? [] : text.split('\n');
+  lines.push(`Swapped from: ${original.trim()}`);
+  return lines.join('\n');
 }
