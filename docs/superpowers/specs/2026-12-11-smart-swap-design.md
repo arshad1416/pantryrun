@@ -63,11 +63,14 @@ Returns `{ brand, storeName, price, saving }` or `null`.
 2. **Current brand** = the item's `Brand:` line, else the household's top learned
    brand (`getPreferredBrands`). No current brand → `null` (the basket already takes
    any brand).
-3. **Current cost** = the cheapest eligible offer carrying the current brand, priced with
+Comparison is **within one store** (a cheaper brand at a store the family isn't using is not a
+   swap); across stores the largest saving wins.
+3. **Current cost** = at that store, the cheapest eligible offer carrying the current brand, priced with
    `lineCost` for the item's quantity. No such offer, or that offer has no known
    `packageSize` (sizes can't be confirmed equal) → `null`.
-4. **Candidates** are known offers for the item that:
-   - carry a brand different from the current one (case-insensitive);
+4. **Candidates** are offers for the item at the same store that:
+   - carry a brand different from the current one (case-insensitive), taken from the offer's
+     `brand` field or, when missing, from a known brand (catalog or learned) in its product name;
    - have the same `packageSize` and `unit` as the current offer;
    - keep the item's hard attributes (`HARD_ATTRIBUTES` from `intent.ts`: 2%,
      lactose-free, organic, …);
@@ -105,7 +108,8 @@ Nothing changes without a tap. The chip disappears when no cheaper brand is know
 ### Out of stock (item long-press menu)
 
 For items with `swapMode` `fallback` or `both`, the long-press menu gets
-**"Out of stock"**. It opens a sheet:
+**"Out of stock"**. It opens a second in-app dialog (the themed `Alert` from
+`components/dialog/dialogStore`, which shows every button on Android):
 
 - With suggestions: "Get {name} instead?" listing the suggestions (family backup first),
   plus **Keep**.

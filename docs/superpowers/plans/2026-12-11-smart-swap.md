@@ -153,7 +153,7 @@ done-when: `cd GroceryApp && npx jest __tests__/smart-swap.test.ts`
 How it works (spec §2). The comparison is **within one store**: a cheaper brand at a store the family is not going to is not a swap. Across stores, the largest saving wins.
 - **Current brand.** The item's `Brand:` note line, else the top learned brand (`getPreferredBrands`). No brand: `null`.
 - **Current offer.** At each store, the cheapest offer that is not demo, carries the current brand (explicit `brand` field or the brand phrase in `matchedName`, the same rule as `matchPreferredBrand`), and passes `assessOffer` against the item as written. It must have a known `packageSize`.
-- **Candidate.** A not-demo offer with an explicit `brand` whose normalized key differs from the current one. It must have the same `packageSize` and unit as the current offer, and the same hard attributes in its product name (`HARD_ATTRIBUTES` tokens from `extractKeywords(matchedName)`). It is assessed against the item **with the `Brand:` line removed**, because otherwise the brand constraint would reject every other brand.
+- **Candidate.** A not-demo offer whose brand differs from the current one. The brand comes from the offer's `brand` field, or, when that is missing (Flipp rows never set it), from a known brand appearing in `matchedName`. Known brands are the catalog's brands for the item plus the family's learned brands. It must have the same `packageSize` and unit as the current offer, and the same hard attributes in its product name (`HARD_ATTRIBUTES` tokens from `extractKeywords(matchedName)`). It is assessed against the item **with the `Brand:` line removed**, because otherwise the brand constraint would reject every other brand.
 - **Cost.** `lineCost` for the item's quantity, compared in whole cents. Minimum saving: 25 cents.
 
 - [ ] **Step 1: Write the failing test** — create `GroceryApp/__tests__/smart-swap.test.ts`:
@@ -243,6 +243,17 @@ describe('findCheaperBrand', () => {
     expect(findCheaperBrand(milk({ swapMode: 'both' }), ctx)?.brand).toBe('No Name');
   });
 
+  it('reads the candidate brand from the product name when the offer has no brand field', () => {
+    const titled = offer(undefined, 'No Name Skim Milk', 4.99);
+    expect(findCheaperBrand(milk(), { perStorePrices: { s1: { milk: [LACTANTIA, titled] } }, plan: PLAN })?.brand)
+      .toBe('No Name');
+  });
+
+  it('ignores a brand-less offer whose name carries no known brand', () => {
+    const unknown = offer(undefined, 'Skim Milk', 3.99);
+    expect(findCheaperBrand(milk(), { perStorePrices: { s1: { milk: [LACTANTIA, unknown] } }, plan: PLAN })).toBeNull();
+  });
+
   it('rejects a different package size', () => {
     const big = offer('No Name', 'No Name Skim Milk', 4.99, { packageSize: 2 });
     expect(findCheaperBrand(milk(), { perStorePrices: { s1: { milk: [LACTANTIA, big] } }, plan: PLAN })).toBeNull();
@@ -318,6 +329,7 @@ import { assessOffer } from './eligibility';
 import { extractKeywords, HARD_ATTRIBUTES } from './intent';
 import { getItemBrand, setItemBrand } from './item-brand';
 import { getPreferredBrands, normalizeBrandName, type BrandPreferenceMap } from './brand-preferences';
+import { findCatalogItem } from '../data/groceryCatalog';
 import { allowsCheaper } from './swap-mode';
 
 export { normalizeSwapMode, allowsCheaper, allowsFallback, SWAP_MODES } from './swap-mode';
@@ -366,6 +378,25 @@ function hardAttributes(pr: PriceResult): string {
     .join(',');
 }
 
+/** Brands the item is commonly sold under: catalog brands plus learned ones. */
+function knownBrands(item: SwapItem, prefs: BrandPreferenceMap | undefined, now?: number): string[] {
+  return [
+    ...(findCatalogItem(item.name)?.brands ?? []),
+    ...getPreferredBrands(prefs, item.name, now).map((a) => a.brand),
+  ];
+}
+
+/** The offer's brand: its brand field, else a known brand named in its title. */
+function brandOf(pr: PriceResult, known: string[]): { key: string; display: string } | null {
+  const explicit = normalizeBrandName(pr.brand);
+  if (explicit) return explicit;
+  for (const raw of known) {
+    const b = normalizeBrandName(raw);
+    if (b && offerCarriesBrand(pr, b.key)) return b;
+  }
+  return null;
+}
+
 function sameSize(a: PriceResult, b: PriceResult): boolean {
   return a.packageSize != null
     && a.packageSize === b.packageSize
@@ -401,6 +432,7 @@ export function findCheaperBrand(item: SwapItem, ctx: CheaperBrandContext): Chea
     ?? null;
   const currentKey = normalizeBrandName(current)?.key;
   if (!currentKey) return null;
+  const known = knownBrands(item, ctx.brandPreferences, plan.now);
 
   const asWritten = { name: item.name, notes: item.notes };
   // Without the Brand line, so other brands are not rejected for lacking it.
@@ -421,7 +453,7 @@ export function findCheaperBrand(item: SwapItem, ctx: CheaperBrandContext): Chea
 
     const candidate = cheapest(
       offers.filter((pr) => {
-        const key = normalizeBrandName(pr.brand)?.key;
+        const key = brandOf(pr, known)?.key;
         return key !== undefined
           && key !== currentKey
           && sameSize(pr, currentBest.offer)
@@ -437,7 +469,7 @@ export function findCheaperBrand(item: SwapItem, ctx: CheaperBrandContext): Chea
 
     bestCents = savingCents;
     best = {
-      brand: normalizeBrandName(candidate.offer.brand)!.display,
+      brand: brandOf(candidate.offer, known)!.display,
       storeId,
       storeName: candidate.offer.source.storeName || storeId,
       offer: candidate.offer,
@@ -452,7 +484,7 @@ export function findCheaperBrand(item: SwapItem, ctx: CheaperBrandContext): Chea
 - [ ] **Step 4: Run the test to see it pass**
 
 Run: `npx jest __tests__/smart-swap.test.ts`
-Expected: PASS (9 tests). If a test fails because `assessOffer` rejects the helper offers, print `assessOffer(offer, { name: 'Milk', notes: 'Brand: Lactantia' }, { now: NOW })` in the test. Fix the **test fixture** (for example `matchedName` must contain "milk") to match how `basket-correctness.test.ts` builds eligible offers. Do not loosen the matcher.
+Expected: PASS (11 tests). If a test fails because `assessOffer` rejects the helper offers, print `assessOffer(offer, { name: 'Milk', notes: 'Brand: Lactantia' }, { now: NOW })` in the test. Fix the **test fixture** (for example `matchedName` must contain "milk") to match how `basket-correctness.test.ts` builds eligible offers. Do not loosen the matcher.
 
 - [ ] **Step 5: Type check**
 
@@ -551,7 +583,7 @@ import { GROCERY_CATALOG, type CatalogItem } from '../data/groceryCatalog';
 import { allowsFallback } from './swap-mode';
 ```
 
-(Merge `allowsFallback` into the existing `import { allowsCheaper } from './swap-mode';` line rather than duplicating it.) Then append at the end of the file:
+(Merge both into the existing imports rather than duplicating them: the `../data/groceryCatalog` line from T2 becomes `import { findCatalogItem, GROCERY_CATALOG, type CatalogItem } from '../data/groceryCatalog';`, and `allowsFallback` joins `import { allowsCheaper } from './swap-mode';`.) Then append at the end of the file:
 
 ```ts
 // ─── Out-of-stock substitutes ───────────────────────────────────────────────
