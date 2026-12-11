@@ -15,6 +15,7 @@ import { Q } from '@nozbe/watermelondb';
 import { getDatabase } from './database';
 import { getMasterKey, encrypt, decrypt } from '../crypto';
 import { FIELD_CONTEXTS } from '../types';
+import { normalizeSwapMode } from '../pricing/swap-mode';
 
 // ─── Type imports ─────────────────────────────────────────────────────────────
 
@@ -32,6 +33,7 @@ const SENSITIVE_FIELDS = {
   grocery_items: {
     name: FIELD_CONTEXTS.GROCERY_ITEM_NAME,
     notes: FIELD_CONTEXTS.GROCERY_ITEM_NOTES,
+    swapBackup: FIELD_CONTEXTS.GROCERY_ITEM_SWAP_BACKUP,
   },
   grocery_lists: {
     name: FIELD_CONTEXTS.GROCERY_LIST_NAME,
@@ -207,6 +209,9 @@ export async function persistItem(
   const encryptedNotes = item.notes !== undefined && item.notes !== null
     ? await encryptField(item.notes, key, FIELD_CONTEXTS.GROCERY_ITEM_NOTES)
     : null;
+  const encryptedSwapBackup = item.swapBackup !== undefined && item.swapBackup !== null && item.swapBackup !== ''
+    ? await encryptField(item.swapBackup, key, FIELD_CONTEXTS.GROCERY_ITEM_SWAP_BACKUP)
+    : null;
 
   const existing = await collection.query(Q.where('id', item.id)).fetch();
   await getDatabase().write(async () => {
@@ -214,6 +219,8 @@ export async function persistItem(
       await existing[0].update((record: any) => {
         record.name = encryptedName;
         record.notes = encryptedNotes;
+        record.swapMode = item.swapMode ?? null;
+        record.swapBackup = encryptedSwapBackup;
         record.quantity = item.quantity;
         record.unit = item.unit;
         record.category = item.category;
@@ -242,6 +249,8 @@ export async function persistItem(
         record.addedBy = item.addedBy;
         record.assignedTo = item.assignedTo ?? null;
         record.notes = encryptedNotes;
+        record.swapMode = item.swapMode ?? null;
+        record.swapBackup = encryptedSwapBackup;
         record.sortOrder = item.sortOrder;
         record.isDeleted = item.isDeleted;
         record.deletedAt = item.deletedAt;
@@ -416,6 +425,11 @@ export async function loadItemsFromDB(
       key,
       FIELD_CONTEXTS.GROCERY_ITEM_NOTES,
     );
+    const swapBackup = await decryptField(
+      (record as any).swapBackup,
+      key,
+      FIELD_CONTEXTS.GROCERY_ITEM_SWAP_BACKUP,
+    );
 
     if (name === null) {
       items.push(null);
@@ -434,6 +448,8 @@ export async function loadItemsFromDB(
       addedBy: (record as any).addedBy,
       assignedTo: (record as any).assignedTo,
       notes: notes ?? undefined,
+      swapMode: normalizeSwapMode((record as any).swapMode),
+      swapBackup: swapBackup ?? undefined,
       sortOrder: (record as any).sortOrder,
       isDeleted: (record as any).isDeleted,
       deletedAt: (record as any).deletedAt,

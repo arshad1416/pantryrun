@@ -103,5 +103,19 @@ export const migrations = schemaMigrations({
         }),
       ],
     },
+    // v6 → v7: Smart Swap per-item settings. swap_mode is a plain enum;
+    // swap_backup is family-typed text, encrypted like notes.
+    {
+      toVersion: 7,
+      steps: [
+        addColumns({
+          table: 'grocery_items',
+          columns: [
+            { name: 'swap_mode', type: 'string', isOptional: true },
+            { name: 'swap_backup', type: 'string', isOptional: true },
+          ],
+        }),
+      ],
+    },
   ],
 });

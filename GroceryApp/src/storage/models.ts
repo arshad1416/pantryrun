@@ -122,6 +122,8 @@ export interface GroceryItemModel {
   addedBy: string;
   assignedTo: string | null;
   notes: string | null;                      // encrypted
+  swapMode: string | null;
+  swapBackup: string | null;                 // encrypted
   imageUrl: string | null;
   sortOrder: number;
   isDeleted: boolean;
@@ -143,6 +145,8 @@ fieldProp(GroceryItemModel.prototype, 'isChecked', 'is_checked');
 fieldProp(GroceryItemModel.prototype, 'addedBy', 'added_by');
 fieldProp(GroceryItemModel.prototype, 'assignedTo', 'assigned_to');
 fieldProp(GroceryItemModel.prototype, 'notes', 'notes');
+fieldProp(GroceryItemModel.prototype, 'swapMode', 'swap_mode');
+fieldProp(GroceryItemModel.prototype, 'swapBackup', 'swap_backup');
 fieldProp(GroceryItemModel.prototype, 'imageUrl', 'image_url');
 fieldProp(GroceryItemModel.prototype, 'sortOrder', 'sort_order');
 fieldProp(GroceryItemModel.prototype, 'isDeleted', 'is_deleted');

@@ -820,7 +820,7 @@ export class SyncManager {
         for (const key of ['description', 'storePreference']) if (!meta[key]) delete meta[key];
         const items = doc.getArray<Y.Map<any>>('items').toArray().map(entry => {
           const value = entry.toJSON();
-          for (const key of ['notes', 'assignedTo']) if (value[key] == null || value[key] === '') delete value[key];
+          for (const key of ['notes', 'assignedTo', 'swapMode', 'swapBackup']) if (value[key] == null || value[key] === '') delete value[key];
           return value;
         }).sort((a, b) => String(a.id).localeCompare(String(b.id)));
         return JSON.stringify(normalize({ meta, items }));

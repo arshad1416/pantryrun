@@ -167,6 +167,7 @@ export type SyncState = 'idle' | 'syncing' | 'error' | 'offline' | 'not_configur
 export const FIELD_CONTEXTS = {
   GROCERY_ITEM_NAME: 'grocery_item.name',
   GROCERY_ITEM_NOTES: 'grocery_item.notes',
+  GROCERY_ITEM_SWAP_BACKUP: 'grocery_item.swap_backup',
   GROCERY_LIST_NAME: 'grocery_list.name',
   GROCERY_LIST_DESCRIPTION: 'grocery_list.description',
   GROCERY_LIST_STORE_PREFERENCE: 'grocery_list.store_preference',
