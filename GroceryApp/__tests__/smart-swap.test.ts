@@ -1,0 +1,142 @@
+/**
+ * Smart Swap — cheaper-brand matching (findCheaperBrand) and out-of-stock
+ * substitutes (suggestFallbacks, withSwappedFrom). Pure functions.
+ *
+ * Run: npx jest __tests__/smart-swap.test.ts
+ */
+import { describe, it, expect } from '@jest/globals';
+import type { PriceResult } from '../src/pricing/types';
+import type { GroceryItem } from '../src/types';
+import { findCheaperBrand, MIN_SWAP_SAVING_CENTS } from '../src/pricing/smart-swap';
+
+const DAY = 24 * 60 * 60 * 1000;
+const NOW = Date.now();
+const PLAN = { now: NOW };
+
+function offer(
+  brand: string | undefined,
+  matchedName: string,
+  value: number,
+  overrides: Partial<PriceResult> = {},
+  storeId = 's1',
+): PriceResult {
+  return {
+    price: value,
+    unitPrice: value,
+    unit: 'ea',
+    packageSize: 1,
+    saleInfo: null,
+    source: { adapterId: 'test', tier: 'official', storeId, storeName: `Store ${storeId}` },
+    timestamp: NOW,
+    confidence: 'real_time',
+    matchedName,
+    ...(brand ? { brand } : {}),
+    ...overrides,
+  };
+}
+
+type SwapItem = Pick<GroceryItem, 'id' | 'name' | 'quantity' | 'unit' | 'notes' | 'swapMode'>;
+
+function milk(extra: Partial<SwapItem> = {}): SwapItem {
+  return { id: 'milk', name: 'Milk', quantity: 1, unit: '', notes: 'Brand: Lactantia', swapMode: 'cheaper', ...extra };
+}
+
+const LACTANTIA = offer('Lactantia', 'Lactantia Skim Milk', 6.49);
+const NO_NAME = offer('No Name', 'No Name Skim Milk', 4.99);
+
+describe('findCheaperBrand', () => {
+  it('suggests a cheaper brand of the same size and attributes', () => {
+    const found = findCheaperBrand(milk(), {
+      perStorePrices: { s1: { milk: [LACTANTIA, NO_NAME] } },
+      plan: PLAN,
+    });
+    expect(found).not.toBeNull();
+    expect(found!.brand).toBe('No Name');
+    expect(found!.storeId).toBe('s1');
+    expect(found!.storeName).toBe('Store s1');
+    expect(found!.saving).toBeCloseTo(1.5, 2);
+    expect(found!.cost).toBeCloseTo(4.99, 2);
+  });
+
+  it('uses the top learned brand when there is no Brand line', () => {
+    const prefs = { milk: { lactantia: { brand: 'Lactantia', score: 5, count: 3, lastSeenAt: NOW } } };
+    const found = findCheaperBrand(milk({ notes: undefined }), {
+      perStorePrices: { s1: { milk: [LACTANTIA, NO_NAME] } },
+      brandPreferences: prefs,
+      plan: PLAN,
+    });
+    expect(found?.brand).toBe('No Name');
+  });
+
+  it('returns null when the item has no current brand', () => {
+    expect(findCheaperBrand(milk({ notes: undefined }), {
+      perStorePrices: { s1: { milk: [LACTANTIA, NO_NAME] } },
+      plan: PLAN,
+    })).toBeNull();
+  });
+
+  it('returns null unless the mode allows cheaper swaps', () => {
+    const ctx = { perStorePrices: { s1: { milk: [LACTANTIA, NO_NAME] } }, plan: PLAN };
+    expect(findCheaperBrand(milk({ swapMode: 'fallback' }), ctx)).toBeNull();
+    expect(findCheaperBrand(milk({ swapMode: undefined }), ctx)).toBeNull();
+    expect(findCheaperBrand(milk({ swapMode: 'both' }), ctx)?.brand).toBe('No Name');
+  });
+
+  it('reads the candidate brand from the product name when the offer has no brand field', () => {
+    const titled = offer(undefined, 'No Name Skim Milk', 4.99);
+    expect(findCheaperBrand(milk(), { perStorePrices: { s1: { milk: [LACTANTIA, titled] } }, plan: PLAN })?.brand)
+      .toBe('No Name');
+  });
+
+  it('ignores a brand-less offer whose name carries no known brand', () => {
+    const unknown = offer(undefined, 'Skim Milk', 3.99);
+    expect(findCheaperBrand(milk(), { perStorePrices: { s1: { milk: [LACTANTIA, unknown] } }, plan: PLAN })).toBeNull();
+  });
+
+  it('rejects a different package size', () => {
+    const big = offer('No Name', 'No Name Skim Milk', 4.99, { packageSize: 2 });
+    expect(findCheaperBrand(milk(), { perStorePrices: { s1: { milk: [LACTANTIA, big] } }, plan: PLAN })).toBeNull();
+  });
+
+  it('rejects a candidate that changes a hard attribute (skim vs whole)', () => {
+    const whole = offer('No Name', 'No Name Whole Milk', 4.99);
+    expect(findCheaperBrand(milk(), { perStorePrices: { s1: { milk: [LACTANTIA, whole] } }, plan: PLAN })).toBeNull();
+  });
+
+  it('rejects expired and demo candidates', () => {
+    const expired = offer('No Name', 'No Name Skim Milk', 4.99, { validTo: NOW - DAY });
+    const demo = offer('No Name', 'No Name Skim Milk', 4.99, { isDemo: true });
+    for (const cand of [expired, demo]) {
+      expect(findCheaperBrand(milk(), { perStorePrices: { s1: { milk: [LACTANTIA, cand] } }, plan: PLAN })).toBeNull();
+    }
+  });
+
+  it('needs a saving of at least 25 cents', () => {
+    expect(MIN_SWAP_SAVING_CENTS).toBe(25);
+    const tooSmall = offer('No Name', 'No Name Skim Milk', 6.25); // saves 24¢
+    const justEnough = offer('No Name', 'No Name Skim Milk', 6.24); // saves 25¢
+    expect(findCheaperBrand(milk(), { perStorePrices: { s1: { milk: [LACTANTIA, tooSmall] } }, plan: PLAN })).toBeNull();
+    expect(findCheaperBrand(milk(), { perStorePrices: { s1: { milk: [LACTANTIA, justEnough] } }, plan: PLAN })?.saving)
+      .toBeCloseTo(0.25, 2);
+  });
+
+  it('compares within a store and returns the store with the biggest saving', () => {
+    const found = findCheaperBrand(milk(), {
+      perStorePrices: {
+        s1: { milk: [LACTANTIA, NO_NAME] },
+        s2: {
+          milk: [
+            offer('Lactantia', 'Lactantia Skim Milk', 6.99, {}, 's2'),
+            offer('Great Value', 'Great Value Skim Milk', 4.49, {}, 's2'),
+          ],
+        },
+        // A store with only the cheap brand has no current offer to compare against.
+        s3: { milk: [offer('Selection', 'Selection Skim Milk', 2.0, {}, 's3')] },
+      },
+      plan: PLAN,
+    });
+    expect(found?.storeId).toBe('s2');
+    expect(found?.brand).toBe('Great Value');
+    expect(found?.saving).toBeCloseTo(2.5, 2);
+  });
+});

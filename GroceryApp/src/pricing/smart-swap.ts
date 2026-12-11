@@ -1,0 +1,168 @@
+/**
+ * Smart Swap — per-item swaps (PantryRun Plus). Pure functions only.
+ *
+ *  - findCheaperBrand: a cheaper brand of the same product, size and hard
+ *    attributes at the same store, for items set to `cheaper` / `both`.
+ *  - suggestFallbacks: substitutes for an out-of-stock item set to
+ *    `fallback` / `both` (added in T3).
+ *
+ * Spec: docs/superpowers/specs/2026-12-11-smart-swap-design.md
+ */
+
+import type { GroceryItem } from '../types';
+import type { PriceResult } from './types';
+import { lineCost, type Offers, type PlanContext, type StoreOffers } from './basket';
+import { assessOffer } from './eligibility';
+import { extractKeywords, HARD_ATTRIBUTES } from './intent';
+import { getItemBrand, setItemBrand } from './item-brand';
+import { getPreferredBrands, normalizeBrandName, type BrandPreferenceMap } from './brand-preferences';
+import { findCatalogItem } from '../data/groceryCatalog';
+import { allowsCheaper } from './swap-mode';
+
+export { normalizeSwapMode, allowsCheaper, allowsFallback, SWAP_MODES } from './swap-mode';
+
+/** Smallest saving worth a chip, in cents. */
+export const MIN_SWAP_SAVING_CENTS = 25;
+
+export type SwapItem = Pick<GroceryItem, 'id' | 'name' | 'quantity' | 'unit' | 'notes' | 'swapMode'>;
+
+export interface CheaperBrand {
+  /** Display name of the cheaper brand, e.g. "No Name". */
+  brand: string;
+  storeId: string;
+  storeName: string;
+  offer: PriceResult;
+  /** Dollars for the item's quantity at the cheaper brand. */
+  cost: number;
+  /** Dollars saved versus the current brand at the same store. */
+  saving: number;
+}
+
+export interface CheaperBrandContext {
+  /** storeId → itemId → offer(s), as in usePriceStore().perStorePrices. */
+  perStorePrices: StoreOffers;
+  /** Learned household brands; pass only when Plus brand learning is on. */
+  brandPreferences?: BrandPreferenceMap;
+  plan?: PlanContext;
+}
+
+function asList(o: Offers | undefined): PriceResult[] {
+  if (!o) return [];
+  return Array.isArray(o) ? o : [o];
+}
+
+/** Same rule as matchPreferredBrand: explicit brand, or the brand phrase in the title. */
+function offerCarriesBrand(pr: PriceResult, brandKey: string): boolean {
+  if (normalizeBrandName(pr.brand)?.key === brandKey) return true;
+  const title = ` ${(pr.matchedName ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ')} `;
+  const phrase = brandKey.replace(/[^a-z0-9]+/g, ' ').trim();
+  return phrase.length >= 2 && title.includes(` ${phrase} `);
+}
+
+function hardAttributes(pr: PriceResult): string {
+  return [...new Set(extractKeywords(pr.matchedName ?? '').filter((t) => HARD_ATTRIBUTES.has(t)))]
+    .sort()
+    .join(',');
+}
+
+/** Brands the item is commonly sold under: catalog brands plus learned ones. */
+function knownBrands(item: SwapItem, prefs: BrandPreferenceMap | undefined, now?: number): string[] {
+  return [
+    ...(findCatalogItem(item.name)?.brands ?? []),
+    ...getPreferredBrands(prefs, item.name, now).map((a) => a.brand),
+  ];
+}
+
+/** The offer's brand: its brand field, else a known brand named in its title. */
+function brandOf(pr: PriceResult, known: string[]): { key: string; display: string } | null {
+  const explicit = normalizeBrandName(pr.brand);
+  if (explicit) return explicit;
+  for (const raw of known) {
+    const b = normalizeBrandName(raw);
+    if (b && offerCarriesBrand(pr, b.key)) return b;
+  }
+  return null;
+}
+
+function sameSize(a: PriceResult, b: PriceResult): boolean {
+  return a.packageSize != null
+    && a.packageSize === b.packageSize
+    && a.unit.toLowerCase() === b.unit.toLowerCase();
+}
+
+/** The cheapest costable offer for the item's quantity, in cents. */
+function cheapest(
+  offers: PriceResult[],
+  item: Pick<SwapItem, 'quantity' | 'unit'>,
+): { offer: PriceResult; cents: number } | null {
+  let best: { offer: PriceResult; cents: number } | null = null;
+  for (const pr of offers) {
+    const line = lineCost(item, pr);
+    if (line.cost === null) continue;
+    const cents = Math.round(line.cost * 100);
+    if (!best || cents < best.cents) best = { offer: pr, cents };
+  }
+  return best;
+}
+
+/**
+ * A cheaper brand of the same product for an item set to `cheaper` / `both`,
+ * or null. Compares within each store; returns the largest saving.
+ */
+export function findCheaperBrand(item: SwapItem, ctx: CheaperBrandContext): CheaperBrand | null {
+  if (!allowsCheaper(item.swapMode)) return null;
+
+  const plan = ctx.plan ?? {};
+  const current =
+    getItemBrand(item.notes)
+    ?? getPreferredBrands(ctx.brandPreferences, item.name, plan.now)[0]?.brand
+    ?? null;
+  const currentKey = normalizeBrandName(current)?.key;
+  if (!currentKey) return null;
+  const known = knownBrands(item, ctx.brandPreferences, plan.now);
+
+  const asWritten = { name: item.name, notes: item.notes };
+  // Without the Brand line, so other brands are not rejected for lacking it.
+  const unbranded = { name: item.name, notes: setItemBrand(item.notes, null) || undefined };
+
+  let best: CheaperBrand | null = null;
+  let bestCents = 0;
+
+  for (const [storeId, byItem] of Object.entries(ctx.perStorePrices)) {
+    const offers = asList(byItem[item.id]).filter((pr) => !pr.isDemo);
+
+    const currentBest = cheapest(
+      offers.filter((pr) => offerCarriesBrand(pr, currentKey) && assessOffer(pr, asWritten, plan).eligible),
+      item,
+    );
+    if (!currentBest || currentBest.offer.packageSize == null) continue;
+    const attrs = hardAttributes(currentBest.offer);
+
+    const candidate = cheapest(
+      offers.filter((pr) => {
+        const key = brandOf(pr, known)?.key;
+        return key !== undefined
+          && key !== currentKey
+          && sameSize(pr, currentBest.offer)
+          && hardAttributes(pr) === attrs
+          && assessOffer(pr, unbranded, plan).eligible;
+      }),
+      item,
+    );
+    if (!candidate) continue;
+
+    const savingCents = currentBest.cents - candidate.cents;
+    if (savingCents < MIN_SWAP_SAVING_CENTS || savingCents <= bestCents) continue;
+
+    bestCents = savingCents;
+    best = {
+      brand: brandOf(candidate.offer, known)!.display,
+      storeId,
+      storeName: candidate.offer.source.storeName || storeId,
+      offer: candidate.offer,
+      cost: candidate.cents / 100,
+      saving: savingCents / 100,
+    };
+  }
+  return best;
+}
