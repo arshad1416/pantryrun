@@ -20,7 +20,7 @@ import { Alert } from '../components/dialog/dialogStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { BUILT_IN_CATEGORIES } from '../types';
-import type { GroceryItem } from '../types';
+import type { GroceryItem, SwapMode } from '../types';
 import { useGroceryStore } from '../state/useGroceryStore';
 import { useFamilyStore } from '../state/useFamilyStore';
 import type { RootStackParamList } from '../navigation/deepLinks';
@@ -32,6 +32,8 @@ import { storeIdFromName } from '../pricing/live-prices';
 import { brandSuggestions, getItemBrand, setItemBrand } from '../pricing/item-brand';
 import { useBrandPreferenceStore } from '../pricing/brand-preferences';
 import { useEntitlementStore } from '../config/entitlements';
+import { allowsFallback, normalizeSwapMode } from '../pricing/swap-mode';
+import PlusPaywall from '../components/PlusPaywall';
 import { fonts } from '../components/typography';
 
 // ─── Props ──────────────────────────────────────────────────────────────────
@@ -43,6 +45,20 @@ type Props = NativeStackScreenProps<RootStackParamList, 'ItemEdit'>;
 const COMMON_UNITS = ['pcs', 'oz', 'lb', 'g', 'kg', 'ml', 'L', 'tsp', 'tbsp', 'cup', 'bunch', 'bag', 'box', 'jar'];
 
 // ─── Main Screen ─────────────────────────────────────────────────────────────
+
+const SWAP_OPTIONS: { label: string; value: SwapMode | undefined }[] = [
+  { label: 'Off', value: undefined },
+  { label: 'Cheaper', value: 'cheaper' },
+  { label: 'Fallback', value: 'fallback' },
+  { label: 'Both', value: 'both' },
+];
+
+const SWAP_HINTS: Record<SwapMode | 'off', string> = {
+  off: 'No swaps for this item.',
+  cheaper: 'Suggests a cheaper brand of the same product and size.',
+  fallback: 'If it\u2019s out of stock, offers your backup or a similar item.',
+  both: 'Cheaper brand suggestions, plus a backup if it\u2019s out of stock.',
+};
 
 export default function ItemEditScreen({ route, navigation }: Props) {
   const { listId, itemId } = route.params;
@@ -73,6 +89,18 @@ export default function ItemEditScreen({ route, navigation }: Props) {
   // change); the Notes box shows the rest of the note.
   const learnedBrands = useBrandPreferenceStore((s) => s.preferences);
   const isPlus = useEntitlementStore((s) => s.isPlus);
+  const [swapMode, setSwapMode] = useState<SwapMode | undefined>(normalizeSwapMode(existingItem?.swapMode));
+  const [swapBackup, setSwapBackup] = useState(existingItem?.swapBackup ?? '');
+  const [showPaywall, setShowPaywall] = useState(false);
+  // Smart Swap is Plus-only: without Plus a tap opens the paywall.
+  const chooseSwapMode = (next: SwapMode | undefined) => {
+    if (!isPlus) {
+      setShowPaywall(true);
+      return;
+    }
+    markDirty('swapMode');
+    setSwapMode(next);
+  };
   const brand = getItemBrand(notes) ?? '';
   const notesBody = setItemBrand(notes, null);
   // Typed text is kept as-is (trailing spaces included) while typing.
@@ -118,6 +146,8 @@ export default function ItemEditScreen({ route, navigation }: Props) {
         setNotes(existingItem.notes ?? '');
         setBrandInput(getItemBrand(existingItem.notes) ?? '');
       }
+      if (canHydrateField('swapMode', dirty)) setSwapMode(normalizeSwapMode(existingItem.swapMode));
+      if (canHydrateField('swapBackup', dirty)) setSwapBackup(existingItem.swapBackup ?? '');
     }
   }, [existingItem, itemId]);
 
@@ -136,6 +166,7 @@ export default function ItemEditScreen({ route, navigation }: Props) {
         const target = requireEditTarget(useGroceryStore.getState().items[itemId!], listId);
         await updateItem(target.id, dirtyItemChanges({
           name: name.trim(), quantity, unit, category, notes: notes.trim() || undefined,
+          swapMode, swapBackup: swapBackup.trim() || undefined,
         }, dirtyFields.current));
       } else {
         // Get max sort order from existing items
@@ -164,6 +195,7 @@ export default function ItemEditScreen({ route, navigation }: Props) {
           isChecked: false,
           addedBy: activeMemberId ?? 'unknown',
           notes: notes.trim() || undefined,
+          swapMode, swapBackup: swapBackup.trim() || undefined,
           sortOrder: maxSort + 1,
         });
       }
@@ -181,6 +213,8 @@ export default function ItemEditScreen({ route, navigation }: Props) {
     unit,
     category,
     notes,
+    swapMode,
+    swapBackup,
     isEditing,
     itemId,
     existingItem,
@@ -396,6 +430,40 @@ export default function ItemEditScreen({ route, navigation }: Props) {
         ) : null}
       </View>
 
+      {/* Smart Swap (Plus) */}
+      <View style={styles.section}>
+        <Text style={styles.label}>Smart Swap{isPlus ? '' : ' \u00b7 Plus'}</Text>
+        <View style={styles.pickerGrid}>
+          {SWAP_OPTIONS.map((opt) => {
+            const active = swapMode === opt.value;
+            return (
+              <TouchableOpacity
+                key={opt.label}
+                style={[styles.unitChip, active && styles.unitChipActive]}
+                onPress={() => chooseSwapMode(opt.value)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                accessibilityHint={isPlus ? undefined : 'Smart Swap is part of PantryRun Plus'}
+              >
+                <Text style={[styles.unitChipText, active && styles.unitChipTextActive]}>{opt.label}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+        <Text style={styles.brandHint}>{SWAP_HINTS[swapMode ?? 'off']}</Text>
+        {isPlus && allowsFallback(swapMode) ? (
+          <TextInput
+            style={styles.nameInput}
+            value={swapBackup}
+            onChangeText={(v) => { markDirty('swapBackup'); setSwapBackup(v); }}
+            placeholder="Backup if out of stock (optional)"
+            placeholderTextColor="#bbb"
+            autoCapitalize="sentences"
+            accessibilityLabel="Backup if out of stock"
+          />
+        ) : null}
+      </View>
+
       {/* Notes */}
       <View style={styles.section}>
         <Text style={styles.label}>Notes</Text>
@@ -502,6 +570,7 @@ export default function ItemEditScreen({ route, navigation }: Props) {
       )}
 
       <View style={{ height: 40 }} />
+      <PlusPaywall visible={showPaywall} onClose={() => setShowPaywall(false)} />
     </ScrollView>
     </View>
   );

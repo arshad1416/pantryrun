@@ -1,6 +1,6 @@
 import type { GroceryItem } from '../types';
 
-export type EditableItemField = 'name' | 'quantity' | 'unit' | 'category' | 'notes';
+export type EditableItemField = 'name' | 'quantity' | 'unit' | 'category' | 'notes' | 'swapMode' | 'swapBackup';
 export type ItemDraft = Pick<GroceryItem, EditableItemField>;
 
 export function canHydrateField(field: EditableItemField, dirty: ReadonlySet<EditableItemField>): boolean {

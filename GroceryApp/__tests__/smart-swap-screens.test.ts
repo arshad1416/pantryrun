@@ -66,3 +66,29 @@ describe('cheaper chip', () => {
     expect(screen).toContain('onSwapBrand={handleSwapBrand}');
   });
 });
+
+describe('ItemEditScreen Smart Swap section', () => {
+  const screen = read('src/screens/ItemEditScreen.tsx');
+
+  it('offers Off / Cheaper / Fallback / Both', () => {
+    for (const label of ["label: 'Off'", "label: 'Cheaper'", "label: 'Fallback'", "label: 'Both'"]) {
+      expect(screen).toContain(label);
+    }
+  });
+
+  it('opens the paywall instead of changing the mode without Plus', () => {
+    expect(screen).toMatch(/if \(!isPlus\) \{\s*setShowPaywall\(true\);\s*return;\s*\}/);
+    expect(screen).toContain('<PlusPaywall visible={showPaywall} onClose={() => setShowPaywall(false)} />');
+  });
+
+  it('shows the backup field only for fallback modes, for Plus users', () => {
+    expect(screen).toMatch(/isPlus && allowsFallback\(swapMode\) \?/);
+    expect(screen).toContain('accessibilityLabel="Backup if out of stock"');
+  });
+
+  it('saves the swap fields with the rest of the item', () => {
+    expect(screen).toContain("swapMode, swapBackup: swapBackup.trim() || undefined");
+    expect(screen).toContain("canHydrateField('swapMode', dirty)");
+    expect(screen).toContain("canHydrateField('swapBackup', dirty)");
+  });
+});
