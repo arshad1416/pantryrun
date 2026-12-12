@@ -1,3 +1,4 @@
 <resources>
   <string name="app_name">PantryRun</string>
+  <string name="expo_runtime_version">1.31.0</string>
 </resources>
