@@ -257,7 +257,7 @@ export default function WelcomeScreen({ navigation }: Props) {
     const photo = page.image ? (
       <Image
         source={page.image}
-        style={{ width, height: photoHeight }}
+        style={{ width, height: Math.round((width * 678) / 900) }}
         resizeMode="contain"
         accessibilityElementsHidden
       />
