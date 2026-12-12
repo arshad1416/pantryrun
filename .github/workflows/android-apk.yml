@@ -22,6 +22,8 @@ name: Android APK
 #
 # Optional, passed to the JS bundle if set: EXPO_PUBLIC_SENTRY_DSN,
 # EXPO_PUBLIC_USDA_API_KEY, EXPO_PUBLIC_AI_CLEANUP_URL, EXPO_PUBLIC_AI_CLEANUP_KEY.
+# CI builds also set EXPO_PUBLIC_PLUS_TEST_UNLOCK=1 so testers get Plus; an
+# internal-track release built with it must not be promoted to production.
 
 on:
   push:
@@ -122,6 +124,10 @@ jobs:
           EXPO_PUBLIC_USDA_API_KEY: ${{ secrets.EXPO_PUBLIC_USDA_API_KEY }}
           EXPO_PUBLIC_AI_CLEANUP_URL: ${{ secrets.EXPO_PUBLIC_AI_CLEANUP_URL }}
           EXPO_PUBLIC_AI_CLEANUP_KEY: ${{ secrets.EXPO_PUBLIC_AI_CLEANUP_KEY }}
+          # These builds only go to testers (artifact APKs and the Play internal
+          # track), so Plus is unlocked for them. Store releases must be built
+          # without this flag (see isPlusTestUnlockBuild in entitlements.ts).
+          EXPO_PUBLIC_PLUS_TEST_UNLOCK: '1'
           STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}

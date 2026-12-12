@@ -369,6 +369,9 @@ function isQaBetaBuild(): boolean {
  * family document for grants made by other family devices.
  * Call once during app init, after the database is available.
  */
+// Must stay a static process.env.EXPO_PUBLIC_* member expression so Expo inlines it into release bundles.
+const PLUS_TEST_UNLOCK_FLAG = process.env.EXPO_PUBLIC_PLUS_TEST_UNLOCK;
+
 /**
  * Internal test builds made with the EAS `preview` profile set
  * EXPO_PUBLIC_PLUS_TEST_UNLOCK=1 (eas.json), so the owner can try Plus
@@ -376,8 +379,8 @@ function isQaBetaBuild(): boolean {
  * the `production` profile never sets it, and OTA updates published without
  * it re-lock Plus, so it can't reach store builds.
  */
-export function isPlusTestUnlockBuild(env: Record<string, string | undefined> = process.env): boolean {
-  return env.EXPO_PUBLIC_PLUS_TEST_UNLOCK === '1';
+export function isPlusTestUnlockBuild(env?: Record<string, string | undefined>): boolean {
+  return (env ? env.EXPO_PUBLIC_PLUS_TEST_UNLOCK : PLUS_TEST_UNLOCK_FLAG) === '1';
 }
 
 export { PLUS_UNLOCKED_FOR_TESTING };
