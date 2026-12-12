@@ -48,6 +48,7 @@ import { discoverStores } from '../pricing/store-discovery';
 import { getLivePriceStatus, getRadiusExclusion, refreshLivePrices, type RadiusExclusion } from '../pricing/live-prices';
 import { DEFAULT_DRIVING_RADIUS_KM, drivingRadiusKm } from '../pricing/driving-radius';
 import { membershipStoresFor } from '../pricing/membership-stores';
+import { allowsFallback, suggestFallbacks, withSwappedFrom } from '../pricing/smart-swap';
 import { getSettings, updateSettings } from '../config/settings';
 import { fetchDealsForFSA, matchListItems, type FlippDealRow, type DealMatch } from '../services/dealMatcher';
 
@@ -739,8 +740,43 @@ export default function GroceryListScreen({ route, navigation }: Props) {
     setToastState(null);
   }, []);
 
+  // Smart Swap (Plus): replace an out-of-stock item with a chosen substitute.
+  const applyFallback = useCallback((id: string, substitute: string) => {
+    const store = useGroceryStore.getState();
+    const current = store.items[id];
+    if (!current || current.isDeleted) return;
+    store.updateItem(id, {
+      name: substitute,
+      notes: withSwappedFrom(current.notes, current.name),
+      swapBackup: undefined,
+    }).catch((err: Error) => {
+      Alert.alert('Something went wrong', friendlyError(err));
+    });
+  }, []);
+
+  const openOutOfStock = useCallback((id: string) => {
+    const current = useGroceryStore.getState().items[id];
+    if (!current || current.isDeleted) return;
+    const suggestions = suggestFallbacks(current);
+    if (suggestions.length === 0) {
+      Alert.alert(`${current.name} is out of stock`, 'No backup was set for this item.', [{ text: 'OK', style: 'cancel' }]);
+      return;
+    }
+    Alert.alert(`${current.name} is out of stock`, 'Get one of these instead?', [
+      ...suggestions.map((s) => ({
+        text: s.source === 'family' ? `${s.name} (family backup)` : s.name,
+        onPress: () => applyFallback(id, s.name),
+      })),
+      { text: 'Keep', style: 'cancel' as const },
+    ]);
+  }, [applyFallback]);
+
   const handleItemLongPress = useCallback(
     (id: string, name: string) => {
+      const current = useGroceryStore.getState().items[id];
+      const outOfStock = isPlus && current && allowsFallback(current.swapMode)
+        ? [{ text: 'Out of stock', onPress: () => openOutOfStock(id) }]
+        : [];
       Alert.alert(name, 'What would you like to do?', [
         {
           text: 'Edit',
@@ -755,6 +791,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
             setPriceSummaryItem({ id, name });
           },
         },
+        ...outOfStock,
         {
           text: 'Delete',
           style: 'destructive',
@@ -776,7 +813,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
         { text: 'Cancel', style: 'cancel' },
       ]);
     },
-    [deleteItem, navigation, listId],
+    [deleteItem, navigation, listId, isPlus, openOutOfStock],
   );
 
   const handleClaim = useCallback(
