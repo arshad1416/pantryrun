@@ -11,7 +11,9 @@
  *   Scene 3 — TRIP:    card/shield flip away in 3D (perspective rotateX),
  *                      map panel flips in; contours + route draw, pins drop.
  *   Scene 4 — LOGO:    grocery-bag tile elastic reveal, "PantryRun"
- *                      letter-staggered wordmark, tagline.
+ *                      letter-staggered wordmark, tagline. When Lottie is
+ *                      available (lottieSupport) the bundled logo animation
+ *                      plays here instead, over the same 450×800 canvas.
  *
  * Playback contract: the sequence LOOPS until the `canFinish` prop is true —
  * App.tsx keeps it false until init and first-run account creation (device
@@ -22,8 +24,10 @@
  *
  * Built with the RN Animated API (native driver for transforms/opacity) and
  * react-native-svg (JS driver for stroke-draw / motion-path props) — no
- * reanimated/lottie/GSAP dependencies. Honors reduce-motion by rendering the
- * resolved logo end-state.
+ * reanimated/GSAP dependencies. Lottie is optional: only scene 4 uses it, and
+ * only when its native view is present; otherwise the hand-built logo below is
+ * the complete fallback. Honors reduce-motion by rendering the resolved logo
+ * end-state (the Lottie's final frame in Lottie mode).
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -48,6 +52,9 @@ import Svg, {
   Stop,
 } from 'react-native-svg';
 
+import LottieScene from '../components/LottieScene';
+import { getLottie, getLogoSource } from '../components/lottieSupport';
+
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
@@ -66,6 +73,11 @@ const SKEL = '#B7A48A';
 
 const DESIGN_W = 450;
 const DESIGN_H = 800;
+
+/** The Lottie logo is 180 frames at 60 fps. */
+const LOGO_LOTTIE_START_MS = 380;
+const LOGO_LOTTIE_MS = 3000;
+const LOGO_LOTTIE_HOLD_MS = 600;
 
 /** Minimum on-screen time before an exit checkpoint may fire. */
 const MIN_SPLASH_MS = 2600;
@@ -348,6 +360,21 @@ export default function SplashScreen({ onFinish, canFinish = true }: SplashScree
 
   const [reducedMotion, setReducedMotion] = useState<boolean | null>(null);
 
+  // Scene 4 uses the Lottie logo only when both the native view and the
+  // (background-free) logo JSON are available; otherwise the hand-built logo.
+  const lottie = useMemo(() => getLottie(), []);
+  const logoSource = useMemo(() => (lottie ? getLogoSource() : null), [lottie]);
+  // If the animation itself fails at runtime, the hand-built logo takes over
+  // (resolved, since the Lottie path skipped its timeline).
+  const [logoFailed, setLogoFailed] = useState(false);
+  const logoFailedRef = useRef(false);
+  const lottieLogo = lottie && logoSource && !logoFailed ? { lottie, source: logoSource } : null;
+  // Mounted from scene 4's start (never visible in scenes 1-3); playing from
+  // 380 ms into it. resetAll() rewinds both.
+  const [logoMounted, setLogoMounted] = useState(false);
+  const [logoPlaying, setLogoPlaying] = useState(false);
+  const logoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const aliveRef = useRef(true);
   const startedRef = useRef(false);
   const mountedAtRef = useRef(Date.now());
@@ -400,6 +427,10 @@ export default function SplashScreen({ onFinish, canFinish = true }: SplashScree
       v.shield, v.lock, v.shimmer, v.flipOut, v.map, v.route,
       v.travelerT, v.travelerOp, v.mapOut, v.logo, v.tagline, v.sheen,
     ];
+    if (logoTimerRef.current) clearTimeout(logoTimerRef.current);
+    logoTimerRef.current = null;
+    setLogoPlaying(false);
+    setLogoMounted(false);
     scalars.forEach((val) => val.setValue(0));
     [...v.bars, ...v.chips, ...v.lines, ...v.checks, ...v.contours, ...v.pins, ...v.tags, ...v.letters]
       .forEach((val) => val.setValue(0));
@@ -491,8 +522,24 @@ export default function SplashScreen({ onFinish, canFinish = true }: SplashScree
       ]),
     );
 
-  const scene4 = () =>
-    play(
+  const scene4 = () => {
+    if (lottieLogo && !logoFailedRef.current) {
+      setLogoMounted(true);
+      if (logoTimerRef.current) clearTimeout(logoTimerRef.current);
+      logoTimerRef.current = setTimeout(() => {
+        logoTimerRef.current = null;
+        if (aliveRef.current) setLogoPlaying(true);
+      }, LOGO_LOTTIE_START_MS);
+      return play(
+        Animated.parallel([
+          Animated.stagger(50, [...v.pins, ...v.tags].map((p) => tm(p, 0, 480, Easing.in(Easing.cubic)))),
+          at(100, tm(v.mapOut, 1, 620, Easing.in(Easing.quad))),
+          // The logo plays itself; this just holds scene 4 until it has ended.
+          Animated.delay(LOGO_LOTTIE_START_MS + LOGO_LOTTIE_MS + LOGO_LOTTIE_HOLD_MS),
+        ]),
+      );
+    }
+    return play(
       Animated.parallel([
         Animated.stagger(50, [...v.pins, ...v.tags].map((p) => tm(p, 0, 480, Easing.in(Easing.cubic)))),
         at(100, tm(v.mapOut, 1, 620, Easing.in(Easing.quad))),
@@ -503,6 +550,7 @@ export default function SplashScreen({ onFinish, canFinish = true }: SplashScree
         at(1900, Animated.delay(900)), // logo hold
       ]),
     );
+  };
 
   const fadeOutAndFinish = async () => {
     await play(tm(v.fader, 1, 420, Easing.inOut(Easing.quad)));
@@ -589,6 +637,7 @@ export default function SplashScreen({ onFinish, canFinish = true }: SplashScree
     aliveRef.current = true;
     return () => {
       aliveRef.current = false;
+      if (logoTimerRef.current) clearTimeout(logoTimerRef.current);
       runningRef.current?.stop();
       loopsRef.current.forEach((l) => l.stop());
       stopWave();
@@ -899,56 +948,79 @@ export default function SplashScreen({ onFinish, canFinish = true }: SplashScree
         </Animated.View>
 
         {/* ── Scene 4 — logo reveal ── */}
-        <Animated.View
-          style={[
-            styles.logoTile,
-            {
-              opacity: v.logo,
-              transform: [
-                { scale: v.logo.interpolate({ inputRange: [0, 1], outputRange: [1.65, 1] }) },
-                { rotate: v.logo.interpolate({ inputRange: [0, 1], outputRange: ['9deg', '0deg'] }) },
-              ],
-            },
-          ]}
-          pointerEvents="none"
-        >
-          <LogoBagSvg />
-          <Animated.View
-            style={[
-              styles.tileSweep,
-              {
-                opacity: v.sheen.interpolate({ inputRange: [0, 0.05, 0.95, 1], outputRange: [0, 1, 1, 0] }),
-                transform: [
-                  { translateX: v.sheen.interpolate({ inputRange: [0, 1], outputRange: [-180, 340] }) },
-                  { skewX: '-16deg' },
-                ],
-              },
-            ]}
-          >
-            <GradientBand width={60} height={148} id="shimTile" />
-          </Animated.View>
-        </Animated.View>
-
-        <View style={styles.wordmark} pointerEvents="none">
-          {WORDMARK.map((l, i) => (
-            <Animated.Text
-              key={i}
+        {lottieLogo ? (
+          logoMounted || reducedMotion === true ? (
+            <View style={styles.lottieLogo} pointerEvents="none">
+              <LottieScene
+                lottie={lottieLogo.lottie}
+                source={lottieLogo.source}
+                width={DESIGN_W}
+                height={DESIGN_H}
+                playing={logoPlaying}
+                reduceMotion={reducedMotion === true}
+                fallback={null}
+                onFailure={() => {
+                  logoFailedRef.current = true;
+                  [v.logo, v.tagline, ...v.letters].forEach((val) => val.setValue(1));
+                  setLogoFailed(true);
+                }}
+              />
+            </View>
+          ) : null
+        ) : (
+          <>
+            <Animated.View
               style={[
-                styles.wm,
+                styles.logoTile,
                 {
-                  color: l.color,
-                  opacity: v.letters[i],
-                  transform: [{ translateY: v.letters[i].interpolate({ inputRange: [0, 1], outputRange: [34, 0] }) }],
+                  opacity: v.logo,
+                  transform: [
+                    { scale: v.logo.interpolate({ inputRange: [0, 1], outputRange: [1.65, 1] }) },
+                    { rotate: v.logo.interpolate({ inputRange: [0, 1], outputRange: ['9deg', '0deg'] }) },
+                  ],
                 },
               ]}
+              pointerEvents="none"
             >
-              {l.ch}
+              <LogoBagSvg />
+              <Animated.View
+                style={[
+                  styles.tileSweep,
+                  {
+                    opacity: v.sheen.interpolate({ inputRange: [0, 0.05, 0.95, 1], outputRange: [0, 1, 1, 0] }),
+                    transform: [
+                      { translateX: v.sheen.interpolate({ inputRange: [0, 1], outputRange: [-180, 340] }) },
+                      { skewX: '-16deg' },
+                    ],
+                  },
+                ]}
+              >
+                <GradientBand width={60} height={148} id="shimTile" />
+              </Animated.View>
+            </Animated.View>
+
+            <View style={styles.wordmark} pointerEvents="none">
+              {WORDMARK.map((l, i) => (
+                <Animated.Text
+                  key={i}
+                  style={[
+                    styles.wm,
+                    {
+                      color: l.color,
+                      opacity: v.letters[i],
+                      transform: [{ translateY: v.letters[i].interpolate({ inputRange: [0, 1], outputRange: [34, 0] }) }],
+                    },
+                  ]}
+                >
+                  {l.ch}
+                </Animated.Text>
+              ))}
+            </View>
+            <Animated.Text style={[styles.tagline, captionStyle(v.tagline)]}>
+              SMART FAMILY GROCERY LIST
             </Animated.Text>
-          ))}
-        </View>
-        <Animated.Text style={[styles.tagline, captionStyle(v.tagline)]}>
-          SMART FAMILY GROCERY LIST
-        </Animated.Text>
+          </>
+        )}
 
         {/* Captions */}
         <Animated.Text style={[styles.caption, captionStyle(v.cap1)]}>VOICE-FIRST LISTS</Animated.Text>
@@ -1161,6 +1233,7 @@ const styles = StyleSheet.create({
   tagTextSage: { color: SAGE_DEEP },
 
   // Scene 4 — logo
+  lottieLogo: { position: 'absolute', left: 0, top: 0, width: DESIGN_W, height: DESIGN_H },
   logoTile: {
     position: 'absolute',
     left: 151,
