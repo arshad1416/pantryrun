@@ -791,7 +791,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
     if (!current || current.isDeleted) return;
     store.updateItem(id, {
       name: substitute,
-      notes: withSwappedFrom(current.notes, current.name),
+      notes: withSwappedFrom(setItemBrand(current.notes, null) || undefined, current.name),
       swapBackup: undefined,
     }).catch((err: Error) => {
       Alert.alert('Something went wrong', friendlyError(err));

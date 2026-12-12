@@ -8,6 +8,9 @@ import { describe, it, expect } from '@jest/globals';
 import type { PriceResult } from '../src/pricing/types';
 import type { GroceryItem } from '../src/types';
 import { findCheaperBrand, suggestFallbacks, withSwappedFrom, MIN_SWAP_SAVING_CENTS } from '../src/pricing/smart-swap';
+import { assessOffer } from '../src/pricing/eligibility';
+import { parseItemIntent } from '../src/pricing/intent';
+import { setItemBrand } from '../src/pricing/item-brand';
 import type { CatalogItem } from '../src/data/groceryCatalog';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -253,5 +256,40 @@ describe('withSwappedFrom', () => {
   it('keeps the first original when swapped again', () => {
     const once = withSwappedFrom(undefined, 'Greek yogurt');
     expect(withSwappedFrom(once, 'Yogurt')).toBe('Swapped from: Greek yogurt');
+  });
+});
+
+describe('suggestFallbacks with the real catalog', () => {
+  const names = (item: { name: string; category: string }) =>
+    suggestFallbacks({ ...item, swapMode: 'fallback' } as never).map((s) => s.name);
+
+  it('requires the same head noun', () => {
+    const tomatoes = names({ name: 'Canned Tomatoes', category: 'pantry' });
+    expect(tomatoes).not.toContain('Canned Beans');
+    expect(tomatoes).not.toContain('Canned Tuna');
+    expect(names({ name: 'Pasta', category: 'pantry' })).not.toContain('Pasta Sauce');
+    expect(names({ name: 'Cream', category: 'dairy' })).not.toContain('Cream Cheese');
+    expect(names({ name: 'Toilet Paper', category: 'household' })).not.toContain('Paper Towels');
+  });
+
+  it('never drops a hard dietary attribute', () => {
+    expect(names({ name: 'Lactose free milk', category: 'dairy' })).not.toContain('Milk');
+  });
+});
+
+describe('priced substitutes', () => {
+  const plan = { now: NOW };
+  const oatly = offer('Oatly', 'Oatly Oat Milk', 4.99);
+
+  it('an oat milk offer is eligible after swapping from branded lactose free milk', () => {
+    const notes = withSwappedFrom(setItemBrand('Brand: Lactantia', null) || undefined, 'Lactose free milk');
+    expect(assessOffer(oatly, { name: 'Oat milk', notes }, plan).eligible).toBe(true);
+  });
+
+  it('ignores a Swapped from line when reading requirements', () => {
+    const notes = 'Swapped from: 2% Milk';
+    const intent = parseItemIntent({ name: 'Oat milk', notes });
+    expect(intent.hardAttributes).toEqual([]);
+    expect(assessOffer(oatly, { name: 'Oat milk', notes }, plan).eligible).toBe(true);
   });
 });

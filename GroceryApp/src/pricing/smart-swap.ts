@@ -213,7 +213,7 @@ export interface FallbackSuggestion {
 /**
  * Substitutes for an out-of-stock item set to `fallback` / `both`: the
  * family's backup if there is one, else up to MAX_APP_FALLBACKS catalog
- * items in the same category sharing a keyword. Never guesses across aisles.
+ * items in the same category with the same head noun and the item's hard attributes. Never guesses across aisles.
  */
 export function suggestFallbacks(
   item: Pick<GroceryItem, 'name' | 'category' | 'swapMode' | 'swapBackup'>,
@@ -224,15 +224,19 @@ export function suggestFallbacks(
   const backup = item.swapBackup?.trim();
   if (backup) return [{ name: backup, source: 'family' }];
 
-  const words = new Set(extractKeywords(item.name));
-  if (words.size === 0) return [];
+  const itemWords = extractKeywords(item.name);
+  if (itemWords.length === 0) return [];
+  const head = itemWords[itemWords.length - 1];
+  const hard = itemWords.filter((w) => HARD_ATTRIBUTES.has(w));
   const own = item.name.trim().toLowerCase();
 
   return catalog
-    .filter((c) =>
-      c.category === item.category
-      && c.name.trim().toLowerCase() !== own
-      && extractKeywords(c.name).some((w) => words.has(w)))
+    .filter((c) => {
+      if (c.category !== item.category || c.name.trim().toLowerCase() === own) return false;
+      const words = extractKeywords(c.name);
+      // Same kind of product (head noun) that keeps every hard attribute.
+      return words[words.length - 1] === head && hard.every((h) => words.includes(h));
+    })
     .slice(0, MAX_APP_FALLBACKS)
     .map((c) => ({ name: c.name, source: 'app' as const }));
 }

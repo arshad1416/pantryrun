@@ -125,6 +125,9 @@ export interface ItemIntent {
 }
 
 /** A chosen brand in an item's notes: one `Brand: X` line (see item-brand.ts). */
+/** "Swapped from: <original>" bookkeeping line from Smart Swap; not a requirement. */
+const SWAPPED_FROM_LINE_RE = /^[ \t]*swapped from[ \t]*:.*$/gim;
+
 export const BRAND_LINE_RE = /^[ \t]*brand[ \t]*:[ \t]*(.*?)[ \t]*$/im;
 const SALE_ONLY_RE = /\b(sale only|only (if )?on sale|on sale only|if on sale|when on sale)\b/i;
 const SUBS_OK_RE = /\b(any brand|subs? ok|substitutes? (are )?ok|substitution ok|or similar|any kind)\b/i;
@@ -148,7 +151,7 @@ const POLICY_WORDS = new Set(['sale', 'brand', 'any', 'sub', 'ok', 'exact', 'exa
  */
 export function parseItemIntent(item: { name: string; notes?: string }): ItemIntent {
   const nameTokens = extractKeywords(item.name.replace(PURPOSE_RE, ''));
-  const notes = item.notes ?? '';
+  const notes = (item.notes ?? '').replace(SWAPPED_FROM_LINE_RE, ' ');
   const saleOnly = SALE_ONLY_RE.test(notes);
   const substitution: SubstitutionPolicy =
     SUBS_OK_RE.test(notes) && !NO_SUBS_RE.test(notes) ? 'substitutes_ok' : 'exact';

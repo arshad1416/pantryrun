@@ -39,7 +39,7 @@ describe('out of stock (GroceryListScreen)', () => {
 
   it('applies a substitute by renaming, recording the original and clearing the backup', () => {
     expect(screen).toMatch(
-      /updateItem\(id, \{\s*name: substitute,\s*notes: withSwappedFrom\(current\.notes, current\.name\),\s*swapBackup: undefined,\s*\}\)/,
+      /updateItem\(id, \{\s*name: substitute,\s*notes: withSwappedFrom\(setItemBrand\(current\.notes, null\) \|\| undefined, current\.name\),\s*swapBackup: undefined,\s*\}\)/,
     );
   });
 });
