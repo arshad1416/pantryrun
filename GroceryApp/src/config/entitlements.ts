@@ -56,12 +56,13 @@ export const PLUS_PRICE_DISPLAY = `${PLUS_FALLBACK_PRICE}/year`;
 export const PLUS_PAYWALL_COPY =
   'Unlock the Multi-Stop Trip Optimizer (auto-sorted by cheapest stores, with ' +
   'savings shown vs. the cheapest single store), Smart Brand Preference ' +
-  'Learning, Live Multi-Store Weekly Flyer Deals, and AI Flyer Scanning. ' +
+  'Learning, Smart Swap, Live Multi-Store Weekly Flyer Deals, and AI Flyer Scanning. ' +
   'One purchase unlocks your whole family.';
 
 export const PLUS_FEATURES: readonly string[] = [
   'Multi-stop Trip Optimizer & auto-sort list by cheapest stores',
   'Smart Brand Preference Learning from your family’s habits',
+  'Smart Swap: cheaper brands and out-of-stock backups for each item',
   'Full live multi-store weekly flyer deal comparison',
   'AI Flyer Photo Scanning into your local price list',
 ];

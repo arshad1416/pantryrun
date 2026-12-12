@@ -7,6 +7,7 @@
 import { describe, it, expect } from '@jest/globals';
 import * as fs from 'fs';
 import * as path from 'path';
+import { PLUS_FEATURES, PLUS_PAYWALL_COPY } from '../src/config/entitlements';
 
 const APP_ROOT = path.resolve(__dirname, '..');
 const read = (rel: string) => fs.readFileSync(path.join(APP_ROOT, rel), 'utf8');
@@ -90,5 +91,12 @@ describe('ItemEditScreen Smart Swap section', () => {
     expect(screen).toContain("swapMode, swapBackup: swapBackup.trim() || undefined");
     expect(screen).toContain("canHydrateField('swapMode', dirty)");
     expect(screen).toContain("canHydrateField('swapBackup', dirty)");
+  });
+});
+
+describe('paywall lists Smart Swap', () => {
+  it('is a Plus feature', () => {
+    expect(PLUS_FEATURES.some((f) => f.startsWith('Smart Swap'))).toBe(true);
+    expect(PLUS_PAYWALL_COPY).toContain('Smart Swap');
   });
 });
