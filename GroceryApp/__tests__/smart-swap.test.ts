@@ -238,6 +238,25 @@ describe('suggestFallbacks', () => {
     expect(suggestFallbacks({ name: 'Rye bread', category: 'bakery', swapMode: 'fallback' }, catalog)).toHaveLength(3);
   });
 
+  it('keeps organic: "Organic bananas" is never offered plain "Bananas"', () => {
+    // The item itself is always skipped, so the catalog holds a different organic banana.
+    const catalog: CatalogItem[] = ['Bananas', 'Organic Bananas', 'Organic Cavendish Bananas'].map((name) => ({
+      name, aliases: [], category: 'produce' as const, unit: 'kg', quantity: 1, emoji: '', brands: [],
+    }));
+    expect(suggestFallbacks({ name: 'Organic bananas', category: 'produce', swapMode: 'fallback' }, catalog))
+      .toEqual([{ name: 'Organic Cavendish Bananas', source: 'app' }]);
+  });
+
+  it('a non-organic item may still be offered the organic version', () => {
+    const catalog: CatalogItem[] = ['Bananas', 'Organic Bananas'].map((name) => ({
+      name, aliases: [], category: 'produce' as const, unit: 'kg', quantity: 1, emoji: '', brands: [],
+    }));
+    expect(suggestFallbacks({ name: 'Plantain bananas', category: 'produce', swapMode: 'fallback' }, catalog)
+      .map((s) => s.name)).toEqual(['Bananas', 'Organic Bananas']);
+    expect(suggestFallbacks({ name: 'Bananas', category: 'produce', swapMode: 'fallback' }, catalog)
+      .map((s) => s.name)).toEqual(['Organic Bananas']);
+  });
+
   it('returns nothing when nothing matches or the mode is not a fallback mode', () => {
     expect(suggestFallbacks({ name: 'Dragonfruit', category: 'produce', swapMode: 'fallback' }, [])).toEqual([]);
     expect(suggestFallbacks({ ...yogurt, swapMode: 'cheaper', swapBackup: 'Plain yogurt' })).toEqual([]);

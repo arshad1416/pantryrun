@@ -92,7 +92,7 @@ Comparison is **within one store**: the store where the trip plan buys the item 
 2. If `swapBackup` is set → exactly one suggestion `{ name: swapBackup, source: 'family' }`.
 3. Otherwise → up to **3** catalog items in the item's category whose head noun (last
    `extractKeywords` keyword) matches the item's and that keep every hard attribute in the
-   item's name (so "Lactose free milk" never falls back to "Milk", and "Canned Tomatoes" never
+   item's name and "organic" if it has it (so "Organic bananas" never falls back to plain "Bananas", though plain "Bananas" may be offered "Organic Bananas"; so "Lactose free milk" never falls back to "Milk", and "Canned Tomatoes" never
    to "Canned Tuna"), excluding the item itself, as `{ name, source: 'app' }`. Many catalog
    items have no such neighbour; they show the "no backup" message.
 4. Nothing matches → empty array.

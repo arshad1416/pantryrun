@@ -13,7 +13,7 @@ import type { GroceryItem } from '../types';
 import type { PriceResult } from './types';
 import { lineCost, type Offers, type PlanContext, type StoreOffers } from './basket';
 import { assessOffer } from './eligibility';
-import { extractKeywords, HARD_ATTRIBUTES } from './intent';
+import { canonicalize, extractKeywords, HARD_ATTRIBUTES } from './intent';
 import { getItemBrand, setItemBrand } from './item-brand';
 import { getPreferredBrands, normalizeBrandName, type BrandPreferenceMap } from './brand-preferences';
 import { findCatalogItem, GROCERY_CATALOG, type CatalogItem } from '../data/groceryCatalog';
@@ -211,9 +211,28 @@ export interface FallbackSuggestion {
 }
 
 /**
+ * Extra tokens a fallback must keep when the item has them, beyond
+ * HARD_ATTRIBUTES (which also drives price matching, so it is left alone).
+ * "organic" is an intent.ts stop word, so extractKeywords drops it; these are
+ * read from the name with the same canonicalisation and stemming instead.
+ */
+const FALLBACK_REQUIRED_TOKENS: ReadonlySet<string> = new Set(['organic']);
+
+/** Name tokens including stop words, canonicalised and stemmed like extractKeywords. */
+function requiredTokensIn(name: string): string[] {
+  return canonicalize(name)
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((t) => FALLBACK_REQUIRED_TOKENS.has(t));
+}
+
+/**
  * Substitutes for an out-of-stock item set to `fallback` / `both`: the
  * family's backup if there is one, else up to MAX_APP_FALLBACKS catalog
- * items in the same category with the same head noun and the item's hard attributes. Never guesses across aisles.
+ * items in the same category with the same head noun that keep the item's
+ * hard attributes and "organic" ("Organic bananas" never falls back to plain
+ * "Bananas"; plain "Bananas" may still be offered "Organic Bananas"). Never
+ * guesses across aisles.
  */
 export function suggestFallbacks(
   item: Pick<GroceryItem, 'name' | 'category' | 'swapMode' | 'swapBackup'>,
@@ -228,14 +247,17 @@ export function suggestFallbacks(
   if (itemWords.length === 0) return [];
   const head = itemWords[itemWords.length - 1];
   const hard = itemWords.filter((w) => HARD_ATTRIBUTES.has(w));
+  const required = requiredTokensIn(item.name);
   const own = item.name.trim().toLowerCase();
 
   return catalog
     .filter((c) => {
       if (c.category !== item.category || c.name.trim().toLowerCase() === own) return false;
       const words = extractKeywords(c.name);
-      // Same kind of product (head noun) that keeps every hard attribute.
-      return words[words.length - 1] === head && hard.every((h) => words.includes(h));
+      if (words[words.length - 1] !== head || !hard.every((h) => words.includes(h))) return false;
+      // Same kind of product (head noun) that keeps every hard attribute and "organic".
+      const candidateTokens = requiredTokensIn(c.name);
+      return required.every((t) => candidateTokens.includes(t));
     })
     .slice(0, MAX_APP_FALLBACKS)
     .map((c) => ({ name: c.name, source: 'app' as const }));
