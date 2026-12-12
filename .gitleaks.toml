@@ -46,3 +46,9 @@ regexes = ['''^abc123-def456$''']
 description = "RFC 6455 sample Sec-WebSocket-Key (base64 of 'the sample nonce') in the hosted-relay curl check — a published test value, not a credential."
 targetRules = ["generic-api-key"]
 regexes = ['''^dGhlIHNhbXBsZSBub25jZQ==$''']
+
+[[allowlists]]
+description = "CocoaPods Podfile.lock SPEC CHECKSUMS line — a pod name (some contain 'Key') followed by a 40-hex SHA-1, not a credential."
+targetRules = ["generic-api-key"]
+regexTarget = "line"
+regexes = ['''^  [A-Za-z0-9_+.-]+: [0-9a-f]{40}$''']
