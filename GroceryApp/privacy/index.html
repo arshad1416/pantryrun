@@ -141,7 +141,7 @@
           <li>The relay does see routing details (which family, list and device a message belongs to, when, and how big it is) and keeps the sealed updates for 30 days.</li>
           <li>A store-flyer photo you choose to upload is <strong>not</strong> end-to-end encrypted. It is read by an automated price-extraction step and then discarded.</li>
           <li>The app cannot access your location or contacts and never records audio.</li>
-          <li>There are no ads, no analytics, no trackers, and no advertising identifiers.</li>
+          <li>There are no ads, no third-party analytics or attribution SDKs, no trackers, and no advertising identifiers. Optional feedback &amp; diagnostics you choose to share are described in §9.</li>
         </ul>
       </div>
 
@@ -156,7 +156,7 @@
           <li><a href="#barcode">Barcode scanning</a></li>
           <li><a href="#prices">Price features and flyer photos</a></li>
           <li><a href="#purchases">Purchases (PantryRun Plus)</a></li>
-          <li><a href="#crash">Crash reporting</a></li>
+          <li><a href="#diagnostics">Feedback &amp; diagnostics</a></li>
           <li><a href="#deleting">Deleting your data</a></li>
           <li><a href="#rights">Your rights</a></li>
           <li><a href="#children">Children</a></li>
@@ -285,7 +285,7 @@
         <li><strong>No location.</strong> No GPS, no coarse location, no location permission of any kind. The only geographic hint the app can send is the 3-character prefix of a postal code.</li>
         <li><strong>No contacts, no calendar, no files.</strong></li>
         <li><strong>No name, email address, phone number or postal address.</strong> There is nowhere in the app to enter one.</li>
-        <li><strong>No advertising identifier, no ad networks, no analytics or attribution SDKs, no trackers.</strong></li>
+        <li><strong>No advertising identifier, no ad networks, no third-party analytics or attribution SDKs, no trackers.</strong> The optional feedback &amp; diagnostics described in §9 are first-party and off by default in store builds.</li>
         <li><strong>No push tokens.</strong> Notifications are generated locally on your device; the app does not register with Apple or Google push services.</li>
         <li><strong>No audio.</strong> The app never records sound. iOS shows a microphone permission description only because the camera component can record video with sound; PantryRun does not use that.</li>
         <li><strong>No photo library scanning.</strong> The camera is used only when you open it, and a photo you pick is used only for the flyer feature.</li>
@@ -406,13 +406,19 @@
         subscription in your App Store or Google Play account settings.
       </p>
 
-      <h2 id="crash">9. Crash reporting</h2>
+      <h2 id="diagnostics">9. Feedback &amp; diagnostics</h2>
       <p>
-        The app contains crash-reporting code (Sentry), but it is inert in released
-        builds: no reporting endpoint is configured, so the reporter is never started and
-        no crash data is transmitted. If a future release ever enables crash reporting,
-        this policy and the app stores' data disclosures will be updated in the same
-        release, and the setting will remain yours to turn off.
+        “Share feedback &amp; diagnostics” is a setting you control. In store builds it is
+        off by default; turning it on lets the app send crash reports, interaction
+        diagnostics (screen names, control IDs, timings and app version), and any feedback
+        or screenshot you choose to send to the PantryRun relay and a private issue
+        tracker. It never sends item names or list contents. Turning it off stops all
+        collection and sending, except a feedback report you deliberately submit from the
+        feedback button.
+      </p>
+      <p>
+        Tester builds have it on by default, shown with a one-time notice you can dismiss,
+        and you can still switch it off at any time.
       </p>
 
       <h2 id="deleting">10. Deleting your data</h2>

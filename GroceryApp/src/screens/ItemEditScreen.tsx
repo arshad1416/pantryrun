@@ -33,6 +33,7 @@ import { brandSuggestions, getItemBrand, setItemBrand } from '../pricing/item-br
 import { useBrandPreferenceStore } from '../pricing/brand-preferences';
 import { useEntitlementStore } from '../config/entitlements';
 import { allowsFallback, normalizeSwapMode } from '../pricing/swap-mode';
+import { useTrackedPress, reportPressError } from '../diagnostics/useTrackedPress';
 import PlusPaywall from '../components/PlusPaywall';
 import { fonts } from '../components/typography';
 
@@ -152,7 +153,7 @@ export default function ItemEditScreen({ route, navigation }: Props) {
   }, [existingItem, itemId]);
 
   // Save handler
-  const handleSave = useCallback(async () => {
+  const saveInner = useCallback(async () => {
     if (!name.trim()) {
       Alert.alert('Required', 'Item name is required.');
       return;
@@ -201,6 +202,8 @@ export default function ItemEditScreen({ route, navigation }: Props) {
       }
       if (navigation.isFocused()) navigation.goBack();
     } catch (err) {
+      // The error is shown below instead of rethrown, so record it here.
+      reportPressError('itemEdit.save', err);
       const message = err instanceof Error ? err.message : 'Failed to save';
       if (navigation.isFocused()) Alert.alert('Error', message);
     } finally {
@@ -225,6 +228,7 @@ export default function ItemEditScreen({ route, navigation }: Props) {
     updateItem,
     navigation,
   ]);
+  const handleSave = useTrackedPress('itemEdit.save', saveInner);
 
   // Quantity stepper
   const incrementQty = useCallback(() => { dirtyFields.current.add('quantity'); setQuantity((q) => stepItemQuantity(q, 1)); }, []);

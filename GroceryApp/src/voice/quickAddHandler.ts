@@ -3,7 +3,7 @@
  *
  * Handles items sent from:
  *   - Google Assistant Android App Actions (`actions.intent.CREATE_ITEM` -> `pantryrun://add?item=...`)
- *   - Google Home Routine / Shortcuts deep links (`pantryrun://add?item=milk+and+eggs&list=Weekly`)
+ *   - Voice-assistant Routine / Shortcuts deep links (`pantryrun://add?item=milk+and+eggs&list=Weekly`)
  *   - Legacy `groceryapp://add?item=...` and `https://pantryrun.app/add?item=...`
  *
  * Every added item flows through `useGroceryStore.addItem()` -> encrypted

@@ -4,7 +4,7 @@
  * Accessible from Settings → Privacy.
  * Provides:
  *  - Summary of data practices
- *  - Crash reporting opt-out toggle
+ *  - Feedback & diagnostics disclosure
  *  - Price lookup opt-in with disclosure
  *  - Link to full privacy policy
  *  - Data deletion instructions
@@ -243,7 +243,7 @@ export default function PrivacyScreen({ navigation }: Props) {
       {/* ── Voice Assistants ────────────────────────────────────────── */}
       <Section title="Voice assistants (optional)" theme={theme}>
         <Text style={[styles.bodyText, { color: theme.secondaryText }]}>
-          If you link Google Home, PantryRun's voice service receives a copy of your family's encryption key so it can add items you speak. It is only used to add items. If you never link a voice assistant, no server can read your lists.
+          If you link a voice assistant, PantryRun's voice service receives a copy of your family's encryption key so it can add items you speak. It is only used to add items. If you never link a voice assistant, no server can read your lists.
         </Text>
       </Section>
 
@@ -272,16 +272,10 @@ export default function PrivacyScreen({ navigation }: Props) {
 
       {/* ── Opt-In Controls ─────────────────────────────────────────── */}
       <Section title="Privacy Controls" theme={theme}>
-        {/* Crash reporting is NOT active in v1: no Sentry DSN is configured in
-            any build, so initSentry() never initializes and nothing is ever
-            sent. Showing a toggle that claims data "is sent to Sentry" would
-            be a false in-app statement — show the truth instead. The
-            sentryEnabled setting and sentry.ts remain for a future release
-            (which must re-declare Crash Data on both stores first). */}
         <InfoRow
           icon="📊"
-          label="No Analytics or Crash Reporting"
-          description="This version sends no analytics, crash reports, or telemetry to anyone. If a future update adds optional crash reporting, it will be disclosed here and in the store listings first."
+          label="Share Feedback & Diagnostics (opt-in)"
+          description="Off by default in store builds. When you turn on “Share feedback & diagnostics” in Settings, the app sends crash reports, interaction diagnostics (screen names, control IDs, timings and app version) and any feedback or screenshot you choose to send to the PantryRun relay and a private issue tracker. It never sends item names or list contents. Tester builds have it on by default with a one-time notice, and you can turn it off anytime."
           theme={theme}
         />
 

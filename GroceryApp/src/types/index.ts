@@ -266,6 +266,14 @@ export interface AppSettings {
   drivingRadiusKm?: number;
   /** Name this person shows to their family (E2EE family-synced) */
   memberName?: string;
+  /**
+   * Opt-in for crash reports and interaction diagnostics. Unset means the
+   * build default (on for tester builds, off otherwise) — read it through
+   * getDiagnosticsConsent() in src/diagnostics/consent.
+   */
+  diagnosticsConsent?: boolean;
+  /** Whether the one-time tester-build diagnostics notice was dismissed. */
+  testerNoticeSeen?: boolean;
 }
 
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error';

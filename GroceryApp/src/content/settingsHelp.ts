@@ -52,9 +52,9 @@ export const SETTINGS_HELP: Record<string, { title: string; body: string }> = {
     title: 'Barcode Lookups',
     body: "Sends only the barcode number to the public Open Food Facts database to find the product's name.",
   },
-  googleHome: {
-    title: 'Google Home',
-    body: "Links Google Home to your family list. Linking gives PantryRun's voice service a sealed key to your lists. Google speakers can't add items to non-Google list apps yet.",
+  voiceAssistant: {
+    title: 'Link Alexa',
+    body: "Links Alexa or Home Assistant to your family list. Linking gives PantryRun's voice service a sealed key to your lists. Alexa can't add items to non-Alexa list apps yet.",
   },
   brandLearning: {
     title: 'Learn preferred brands',

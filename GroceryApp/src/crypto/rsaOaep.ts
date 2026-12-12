@@ -5,7 +5,7 @@
  * Why this exists:
  *   `isomorphic-webcrypto`'s `webcrypto.subtle` is `undefined` on Android/iOS
  *   Hermes, which threw `Cannot read property 'importKey' of undefined` when
- *   sealing the family master key for Google Home account linking.
+ *   sealing the family master key for voice-assistant account linking.
  *
  *   Public-key RSA-OAEP encryption only needs SHA-256, CSPRNG seed bytes, an
  *   ASN.1 SPKI parser, and `BigInt` modular exponentiation (with e = 65537),

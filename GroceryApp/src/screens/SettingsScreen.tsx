@@ -37,6 +37,11 @@ import {
   HOSTED_RELAY_URL,
 } from '../config/settings';
 import { getDeviceId } from '../identity/device';
+import {
+  getDiagnosticsConsent,
+  setDiagnosticsConsent,
+  subscribe as subscribeDiagnosticsConsent,
+} from '../diagnostics/consent';
 import type { AppSettings, HostingTier, ConnectionStatus } from '../types';
 import InfoButton from '../components/InfoButton';
 import type { KeyBackupStatus } from '../identity/keyBackup';
@@ -333,6 +338,9 @@ export default function SettingsScreen({ navigation }: Props) {
   const [contributeStoreGranularity, setContributeStoreGranularity] = useState<'region' | 'branch'>('region');
   const [contributeConsentShown, setContributeConsentShown] = useState(false);
   const [showContributeConsent, setShowContributeConsent] = useState(false);
+  const [diagnosticsConsentOn, setDiagnosticsConsentOn] = useState<boolean>(
+    getDiagnosticsConsent,
+  );
 
   // PantryRun Plus (entitlement computed solely in src/config/entitlements.ts)
   const isPlus = useEntitlementStore((s) => s.isPlus);
@@ -415,6 +423,7 @@ export default function SettingsScreen({ navigation }: Props) {
       await initSettings();
       const s = getSettings();
       setSettingsState(s);
+      setDiagnosticsConsentOn(getDiagnosticsConsent());
       setPricingOptedIn(s.pricingOptedIn);
       setContributeEnabled(s.contributeEnabled ?? false);
       setContributeStoreGranularity(s.contributeStoreGranularity ?? 'region');
@@ -427,6 +436,13 @@ export default function SettingsScreen({ navigation }: Props) {
       );
       setLoaded(true);
     })();
+  }, []);
+
+  // Keep the diagnostics switch in sync with the consolidated consent setting
+  // (the diagnostics module owns it; this screen only reads and writes it).
+  useEffect(() => {
+    setDiagnosticsConsentOn(getDiagnosticsConsent());
+    return subscribeDiagnosticsConsent(setDiagnosticsConsentOn);
   }, []);
 
   // Automatic family-key backup (Apple / Google account).
@@ -754,6 +770,25 @@ export default function SettingsScreen({ navigation }: Props) {
       <Text style={[styles.groupLabel, { color: theme.secondaryText }]}>Privacy</Text>
       <View style={[styles.groupCard, { backgroundColor: theme.cardBg }]}>
         <ListRow
+          icon={<MaterialCommunityIcons name="chart-box-outline" size={24} color={theme.primary} />}
+          label="Share feedback & diagnostics"
+          theme={theme}
+        >
+          <Switch
+            value={diagnosticsConsentOn}
+            onValueChange={(v) => {
+              void setDiagnosticsConsent(v);
+            }}
+            trackColor={{ false: theme.border, true: theme.primary }}
+            thumbColor="#fff"
+            accessibilityLabel="Share feedback & diagnostics"
+          />
+        </ListRow>
+        <Text style={[styles.privacyNote, { color: theme.secondaryText }]}>
+          Sends crash reports, screen and button-use diagnostics, and any feedback
+          you choose to send. Never item names or list contents.
+        </Text>
+        <ListRow
           icon={<MaterialCommunityIcons name="shield-check-outline" size={24} color={theme.primary} />}
           label="Privacy & your data"
           info="privacy"
@@ -782,15 +817,15 @@ export default function SettingsScreen({ navigation }: Props) {
       </TouchableOpacity>
       {advancedOpen && (
         <>
-      {/* ── Family & Google Home moved to the Family tab ─────────────── */}
+      {/* ── Family & voice-assistant linking moved to the Family tab ── */}
       <TouchableOpacity
         style={[styles.section, styles.pointerRow, { backgroundColor: theme.cardBg, borderColor: theme.border }]}
         onPress={() => navigation.navigate('Family')}
         accessibilityRole="button"
-        accessibilityLabel="Family sharing and Google Home are on the Family tab"
+        accessibilityLabel="Family sharing and Alexa linking are on the Family tab"
       >
         <Text style={[styles.pointerText, { color: theme.text }]}>
-          Family sharing and Google Home are on the Family tab ›
+          Family sharing and Alexa linking are on the Family tab ›
         </Text>
       </TouchableOpacity>
 

@@ -27,6 +27,9 @@ const path = require('path');
 const { UsedTokensStore } = require('./tokens/used-tokens-store');
 const { collectBody } = require('./lib/collect-body');
 const { validateAndSanitizeReport, createBetaErrorStore } = require('./lib/beta-error-log');
+const { validateFeedback, validateDiagnostics, fingerprint } = require('./lib/reports');
+const { createGithubReporter } = require('./lib/github-reports');
+const { createFlowAggregator } = require('./lib/flow-aggregate');
 const { handlePricesRequest, cleanPricesState } = require('./prices/prices-server');
 
 // ─── Dedicated State Directory ──────────────────────────────────────────────
@@ -200,7 +203,7 @@ const STATE_FILE =
 // ─── Voice Assistant OAuth2 & Keys ──────────────────────────────────────────────
 
 /**
- * Cloud voice-assistant integration (Alexa / Google Assistant) is DISABLED by
+ * Cloud voice-assistant integration (Alexa) is DISABLED by
  * default (opt in with ASSISTANT_INTEGRATION=true). Siri is unaffected
  * (fully on-device).
  *
@@ -226,7 +229,7 @@ const STATE_FILE =
  * lookup, session TTL, per-IP and per-code budgets, redirect_uri allowlist) is
  * therefore defence for an opt-in deploy, not for the default one: leave
  * ASSISTANT_INTEGRATION unset in production. Turning it on additionally
- * requires ASSISTANT_REDIRECT_URIS, GOOGLE_HOME_PROJECT_ID or ALEXA_VENDOR_ID, since an
+ * requires ASSISTANT_REDIRECT_URIS or ALEXA_VENDOR_ID, since an
  * empty allowlist refuses every link attempt.
  *
  * LOCAL CLIENTS (Home Assistant, custom_components/pantryrun): instead of
@@ -239,8 +242,6 @@ const STATE_FILE =
  *
  * Operator knobs, all optional, all per minute unless noted:
  *   ASSISTANT_REDIRECT_URIS   comma-separated, exact match (generic clients)
- *   GOOGLE_HOME_PROJECT_ID    comma-separated Google Home Actions project ids;
- *                             each adds both Google redirect URIs (below)
  *   ALEXA_VENDOR_ID           comma-separated Amazon developer Vendor IDs;
  *                             each adds the three Alexa redirect URIs (below)
  *   OAUTH_SESSION_TTL_MS      600000  pairing-session lifetime
@@ -259,6 +260,54 @@ const BETA_ERROR_LOGS = process.env.BETA_ERROR_LOGS === 'true';
 const BETA_ERROR_LOG_TOKEN = process.env.BETA_ERROR_LOG_TOKEN || '';
 const BETA_ERROR_RATE_LIMIT = parseInt(process.env.BETA_ERROR_RATE_LIMIT || '30', 10);
 const betaErrorStore = createBetaErrorStore(100);
+
+// ─── Tester Feedback & Diagnostics (opt-in; disabled by default) ────────────
+// Accepted reports are validated here, then written to a private GitHub repo
+// by lib/github-reports.js. The routes return 202 before any GitHub work, so a
+// slow or unreachable tracker never delays the app.
+const REPORTS_ENABLED = process.env.REPORTS_ENABLED === 'true';
+const REPORTS_GITHUB_TOKEN = process.env.REPORTS_GITHUB_TOKEN || '';
+const REPORTS_GITHUB_REPO = process.env.REPORTS_GITHUB_REPO || 'arshad1416/pantryrun-reports';
+const REPORTS_FEEDBACK_LIMIT = parseInt(process.env.REPORTS_FEEDBACK_LIMIT || '5', 10);
+const REPORTS_DIAGNOSTICS_LIMIT = parseInt(process.env.REPORTS_DIAGNOSTICS_LIMIT || '30', 10);
+const FEEDBACK_BODY_LIMIT = Math.ceil(2.2 * 1024 * 1024);
+const DIAGNOSTICS_BODY_LIMIT = 256 * 1024;
+
+const reportsDataDir = path.join(
+  RELAY_DATA_DIR ? path.join(RELAY_DATA_DIR, 'data') : path.join(__dirname, 'data'),
+  'reports',
+);
+
+const githubReporter =
+  REPORTS_ENABLED && REPORTS_GITHUB_TOKEN
+    ? createGithubReporter({
+        token: REPORTS_GITHUB_TOKEN,
+        repo: REPORTS_GITHUB_REPO,
+        dataDir: reportsDataDir,
+      })
+    : null;
+if (REPORTS_ENABLED && !REPORTS_GITHUB_TOKEN) {
+  console.warn(
+    '[reports] REPORTS_GITHUB_TOKEN is not set; reports will be accepted but not stored.',
+  );
+}
+
+// Flow events roll up on disk and become one "Flow report" issue each Monday
+// at 09:00 UTC. The hourly check only sends while the weekly slot is due.
+const flowAggregator = REPORTS_ENABLED
+  ? createFlowAggregator({ dataDir: reportsDataDir, reporter: githubReporter })
+  : null;
+
+let onFlowEvents = () => {};
+if (flowAggregator) {
+  onFlowEvents = (events) => flowAggregator.record(events);
+  const flowTimer = setInterval(() => {
+    flowAggregator
+      .check()
+      .catch((err) => console.error(`[reports] flow check failed: ${err.message}`));
+  }, 60 * 60 * 1000);
+  if (typeof flowTimer.unref === 'function') flowTimer.unref();
+}
 
 const ASSISTANT_PUBLIC_KEY_PATH =
   process.env.ASSISTANT_PUBLIC_KEY_PATH || path.join(__dirname, 'keys', 'assistant-public-key.pem');
@@ -312,28 +361,12 @@ const ASSISTANT_REDIRECT_URIS = (process.env.ASSISTANT_REDIRECT_URIS || '')
   .filter(Boolean);
 
 /**
- * Google Home cloud-to-cloud linking sends redirect_uri =
- * https://oauth-redirect.googleusercontent.com/r/<PROJECT_ID> (production) or
- * https://oauth-redirect-sandbox.googleusercontent.com/r/<PROJECT_ID> (test).
- * Set GOOGLE_HOME_PROJECT_ID (comma-separated) and both are allowed for each
- * project id. Still an exact match; ids that don't look like project ids are
- * ignored. ASSISTANT_REDIRECT_URIS keeps working alongside.
- */
-for (const id of (process.env.GOOGLE_HOME_PROJECT_ID || '').split(',').map((v) => v.trim())) {
-  if (!/^[a-z0-9-]{4,63}$/i.test(id)) continue;
-  for (const host of ['oauth-redirect.googleusercontent.com', 'oauth-redirect-sandbox.googleusercontent.com']) {
-    const uri = `https://${host}/r/${id}`;
-    if (!ASSISTANT_REDIRECT_URIS.includes(uri)) ASSISTANT_REDIRECT_URIS.push(uri);
-  }
-}
-
-/**
  * Alexa account linking (Auth Code grant) sends redirect_uri =
  * https://<host>/api/skill/link/<VENDOR_ID>, where host is pitangui.amazon.com
  * (North America), layla.amazon.com (Europe) or alexa.amazon.co.jp (Japan)
  * depending on the user's Alexa region. Set ALEXA_VENDOR_ID (comma-separated;
  * the Vendor ID from the Amazon developer account settings) and all three are
- * allowed. Exact match, like GOOGLE_HOME_PROJECT_ID; malformed ids are ignored.
+ * allowed. Exact match; malformed ids are ignored.
  */
 for (const id of (process.env.ALEXA_VENDOR_ID || '').split(',').map((v) => v.trim())) {
   if (!/^[A-Z0-9]{6,32}$/i.test(id)) continue;
@@ -1480,6 +1513,91 @@ const server = createServer((req, res) => {
     return;
   }
 
+  // Tester feedback and diagnostics routes (off by default).
+  if (
+    !REPORTS_ENABLED &&
+    (req.url === '/api/feedback' || req.url === '/api/diagnostics')
+  ) {
+    res.writeHead(404, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: 'Tester reports are disabled on this relay' }));
+    return;
+  }
+
+  if (req.url === '/api/feedback' && req.method === 'POST') {
+    res.removeHeader('Access-Control-Allow-Origin');
+    if (rejectIfRateLimited(req, res, 'reports-feedback', REPORTS_FEEDBACK_LIMIT)) return;
+    collectBody(req, FEEDBACK_BODY_LIMIT).then((body) => {
+      if (body === null) {
+        res.writeHead(413, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Payload too large' }));
+        return;
+      }
+      let parsed;
+      try {
+        parsed = JSON.parse(body);
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Invalid feedback report' }));
+        return;
+      }
+      const feedback = validateFeedback(parsed);
+      if (!feedback) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Invalid feedback report' }));
+        return;
+      }
+      res.writeHead(202, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true }));
+      if (githubReporter) githubReporter.reportFeedback(feedback).catch(() => {});
+    });
+    return;
+  }
+
+  if (req.url === '/api/diagnostics' && req.method === 'POST') {
+    res.removeHeader('Access-Control-Allow-Origin');
+    if (rejectIfRateLimited(req, res, 'reports-diagnostics', REPORTS_DIAGNOSTICS_LIMIT)) return;
+    collectBody(req, DIAGNOSTICS_BODY_LIMIT).then((body) => {
+      if (body === null) {
+        res.writeHead(413, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Payload too large' }));
+        return;
+      }
+      let parsed;
+      try {
+        parsed = JSON.parse(body);
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Invalid diagnostics report' }));
+        return;
+      }
+      const events = validateDiagnostics(parsed);
+      if (!events) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Invalid diagnostics report' }));
+        return;
+      }
+      res.writeHead(202, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true }));
+
+      const flowEvents = [];
+      for (const event of events) {
+        if (event.type === 'flow') {
+          flowEvents.push(event);
+        } else if (githubReporter) {
+          githubReporter.reportGrouped(event, fingerprint(event)).catch(() => {});
+        }
+      }
+      if (flowEvents.length > 0) {
+        try {
+          onFlowEvents(flowEvents);
+        } catch (err) {
+          console.error(`[reports] flow handler failed: ${err.message}`);
+        }
+      }
+    });
+    return;
+  }
+
   // Voice-assistant + OAuth account-linking endpoints (see ASSISTANT_INTEGRATION
   // above for why these are off by default).
   if (
@@ -1694,8 +1812,8 @@ const server = createServer((req, res) => {
     // used. An unset allowlist means no assistant client is registered and
     // every link attempt is refused.
     if (!ASSISTANT_REDIRECT_URIS.includes(redirectUri)) {
-      // Logged so the operator can read the exact URI Google sent (it embeds
-      // the project id) in docker logs. Control chars stripped, length capped.
+      // Logged so the operator can read the exact URI the client sent.
+      // Control chars stripped, length capped.
       const shown = String(redirectUri).replace(/[\u0000-\u001f\u007f-\u009f]/g, '').slice(0, 200);
       console.warn(`[oauth] rejected redirect_uri: ${shown}`);
       // Static page: the URI is deliberately not interpolated into the HTML.
@@ -2712,7 +2830,7 @@ function getAuthorizeHtml(pairingCode) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Connect Google Home | PantryRun</title>
+  <title>Link your voice assistant | PantryRun</title>
   <style>
     :root {
       --primary: #7cb342;
@@ -2859,7 +2977,7 @@ function getAuthorizeHtml(pairingCode) {
   <div class="container">
     <div class="card" id="card">
       <div class="logo">PantryRun</div>
-      <h1 class="title">Connect Google Home</h1>
+      <h1 class="title">Link your voice assistant</h1>
       <p class="description">
         Tap below to open PantryRun and link your encrypted family shopping list automatically — no code typing needed.
       </p>
@@ -2869,7 +2987,7 @@ function getAuthorizeHtml(pairingCode) {
       </a>
 
       <div class="fallback-label">
-        On another device? Enter this pairing code in PantryRun &rarr; Settings &rarr; Google Home:
+        On another device? Enter this pairing code in PantryRun's Family tab:
       </div>
       <div class="code-container">
         <div class="code">${safeCode}</div>
@@ -2891,7 +3009,7 @@ function getAuthorizeHtml(pairingCode) {
           const data = await res.json();
           if (data.linked && data.redirectUri) {
             clearInterval(poll);
-            document.getElementById('status').innerText = 'Connected! Returning to Google Home...';
+            document.getElementById('status').innerText = 'Connected! Returning to your voice assistant...';
             document.getElementById('status').classList.add('success');
             document.getElementById('status-icon').style.display = 'none';
             document.getElementById('card').classList.add('success-card');

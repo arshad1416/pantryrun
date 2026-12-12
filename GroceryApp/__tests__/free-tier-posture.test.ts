@@ -225,12 +225,12 @@ describe('no other paid or cloud surface is reachable', () => {
   });
 
   it('VOICE_ASSISTANT_LINKING_ENABLED is true and requires explicit privacy consent before linking', () => {
-    // Moved out of Settings to the Family tab (src/hooks/useGoogleHomeLink.ts).
-    const voiceHook = read('src/hooks/useGoogleHomeLink.ts');
+    // Moved out of Settings to the Family tab (src/hooks/useVoiceAssistantLink.ts).
+    const voiceHook = read('src/hooks/useVoiceAssistantLink.ts');
     expect(voiceHook).toMatch(/^export const VOICE_ASSISTANT_LINKING_ENABLED = true;$/m);
-    expect(voiceHook).toContain('Link Google Home / Voice Assistant?');
+    expect(voiceHook).toContain('Link Voice Assistant?');
     expect(voiceHook).toContain('seals a copy of your family encryption key');
-    expect(settingsScreen).not.toContain('linkGoogleHomeWithCode');
+    expect(settingsScreen).not.toContain('linkVoiceAssistantWithCode');
   });
 
   it('the stored tier decides isSelfHosted while the flag is on', () => {

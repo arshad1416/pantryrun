@@ -137,6 +137,9 @@ pre-set for the hosted relay:
 | `TURSO_URL` | StopHop DB URL | Live deals / shelf prices |
 | `OLLAMA_URL`, `OLLAMA_MODEL` | Pi host Ollama | Flyer extraction, option A |
 | `QWEN_API_KEY`, `QWEN_BASE_URL` | empty / intl endpoint | Flyer extraction, option B |
+| `REPORTS_ENABLED` | `false` unless you use tester reports | Tester feedback + diagnostics endpoints (§5.1) |
+| `REPORTS_GITHUB_TOKEN` | empty until you create it | Fine-grained token for the private reports repo |
+| `REPORTS_GITHUB_REPO` | `arshad1416/pantryrun-reports` | Where reports become issues |
 
 ### Flyer extraction: choose one
 
@@ -167,6 +170,60 @@ matches the pre-set `dashscope-intl` Singapore endpoint; a mainland-China key
 needs the default endpoint instead — clear `QWEN_BASE_URL`). Flyer photos are
 then sent to Alibaba Cloud; the privacy policy (§7) already discloses this. When
 `QWEN_API_KEY` is set it is used for extraction; otherwise Ollama is.
+
+### 5.1 Tester reports (optional)
+
+The relay can turn tester feedback and crash/interaction diagnostics from the app
+into issues in a **private** GitHub repo. The endpoints are off by default; with
+`REPORTS_ENABLED=false`, `POST /api/feedback` and `POST /api/diagnostics` return
+404. The same flags are documented for self-hosters in `relay-server/README.md`.
+
+| Variable | What to set |
+|---|---|
+| `REPORTS_ENABLED` | `true` to accept reports; default `false` |
+| `REPORTS_GITHUB_TOKEN` | Fine-grained token scoped to the reports repo only, with **Issues: read/write** and **Contents: read/write**; leave empty to accept and drop reports |
+| `REPORTS_GITHUB_REPO` | `arshad1416/pantryrun-reports` (default) |
+
+1. Create the private repo `arshad1416/pantryrun-reports` (GitHub UI, or
+   `gh repo create arshad1416/pantryrun-reports --private --add-readme`).
+2. Create the labels the relay uses. `feedback`, `crash`, `interaction`, `flow`
+   and `needs-triage` are applied automatically; `bug`, `confusing`, `idea` are
+   the feedback categories; the `sev:*` labels are applied during triage:
+   ```sh
+   for label in feedback crash interaction flow needs-triage bug confusing idea \
+     sev:critical sev:high sev:low; do
+     gh label create "$label" --repo arshad1416/pantryrun-reports --force
+   done
+   ```
+3. Create the token: GitHub → **Settings** → **Developer settings** →
+   **Fine-grained personal access tokens** → **Generate new token**. Repository
+   access: **Only select repositories** → `arshad1416/pantryrun-reports`.
+   Permissions: **Issues → Read and write**, **Contents → Read and write**. Put
+   it in `.env` as `REPORTS_GITHUB_TOKEN`, set `REPORTS_ENABLED=true`, then
+   redeploy with `docker compose --profile hosted up -d --build`.
+
+Test both routes before relying on them (through the tunnel, or
+`http://127.0.0.1:8080` on the Pi):
+
+```sh
+# Feedback → 202 when enabled, 404 when REPORTS_ENABLED is not true.
+curl -s -o /dev/null -w '%{http_code}\n' https://relay.pantryrun.app/api/feedback \
+  -H 'Content-Type: application/json' \
+  -d '{"message":"Relay feedback smoke test","category":"idea","platform":"android","appVersion":"0.0.0"}'
+
+# Diagnostics → 202; a flow event is aggregated, crash/interaction events open
+# or update a grouped issue.
+curl -s -o /dev/null -w '%{http_code}\n' https://relay.pantryrun.app/api/diagnostics \
+  -H 'Content-Type: application/json' \
+  -d '{"events":[{"type":"flow","kind":"screen-view","route":"GroceryList","previousRoute":"Home"}]}'
+```
+
+A feedback screenshot is sent as base64 under `screenshot` (JPEG, max 1.5 MB
+decoded). Both routes return 202 before GitHub work starts, so check the repo a
+minute later. Rate limits are 5 feedback and 30 diagnostics requests per minute
+per IP (429 after that). If GitHub is unreachable, reports queue under
+`/data/reports` and retry with backoff; `docker compose logs relay` shows
+`[reports]` warnings after 24 hours of failures.
 
 ## 6. Start it
 

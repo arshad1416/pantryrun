@@ -82,17 +82,22 @@ services:
       # The app never receives either value.
       - TURSO_URL=${TURSO_URL:-}
       - TURSO_READ_TOKEN=${TURSO_READ_TOKEN:-}
-      # Google Home / Voice Assistant OAuth linking (opt-in; off by default).
+      # Voice assistant (Alexa) OAuth linking (opt-in; off by default).
       # Generate the keypair once with `node relay-server/assistant-keygen.js`
       # and keep ONLY the public key in ./relay-server/keys/ (mounted read-only).
       - ASSISTANT_INTEGRATION=${ASSISTANT_INTEGRATION:-false}
       - ASSISTANT_PUBLIC_KEY_PATH=${ASSISTANT_PUBLIC_KEY_PATH:-/app/keys/assistant-public-key.pem}
       - ASSISTANT_REDIRECT_URIS=${ASSISTANT_REDIRECT_URIS:-}
-      - GOOGLE_HOME_PROJECT_ID=${GOOGLE_HOME_PROJECT_ID:-}
       - ALEXA_VENDOR_ID=${ALEXA_VENDOR_ID:-}
       # Beta-only sanitized error logging (opt-in; off by default).
       - BETA_ERROR_LOGS=${BETA_ERROR_LOGS:-false}
       - BETA_ERROR_LOG_TOKEN=${BETA_ERROR_LOG_TOKEN:-}
+      # Tester feedback & diagnostics (opt-in; off by default). Reports go to a
+      # private GitHub issue tracker via a fine-grained token scoped to that
+      # repo only (Issues + Contents read/write).
+      - REPORTS_ENABLED=${REPORTS_ENABLED:-false}
+      - REPORTS_GITHUB_TOKEN=${REPORTS_GITHUB_TOKEN:-}
+      - REPORTS_GITHUB_REPO=${REPORTS_GITHUB_REPO:-arshad1416/pantryrun-reports}
       # All relay state (relay-state.json, used-tokens.json, data/) is written
       # under RELAY_DATA_DIR — a dedicated path OUTSIDE /app — so the volume
       # mount does NOT shadow the application code.

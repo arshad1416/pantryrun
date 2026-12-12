@@ -43,7 +43,7 @@ describe('FamilyScreen', () => {
   });
 
   it('shows the four cards and the Shop tab fallback', () => {
-    for (const t of ["Who's in", 'Add someone', 'Google Home', 'Keep your lists safe']) {
+    for (const t of ["Who's in", 'Add someone', 'Link Alexa', 'Keep your lists safe']) {
       expect(src).toContain(t);
     }
     expect(src).toContain('pickShopList');
@@ -58,7 +58,7 @@ describe('FamilyScreen', () => {
 
   it('uses the extracted hooks, not inline invite generation', () => {
     expect(src).toContain('useFamilyInvite');
-    expect(src).toContain('useGoogleHomeLink');
+    expect(src).toContain('useVoiceAssistantLink');
     expect(src).not.toContain('createFamilyInviteLink');
   });
 });
@@ -89,8 +89,8 @@ describe('invite security behaviour lives in useFamilyInvite', () => {
   });
 });
 
-describe('Google Home privacy notice lives in useGoogleHomeLink', () => {
-  const src = read('src/hooks/useGoogleHomeLink.ts');
+describe('Voice assistant privacy notice lives in useVoiceAssistantLink', () => {
+  const src = read('src/hooks/useVoiceAssistantLink.ts');
   it('keeps the privacy alert', () => {
     expect(src).toContain('Privacy notice: linking a cloud voice assistant seals a copy of your family encryption key');
     expect(src).toContain('I Understand, Link');
@@ -110,7 +110,7 @@ describe('SettingsScreen restructure', () => {
     expect(src).not.toContain('createFamilyInviteLink');
     expect(src).not.toContain('Family Sharing & Invite');
     expect(src).not.toContain('Google Home & Voice Assistant');
-    expect(src).not.toContain('linkGoogleHomeWithCode');
+    expect(src).not.toContain('linkVoiceAssistantWithCode');
   });
 
   it('points to the Family tab and uses plain headings', () => {

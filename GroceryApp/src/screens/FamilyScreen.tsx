@@ -1,8 +1,10 @@
 /**
- * Family — one place for who is in, how to add someone, Google Home and
- * recovery words. The invite QR shows only when tapped, with a trust warning.
+ * Family — one place for who is in, how to add someone, voice-assistant
+ * linking and recovery words. The invite QR shows only when tapped, with a
+ * trust warning.
  *
- * The invite and Google Home logic lives in src/hooks (moved out of Settings).
+ * The invite and voice-assistant logic lives in src/hooks (moved out of
+ * Settings).
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -30,7 +32,7 @@ import { useFamilyStore } from '../state/useFamilyStore';
 import { useListStore } from '../state/useListStore';
 import { themeColors } from '../components/groceryTheme';
 import { useFamilyInvite } from '../hooks/useFamilyInvite';
-import { useGoogleHomeLink, VOICE_ASSISTANT_LINKING_ENABLED } from '../hooks/useGoogleHomeLink';
+import { useVoiceAssistantLink, VOICE_ASSISTANT_LINKING_ENABLED } from '../hooks/useVoiceAssistantLink';
 import { getFamilyId } from '../identity/family';
 import { resolveFamilyView } from '../identity/familyMembersModel';
 import type { FamilyMember } from '../types';
@@ -92,7 +94,7 @@ export default function FamilyScreen({ navigation }: Props) {
     isFamilyKeyBackedUp({ backupEnabled: backup.enabled, savedAt: backup.savedAt });
 
   const invite = useFamilyInvite();
-  const voice = useGoogleHomeLink();
+  const voice = useVoiceAssistantLink();
 
   // Announce this phone and load everyone's record from the E2EE family doc,
   // now and whenever the tab comes back into view.
@@ -385,7 +387,7 @@ export default function FamilyScreen({ navigation }: Props) {
           </View>
         </View>
 
-        {/* ── Google Home ── */}
+        {/* ── Link Alexa ── */}
         {VOICE_ASSISTANT_LINKING_ENABLED && (
           <View style={[...card, styles.cardPad]}>
             <View style={styles.row}>
@@ -394,11 +396,11 @@ export default function FamilyScreen({ navigation }: Props) {
               </View>
               <View style={styles.flex}>
                 <View style={styles.row}>
-                  <Text style={[...cardTitle, { marginBottom: 0, fontSize: 19 }]}>Google Home</Text>
-                  <InfoButton helpKey="googleHome" />
+                  <Text style={[...cardTitle, { marginBottom: 0, fontSize: 19 }]}>Link Alexa</Text>
+                  <InfoButton helpKey="voiceAssistant" />
                 </View>
                 <Text style={[styles.memberSub, { color: theme.secondaryText }]}>
-                  Link Google Home or Home Assistant to PantryRun.
+                  Link Alexa or Home Assistant to PantryRun.
                 </Text>
               </View>
               <TouchableOpacity
@@ -406,7 +408,7 @@ export default function FamilyScreen({ navigation }: Props) {
                 onPress={() => setVoiceOpen((v) => !v)}
                 accessibilityRole="button"
                 accessibilityState={{ expanded: voiceOpen }}
-                accessibilityLabel="Connect Google Home"
+                accessibilityLabel="Link Alexa"
               >
                 <Text style={styles.smallBtnText}>{voiceOpen ? 'Close' : 'Connect'}</Text>
               </TouchableOpacity>
@@ -415,24 +417,12 @@ export default function FamilyScreen({ navigation }: Props) {
             {voiceOpen && (
               <View style={{ marginTop: 12 }}>
                 <Text style={body}>
-                  Google Home links in two steps. Note: Google speakers can't add items to non-Google list apps yet, so “add milk to PantryRun” won't work on a speaker even after linking.
+                  Use the pairing code from your voice assistant to link PantryRun.
                 </Text>
 
-                <Text style={[styles.step, { color: theme.text }]}>Step 1 · Link PantryRun in Google Home</Text>
+                <Text style={[styles.step, { color: theme.text }]}>Type the pairing code</Text>
                 <Text style={body}>
-                  In Google Home tap + → Works with Google, search PantryRun and pick it. A PantryRun page opens with a code and an Open PantryRun button.
-                </Text>
-                <TouchableOpacity
-                  style={outlineBtn}
-                  onPress={() => void voice.handleOpenGoogleHome()}
-                  accessibilityRole="button"
-                >
-                  <Text style={[styles.btnText, { color: theme.primary }]}>Open Google Home app</Text>
-                </TouchableOpacity>
-
-                <Text style={[styles.step, { color: theme.text }]}>Step 2 · Tap Open PantryRun, or type the code here</Text>
-                <Text style={body}>
-                  Using Home Assistant? Skip step 1 and type the code Home Assistant shows you.
+                  Using Alexa or Home Assistant? Type the code your voice assistant shows you.
                 </Text>
                 <Text style={body}>
                   Privacy: cloud voice linking seals a copy of your family key for the voice assistant so it can decrypt and append items. Your server still cannot read your lists.

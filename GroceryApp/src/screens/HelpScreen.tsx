@@ -43,7 +43,7 @@ const FAQ: ReadonlyArray<{ q: string; a: string }> = [
   },
   {
     q: 'Is my list private?',
-    a: "Lists are encrypted on your phone and only your family's phones can read them. If you link Google Home, PantryRun's voice service gets a key so it can add items you speak.",
+    a: "Lists are encrypted on your phone and only your family's phones can read them. If you link a voice assistant, PantryRun's voice service gets a key so it can add items you speak.",
   },
   {
     q: 'How do I cancel Plus?',

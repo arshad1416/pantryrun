@@ -51,6 +51,7 @@ import {
 } from '../config/plus-paywall';
 import { fonts } from './typography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTrackedPress, reportPressError } from '../diagnostics/useTrackedPress';
 
 /** "$14.99/year" from the store once loaded, the fallback until then. */
 export function usePlusPriceLabel(): string {
@@ -95,14 +96,17 @@ export default function PlusPaywall({ visible, onClose }: PlusPaywallProps) {
   const pricing = paywallPricing(product);
   const terms = paywallTerms(Platform.OS, product);
 
-  const handleSubscribe = () => {
-    purchasePlus().then((ok) => {
+  const handleSubscribe = useTrackedPress('paywall.startPurchase', () => {
+    return purchasePlus().then((ok) => {
       if (!ok) {
         const err = useEntitlementStore.getState().lastError;
-        if (err) Alert.alert('Purchase failed', err);
+        if (err) {
+          reportPressError('paywall.startPurchase', new Error('purchase failed'));
+          Alert.alert('Purchase failed', err);
+        }
       }
     });
-  };
+  });
 
   const handleRestore = () => {
     restorePlus().then((ok) => {

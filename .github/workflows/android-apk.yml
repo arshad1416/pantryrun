@@ -128,6 +128,9 @@ jobs:
           # track), so Plus is unlocked for them. Store releases must be built
           # without this flag (see isPlusTestUnlockBuild in entitlements.ts).
           EXPO_PUBLIC_PLUS_TEST_UNLOCK: '1'
+          # Tester builds collect crash/interaction diagnostics by default
+          # (opt-out in Settings → Privacy); store releases leave this unset.
+          EXPO_PUBLIC_TESTER_BUILD: '1'
           STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}

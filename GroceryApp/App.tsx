@@ -19,8 +19,12 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
 import ErrorBoundary from './src/components/ErrorBoundary';
 import AppDialogHost from './src/components/dialog/AppDialogHost';
+import DiagnosticsNotice from './src/components/DiagnosticsNotice';
+import FeedbackButton from './src/feedback/FeedbackButton';
+import TouchObserver from './src/diagnostics/TouchObserver';
 import { Alert } from './src/components/dialog/dialogStore';
 import { useActiveTheme } from './src/state/useThemeStore';
+import { handleNavigationStateChange } from './src/diagnostics/navigation';
 
 // Static screen imports to avoid chunk loading failures in bare React Native CLI
 import HomeScreen from './src/screens/HomeScreen';
@@ -117,10 +121,15 @@ function App() {
         const { initSettings } = await import('./src/config/settings');
         await initSettings();
 
-        // Install Beta-only sanitized global error hook (no-op on production)
+        // Start tester diagnostics and crash capture once settings (and so the
+        // consent choice) are available. Never fatal: diagnostics are optional.
         try {
-          const { installBetaErrorHook } = await import('./src/services/betaErrorLogger');
-          installBetaErrorHook();
+          const diagnostics = await import('./src/diagnostics');
+          await diagnostics.initDiagnostics();
+          const { startCrashCapture } = await import('./src/diagnostics/crash');
+          await startCrashCapture();
+          const { startFreezeMonitor } = await import('./src/diagnostics/freezeMonitor');
+          startFreezeMonitor();
         } catch {
           // Non-fatal
         }
@@ -248,8 +257,8 @@ function App() {
         setReady(true);
       } catch (err) {
         console.error('[init] Failed:', err);
-        import('./src/services/betaErrorLogger')
-          .then(({ reportBetaError }) => reportBetaError('init', err, true))
+        import('./src/diagnostics/crash')
+          .then(({ reportCrash }) => reportCrash('init', err, true))
           .catch(() => {});
         setKeyUnreadable(
           err instanceof Error &&
@@ -267,37 +276,37 @@ function App() {
   }, [runInit]);
 
   // Handle Google Assistant App Actions (`pantryrun://add?item=...`) and
-  // 1-tap Google Home OAuth linking (`pantryrun://link-voice?code=XXXXXX`).
+  // 1-tap voice-assistant OAuth linking (`pantryrun://link-voice?code=XXXXXX`).
   useEffect(() => {
     if (!ready || startRoute !== 'Home') return;
     const handleIncomingUrl = async (url: string | null) => {
       if (!url) return;
       try {
-        // 1. Check 1-tap Google Home linking deep link first
+        // 1. Check 1-tap voice-assistant linking deep link first
         const {
           parseVoiceLinkDeepLink,
           shouldProcessVoiceLinkUrl,
-          linkGoogleHomeWithCode,
+          linkVoiceAssistantWithCode,
         } = await import('./src/voice/voiceLinkHandler');
         const linkReq = parseVoiceLinkDeepLink(url);
         if (linkReq) {
           if (!shouldProcessVoiceLinkUrl(url)) return;
           Alert.alert(
-            'Connect Google Home to PantryRun?',
-            'Tap Allow to securely link your Google Home speakers to your family’s shopping list. Items you ask Google to add will automatically sync to all connected devices.\n\nPrivacy: this seals a copy of your family key for the Google Home webhook so it can add items. The relay still cannot read your lists.',
+            'Connect Alexa to PantryRun?',
+            'Tap Allow to securely link your Alexa voice assistant to your family’s shopping list. Items you ask Alexa to add will automatically sync to all connected devices.\n\nPrivacy: this seals a copy of your family key for the voice assistant webhook so it can add items. The relay still cannot read your lists.',
             [
               { text: 'Cancel', style: 'cancel' },
               {
                 text: 'Allow & Connect',
                 onPress: () => {
-                  void linkGoogleHomeWithCode(linkReq.code).then((res) => {
+                  void linkVoiceAssistantWithCode(linkReq.code).then((res) => {
                     if (res.ok) {
                       Alert.alert(
-                        'Google Home Connected',
-                        'Return to the Google Home app to finish — you can now say “Hey Google, add milk to PantryRun.”',
+                        'Alexa Connected',
+                        'Return to the Alexa app to finish — you can now ask Alexa to add items to PantryRun.',
                       );
                     } else {
-                      Alert.alert('Could Not Link Google Home', res.error);
+                      Alert.alert('Could Not Link Alexa', res.error);
                     }
                   });
                 },
@@ -450,9 +459,11 @@ function App() {
   return (
     <SafeAreaProvider>
       <ErrorBoundary>
-        <NavigationContainer
-          ref={navigationRef}
+        <TouchObserver>
+          <NavigationContainer
+            ref={navigationRef}
           linking={Screens.linkingConfig}
+          onStateChange={handleNavigationStateChange}
           onReady={() => {
             if (startRoute === 'Recovery') {
               (navigationRef as any).navigate('Recovery', { mode: 'recover' });
@@ -480,8 +491,11 @@ function App() {
             <Stack.Screen name="Help" component={Screens.Help} />
             <Stack.Screen name="Recovery" component={Screens.Recovery} />
           </Stack.Navigator>
-        </NavigationContainer>
+          </NavigationContainer>
+        </TouchObserver>
+        <FeedbackButton />
         <AppDialogHost />
+        <DiagnosticsNotice />
         <StatusBar style={statusBarStyle} />
       </ErrorBoundary>
     </SafeAreaProvider>

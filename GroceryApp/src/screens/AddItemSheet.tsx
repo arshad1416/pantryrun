@@ -99,6 +99,7 @@ const CATEGORY_TABS = [...BUILT_IN_CATEGORIES];
 import { themeColors } from '../components/groceryTheme';
 import { fonts, fontFor } from '../components/typography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTrackedPress, reportPressError } from '../diagnostics/useTrackedPress';
 
 // ─── Main Component ─────────────────────────────────────────────────────────
 
@@ -177,7 +178,7 @@ export default function AddItemSheet({
   }, [onClose, resetForm]);
 
   // Add an item
-  const handleAddItem = useCallback(
+  const addItemInner = useCallback(
     async (name: string, category: string, unit: string, quantity: number, imageUrl?: string, notes?: string) => {
       setAdding(true);
       try {
@@ -223,6 +224,8 @@ export default function AddItemSheet({
         resetForm();
         onItemAdded?.();
       } catch (err) {
+        // The error is shown below instead of rethrown, so record it here.
+        reportPressError('list.addItem', err);
         const message = err instanceof Error ? err.message : 'Failed to add item';
         Alert.alert('Error', message);
       } finally {
@@ -231,6 +234,7 @@ export default function AddItemSheet({
     },
     [addItem, items, listId, activeMemberId, familyMembers, scanResult, resetForm, onItemAdded],
   );
+  const handleAddItem = useTrackedPress('list.addItem', addItemInner);
 
   // Open the detail step (size, qty, brand, aisle) for one item. Prices for
   // the hint come only from rows already on the phone: opening the sheet

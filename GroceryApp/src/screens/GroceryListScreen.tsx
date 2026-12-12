@@ -73,6 +73,7 @@ import CategoryPill from '../components/CategoryPill';
 import StoreCard from '../components/StoreCard';
 import BottomTabBar, { useTabBarHeight, type TabName } from '../components/BottomTabBar';
 import { fonts } from '../components/typography';
+import { useTrackedPress, reportPressError, wrapTrackedPress } from '../diagnostics/useTrackedPress';
 
 /**
  * Trip Optimizer (StopOptimizer → TripPlanSheet) is the paid tier's hero
@@ -277,14 +278,16 @@ export default function GroceryListScreen({ route, navigation }: Props) {
     [basketItems, perStorePrices, planCtx],
   );
 
-  const handleSwapBrand = useCallback((id: string, brand: string) => {
+  const swapBrandInner = useCallback((id: string, brand: string) => {
     const store = useGroceryStore.getState();
     const current = store.items[id];
     if (!current || current.isDeleted) return;
     store.updateItem(id, { notes: setItemBrand(current.notes, brand) || undefined }).catch((err: Error) => {
+      reportPressError('list.swapBrand', err);
       Alert.alert('Something went wrong', friendlyError(err));
     });
   }, []);
+  const handleSwapBrand = useTrackedPress('list.swapBrand', swapBrandInner);
 
   const stopProposals = useMemo(
     () => proposalsFromAnalysis(analysis, storeNameMap, planOptions.maxStops, planCtx),
@@ -696,7 +699,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
   );
 
   const [togglingItems, setTogglingItems] = useState<Set<string>>(new Set());
-  const handleToggle = useCallback(
+  const toggleInner = useCallback(
     (id: string) => {
       const item = items[id];
       if (!item) return;
@@ -716,6 +719,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
 
       toggleChecked(id)
         .catch((err: Error) => {
+          reportPressError('list.checkItem', err);
           Alert.alert('Something went wrong', friendlyError(err));
         })
         .finally(() => {
@@ -741,6 +745,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
     },
     [items, toggleChecked, togglingItems, getItemPrice],
   );
+  const handleToggle = useTrackedPress('list.checkItem', toggleInner);
 
   const handleSwipeDelete = useCallback(
     (id: string, name: string) => {
@@ -785,7 +790,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
   }, []);
 
   // Smart Swap (Plus): replace an out-of-stock item with a chosen substitute.
-  const applyFallback = useCallback((id: string, substitute: string) => {
+  const applyFallbackInner = useCallback((id: string, substitute: string) => {
     const store = useGroceryStore.getState();
     const current = store.items[id];
     if (!current || current.isDeleted) return;
@@ -794,9 +799,11 @@ export default function GroceryListScreen({ route, navigation }: Props) {
       notes: withSwappedFrom(setItemBrand(current.notes, null) || undefined, current.name),
       swapBackup: undefined,
     }).catch((err: Error) => {
+      reportPressError('list.swapAccept', err);
       Alert.alert('Something went wrong', friendlyError(err));
     });
   }, []);
+  const applyFallback = useTrackedPress('list.swapAccept', applyFallbackInner);
 
   const openOutOfStock = useCallback((id: string) => {
     const current = useGroceryStore.getState().items[id];
@@ -811,7 +818,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
         text: s.source === 'family' ? `${s.name} (family backup)` : s.name,
         onPress: () => applyFallback(id, s.name),
       })),
-      { text: 'Keep', style: 'cancel' as const },
+      { text: 'Keep', style: 'cancel' as const, onPress: wrapTrackedPress('list.swapDismiss', () => {}) },
     ]);
   }, [applyFallback]);
 
@@ -896,7 +903,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
     navigation.navigate('Settings');
   }, [navigation]);
 
-  const handleRefreshPrices = useCallback(async () => {
+  const refreshPricesInner = useCallback(async () => {
     // Ask the relay again (not the 15-minute snapshot), then re-discover
     // stores — a new flyer week can add or drop merchants.
     await refreshLivePrices(getSettings().flippFsa);
@@ -912,6 +919,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
       storeIds,
     ).catch(() => {});
   }, [basketItems, availableStores, refreshAllPrices]);
+  const handleRefreshPrices = useTrackedPress('list.refresh', refreshPricesInner);
 
   // Memberships and radius are remembered; a new radius changes which
   // stores' prices count, so stores and prices are re-read.

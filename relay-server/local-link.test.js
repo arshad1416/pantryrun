@@ -101,7 +101,7 @@ describe('local-client linking', () => {
     expect(crypto.createPublicKey(served).export({ type: 'spki', format: 'der' }))
       .toEqual(crypto.createPublicKey(client.publicKey).export({ type: 'spki', format: 'der' }));
 
-    // Bare request still serves the global key (Google Home path unchanged).
+    // Bare request still serves the global key.
     expect(await (await fetch(`${BASE}/api/assistant/public-key`)).text()).toBe(globalKey.publicKey);
 
     const pending = await post('/api/link/claim', { pairingCode, claimSecret });

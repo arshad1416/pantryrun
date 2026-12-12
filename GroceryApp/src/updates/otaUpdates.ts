@@ -254,8 +254,8 @@ export async function checkAndPromptForUpdate(options?: {
     return 'prompted';
   } catch (err) {
     console.warn('[ota] update check failed:', err);
-    import('../services/betaErrorLogger')
-      .then(({ reportBetaError }) => reportBetaError('ota', err, false))
+    import('../diagnostics/crash')
+      .then(({ reportCrash }) => reportCrash('ota', err, false))
       .catch(() => {});
     if (!silent) {
       alertFn(

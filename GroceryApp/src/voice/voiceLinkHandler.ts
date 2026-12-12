@@ -1,8 +1,8 @@
 /**
- * One-Tap Google Home / Voice Assistant Deep-Link Handler.
+ * One-Tap Voice Assistant Deep-Link Handler.
  *
  * Handles `pantryrun://link-voice?code=XXXXXX` launched from the relay's
- * `/oauth/authorize` page when a user connects PantryRun in the Google Home app.
+ * `/oauth/authorize` page when a user connects PantryRun in the Alexa app.
  *
  * Keeps the privacy boundary intact: the user always sees one explicit
  * confirmation prompt before the app seals a copy of the family master key
@@ -84,7 +84,7 @@ export function resetVoiceLinkDedupeForTests(): void {
  * Seal the family's master key with the voice assistant's public key and
  * complete OAuth pairing on the active relay server.
  */
-export async function linkGoogleHomeWithCode(
+export async function linkVoiceAssistantWithCode(
   code: string,
   relayHttpUrl?: string,
 ): Promise<VoiceLinkResult> {
@@ -97,7 +97,7 @@ export async function linkGoogleHomeWithCode(
     const { getFamilyId } = await import('../identity/family');
     const familyId = await getFamilyId();
     if (!familyId) {
-      return { ok: false, error: 'You must be in a family to link Google Home.' };
+      return { ok: false, error: 'You must be in a family to link a voice assistant.' };
     }
 
     const { getMasterKey, encryptMasterKeyWithAssistantPublicKey } = await import('../crypto');
@@ -109,14 +109,14 @@ export async function linkGoogleHomeWithCode(
     const httpUrl = relayHttpUrl || getRelayHttpBaseUrl();
     // ?code= lets the relay hand back the key this pairing session must be
     // sealed to: Home Assistant registers its own key (POST /api/link/start);
-    // Google Home sessions get the relay's global assistant key as before.
+    // Alexa sessions get the relay's global assistant key as before.
     const pubKeyRes = await fetch(`${httpUrl}/api/assistant/public-key?code=${encodeURIComponent(cleanCode)}`, {
       signal: AbortSignal.timeout(10_000),
     });
     if (!pubKeyRes.ok) {
       const msg = `Failed to fetch assistant public key (${pubKeyRes.status})`;
-      import('../services/betaErrorLogger')
-        .then(({ reportBetaError }) => reportBetaError('voice_link', new Error(msg), false))
+      import('../diagnostics/crash')
+        .then(({ reportCrash }) => reportCrash('voice_link', new Error(msg), false))
         .catch(() => {});
       return { ok: false, error: msg };
     }
@@ -141,16 +141,16 @@ export async function linkGoogleHomeWithCode(
     if (!pairRes.ok) {
       const errText = await pairRes.text().catch(() => '');
       const msg = `Pairing failed: ${errText || pairRes.status}`;
-      import('../services/betaErrorLogger')
-        .then(({ reportBetaError }) => reportBetaError('voice_link', new Error(msg), false))
+      import('../diagnostics/crash')
+        .then(({ reportCrash }) => reportCrash('voice_link', new Error(msg), false))
         .catch(() => {});
       return { ok: false, error: msg };
     }
 
     return { ok: true };
   } catch (err) {
-    import('../services/betaErrorLogger')
-      .then(({ reportBetaError }) => reportBetaError('voice_link', err, false))
+    import('../diagnostics/crash')
+      .then(({ reportCrash }) => reportCrash('voice_link', err, false))
       .catch(() => {});
     return {
       ok: false,

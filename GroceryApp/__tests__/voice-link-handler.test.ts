@@ -1,5 +1,5 @@
 /**
- * One-tap Google Home deep-link parser & dedupe tests (`pantryrun://link-voice?code=XXXXXX`).
+ * One-tap voice-assistant deep-link parser & dedupe tests (`pantryrun://link-voice?code=XXXXXX`).
  */
 
 import { describe, it, expect, beforeEach, jest } from '@jest/globals';
@@ -13,7 +13,7 @@ jest.mock('../src/crypto', () => ({
 }));
 
 import {
-  linkGoogleHomeWithCode,
+  linkVoiceAssistantWithCode,
   parseVoiceLinkDeepLink,
   shouldProcessVoiceLinkUrl,
   resetVoiceLinkDedupeForTests,
@@ -69,7 +69,7 @@ describe('shouldProcessVoiceLinkUrl', () => {
   });
 });
 
-describe('linkGoogleHomeWithCode', () => {
+describe('linkVoiceAssistantWithCode', () => {
   it('asks the relay for the key of this pairing session (?code=), then pairs', async () => {
     const calls: string[] = [];
     const realFetch = global.fetch;
@@ -80,7 +80,7 @@ describe('linkGoogleHomeWithCode', () => {
         : new Response('{"success":true}', { status: 200 });
     }) as any;
     try {
-      await expect(linkGoogleHomeWithCode('k7m9p2x4', 'https://relay.example')).resolves.toEqual({ ok: true });
+      await expect(linkVoiceAssistantWithCode('k7m9p2x4', 'https://relay.example')).resolves.toEqual({ ok: true });
     } finally {
       global.fetch = realFetch;
     }
