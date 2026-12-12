@@ -48,4 +48,18 @@ describe('SplashScreen Lottie logo', () => {
     expect(src).toContain('reduceMotion={reducedMotion === true}');
     expect(src).not.toMatch(/no\s+reanimated\/lottie/i);
   });
+
+  it('plays the logo scene before every exit', () => {
+    const start = src.indexOf('const runTimeline = async () => {');
+    expect(start).toBeGreaterThan(-1);
+    const runTimeline = src.slice(start, src.indexOf('\n  };', start));
+    const logoIdx = runTimeline.indexOf('await scene4()');
+    expect(logoIdx).toBeGreaterThan(-1);
+    // Every fadeOutAndFinish() call must come after an await scene4().
+    const fills = runTimeline.match(/fadeOutAndFinish\(\)/g) ?? [];
+    expect(fills.length).toBeGreaterThan(0);
+    for (const m of runTimeline.matchAll(/fadeOutAndFinish\(\)/g)) {
+      expect(m.index as number).toBeGreaterThan(logoIdx);
+    }
+  });
 });
