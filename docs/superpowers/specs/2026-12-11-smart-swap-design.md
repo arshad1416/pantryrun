@@ -55,21 +55,29 @@ The chosen brand stays in the existing `Brand:` note line (`src/pricing/item-bra
 
 ## 2. Logic — `src/pricing/smart-swap.ts` (new, pure functions)
 
-### `findCheaperBrand(item, offers, ctx) → CheaperBrand | null`
+### `findCheaperBrand(item, ctx) → CheaperBrand | null`
 
-Returns `{ brand, storeName, price, saving }` or `null`.
+`ctx` = `{ perStorePrices, brandPreferences?, plan?, storeId?, plannedOffer? }`.
+Returns `{ brand, storeId, storeName, offer, cost, saving }` or `null`.
 
 1. Applies only when `item.swapMode` is `cheaper` or `both`.
 2. **Current brand** = the item's `Brand:` line, else the household's top learned
    brand (`getPreferredBrands`). No current brand → `null` (the basket already takes
    any brand).
-Comparison is **within one store** (a cheaper brand at a store the family isn't using is not a
-   swap); across stores the largest saving wins.
+   With only a learned brand (no `Brand:` line), suggest only when the plan's offer for the
+   item (`plannedOffer`) actually carries that brand; otherwise the basket already buys the
+   cheaper brand and a chip would claim a saving the family already gets.
+Comparison is **within one store**: the store where the trip plan buys the item (`storeId`,
+   from the list screen's planned line). A cheaper brand at a store the family isn't using is
+   not a swap, and comparing only there keeps the chip from flipping between two brands. Items
+   with no planned line get no chip. (Without `storeId`, the pure function compares every store
+   and returns the largest saving.)
 3. **Current cost** = at that store, the cheapest eligible offer carrying the current brand, priced with
    `lineCost` for the item's quantity. No such offer, or that offer has no known
    `packageSize` (sizes can't be confirmed equal) → `null`.
 4. **Candidates** are offers for the item at the same store that:
-   - carry a brand different from the current one (case-insensitive), taken from the offer's
+   - carry a brand outside the current brand's family (case-insensitive; aliases such as PC ↔
+     President's Choice and sub-lines such as "Lactantia PurFiltre" count as the same brand), taken from the offer's
      `brand` field or, when missing, from a known brand (catalog or learned) in its product name;
    - have the same `packageSize` and `unit` as the current offer;
    - keep the item's hard attributes (`HARD_ATTRIBUTES` from `intent.ts`: 2%,
@@ -82,9 +90,11 @@ Comparison is **within one store** (a cheaper brand at a store the family isn't 
 
 1. Applies only when `item.swapMode` is `fallback` or `both`.
 2. If `swapBackup` is set → exactly one suggestion `{ name: swapBackup, source: 'family' }`.
-3. Otherwise → up to **3** catalog items in the item's category that share at least one
-   keyword (`extractKeywords`) with the item name, excluding the item itself, as
-   `{ name, source: 'app' }`.
+3. Otherwise → up to **3** catalog items in the item's category whose head noun (last
+   `extractKeywords` keyword) matches the item's and that keep every hard attribute in the
+   item's name (so "Lactose free milk" never falls back to "Milk", and "Canned Tomatoes" never
+   to "Canned Tuna"), excluding the item itself, as `{ name, source: 'app' }`. Many catalog
+   items have no such neighbour; they show the "no backup" message.
 4. Nothing matches → empty array.
 
 ## 3. UI
@@ -111,12 +121,15 @@ For items with `swapMode` `fallback` or `both`, the long-press menu gets
 **"Out of stock"**. It opens a second in-app dialog (the themed `Alert` from
 `components/dialog/dialogStore`, which shows every button on Android):
 
-- With suggestions: "Get {name} instead?" listing the suggestions (family backup first),
-  plus **Keep**.
-  - Choosing one renames the item to that name, keeps quantity and unit, and adds a
-    `Swapped from: {original name}` line to the notes. `swapBackup` is cleared.
+- With suggestions: title "{item} is out of stock", message "Get one of these instead?",
+  listing the suggestions (family backup first, labelled "(family backup)"), plus **Keep**.
+  - Choosing one renames the item to that name, keeps quantity, unit and `swapMode`, removes
+    the old `Brand:` line (it belonged to the old product), and adds a
+    `Swapped from: {original name}` line to the notes. `swapBackup` is cleared. The price
+    matcher ignores `Swapped from:` lines, so the substitute is priced on its own name.
   - **Keep** changes nothing.
-- With none: "{item} is out of stock. No backup was set." with **OK**.
+- With none: title "{item} is out of stock", message "No backup was set for this item.",
+  with **OK**.
 
 ### Paywall
 
