@@ -22,6 +22,7 @@ import type { GroceryItem } from '../types';
 import type { PriceResult } from '../pricing/types';
 import type { LineOption } from '../pricing/basket';
 import { formatCents } from '../pricing/quantity';
+import type { CheaperBrand } from '../pricing/smart-swap';
 import { useActiveTheme } from '../state/useThemeStore';
 import { useFamilyStore } from '../state/useFamilyStore';
 import { themeColors } from './groceryTheme';
@@ -61,6 +62,10 @@ export interface ItemRowProps {
   claimerName?: string;
   claimExpired?: boolean;
   onQuantityChange?: (id: string, delta: number) => void;
+  /** Smart Swap (Plus): a cheaper brand of the same product, if one is known. */
+  cheaperSwap?: CheaperBrand | null;
+  /** Apply the cheaper brand to the item. */
+  onSwapBrand?: (id: string, brand: string) => void;
 }
 
 /** Deep enough that white initials pass 4.5:1 on each. */
@@ -86,6 +91,8 @@ const ItemRow = memo(function ItemRow({
   line,
   priceLoading,
   onQuantityChange,
+  cheaperSwap,
+  onSwapBrand,
 }: ItemRowProps) {
   const activeTheme = useActiveTheme();
   const theme = activeTheme === 'dark' ? themeColors.dark : themeColors.light;
@@ -410,6 +417,19 @@ const ItemRow = memo(function ItemRow({
                   {item.notes}
                 </Text>
               ) : null}
+              {cheaperSwap && onSwapBrand && !item.isChecked ? (
+                <TouchableOpacity
+                  style={[styles.swapChip, { borderColor: palette.action }]}
+                  onPress={() => onSwapBrand(item.id, cheaperSwap.brand)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Swap to ${cheaperSwap.brand} at ${cheaperSwap.storeName}, saves ${formatCents(Math.round(cheaperSwap.saving * 100))}`}
+                >
+                  <Ionicons name="swap-horizontal" size={12} color={palette.action} />
+                  <Text style={[styles.swapChipText, { color: palette.action }]} numberOfLines={1}>
+                    Swap: {cheaperSwap.brand} · save {formatCents(Math.round(cheaperSwap.saving * 100))}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
 
               {/* Quantity in real units: stepper, or plain text without one */}
               {onQuantityChange ? (
@@ -598,6 +618,21 @@ const styles = StyleSheet.create({
   },
   saleChipText: {
     color: '#2A0A05',
+    fontSize: 12,
+    fontFamily: fonts.bold,
+  },
+  swapChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 4,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    marginTop: 4,
+  },
+  swapChipText: {
     fontSize: 12,
     fontFamily: fonts.bold,
   },

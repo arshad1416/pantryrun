@@ -48,7 +48,8 @@ import { discoverStores } from '../pricing/store-discovery';
 import { getLivePriceStatus, getRadiusExclusion, refreshLivePrices, type RadiusExclusion } from '../pricing/live-prices';
 import { DEFAULT_DRIVING_RADIUS_KM, drivingRadiusKm } from '../pricing/driving-radius';
 import { membershipStoresFor } from '../pricing/membership-stores';
-import { allowsFallback, suggestFallbacks, withSwappedFrom } from '../pricing/smart-swap';
+import { allowsFallback, findCheaperBrand, suggestFallbacks, withSwappedFrom, type CheaperBrand } from '../pricing/smart-swap';
+import { setItemBrand } from '../pricing/item-brand';
 import { getSettings, updateSettings } from '../config/settings';
 import { fetchDealsForFSA, matchListItems, type FlippDealRow, type DealMatch } from '../services/dealMatcher';
 
@@ -275,6 +276,31 @@ export default function GroceryListScreen({ route, navigation }: Props) {
     () => analyzeBasket(basketItems, perStorePrices, planCtx),
     [basketItems, perStorePrices, planCtx],
   );
+
+  // Smart Swap (Plus): a cheaper brand of the same product, per item set to
+  // cheaper/both. Same store, same size and attributes; see smart-swap.ts.
+  const cheaperSwaps = useMemo(() => {
+    const out: Record<string, CheaperBrand> = {};
+    if (!isPlus) return out;
+    for (const item of basketItems) {
+      const found = findCheaperBrand(item, {
+        perStorePrices,
+        brandPreferences: brandLearningOn ? brandPreferences : undefined,
+        plan: planCtx,
+      });
+      if (found) out[item.id] = found;
+    }
+    return out;
+  }, [isPlus, basketItems, perStorePrices, brandLearningOn, brandPreferences, planCtx]);
+
+  const handleSwapBrand = useCallback((id: string, brand: string) => {
+    const store = useGroceryStore.getState();
+    const current = store.items[id];
+    if (!current || current.isDeleted) return;
+    store.updateItem(id, { notes: setItemBrand(current.notes, brand) || undefined }).catch((err: Error) => {
+      Alert.alert('Something went wrong', friendlyError(err));
+    });
+  }, []);
 
   const stopProposals = useMemo(
     () => proposalsFromAnalysis(analysis, storeNameMap, planOptions.maxStops, planCtx),
@@ -1573,6 +1599,8 @@ export default function GroceryListScreen({ route, navigation }: Props) {
                       line={getItemLine(item.id)}
                       priceLoading={itemLoading[item.id] ?? false}
                       onQuantityChange={handleQuantityChange}
+                      cheaperSwap={cheaperSwaps[item.id]}
+                      onSwapBrand={handleSwapBrand}
                     />
                   );
                 }}

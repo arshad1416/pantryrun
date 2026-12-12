@@ -42,3 +42,27 @@ describe('out of stock (GroceryListScreen)', () => {
     );
   });
 });
+
+describe('cheaper chip', () => {
+  const row = read('src/components/ItemRow.tsx');
+  const screen = read('src/screens/GroceryListScreen.tsx');
+
+  it('ItemRow takes the suggestion and a tap handler', () => {
+    expect(row).toContain('cheaperSwap?: CheaperBrand | null;');
+    expect(row).toContain('onSwapBrand?: (id: string, brand: string) => void;');
+    expect(row).toMatch(/onPress=\{\(\) => onSwapBrand\(item\.id, cheaperSwap\.brand\)\}/);
+    expect(row).toMatch(/Swap: \{cheaperSwap\.brand\} · save \{formatCents\(/);
+  });
+
+  it('the list computes suggestions only for Plus users', () => {
+    expect(screen).toMatch(/const cheaperSwaps = useMemo\(/);
+    expect(screen).toMatch(/if \(!isPlus\) return out;/);
+    expect(screen).toContain('findCheaperBrand(item, {');
+  });
+
+  it('a tap writes the brand line through the normal item update', () => {
+    expect(screen).toMatch(/notes: setItemBrand\(current\.notes, brand\) \|\| undefined/);
+    expect(screen).toContain('cheaperSwap={cheaperSwaps[item.id]}');
+    expect(screen).toContain('onSwapBrand={handleSwapBrand}');
+  });
+});
