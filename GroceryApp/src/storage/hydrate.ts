@@ -454,7 +454,7 @@ export async function loadItemsFromDB(
       notes: notes ?? undefined,
       swapMode: normalizeSwapMode((record as any).swapMode),
       swapBackup: swapBackup ?? undefined,
-      imageUrl: (record as any).imageUrl ?? undefined,
+      ...((record as any).imageUrl ? { imageUrl: (record as any).imageUrl } : {}),
       sortOrder: (record as any).sortOrder,
       isDeleted: (record as any).isDeleted,
       deletedAt: (record as any).deletedAt,
