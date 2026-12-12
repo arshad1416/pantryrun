@@ -160,6 +160,48 @@ describe('findCheaperBrand', () => {
   });
 });
 
+describe('findCheaperBrand at the planned store', () => {
+  const A_LACT = offer('Lactantia', 'Lactantia Skim Milk', 5, {}, 'A');
+  const A_NAT = offer('Natrel', 'Natrel Skim Milk', 4, {}, 'A');
+  const B_LACT = offer('Lactantia', 'Lactantia Skim Milk', 3, {}, 'B');
+  const B_NAT = offer('Natrel', 'Natrel Skim Milk', 4.5, {}, 'B');
+  const perStorePrices = { A: { milk: [A_LACT, A_NAT] }, B: { milk: [B_LACT, B_NAT] } };
+
+  it('suggests Natrel at the planned store A', () => {
+    const found = findCheaperBrand(milk(), { perStorePrices, plan: PLAN, storeId: 'A' });
+    expect(found?.brand).toBe('Natrel');
+    expect(found?.storeId).toBe('A');
+  });
+
+  it('does not flip back after the swap (no oscillation)', () => {
+    const found = findCheaperBrand(milk({ notes: 'Brand: Natrel' }), { perStorePrices, plan: PLAN, storeId: 'A' });
+    expect(found).toBeNull();
+  });
+
+  it('ignores a cheaper brand at a store the family is not using', () => {
+    expect(findCheaperBrand(milk(), { perStorePrices, plan: PLAN, storeId: 'B' })).toBeNull();
+  });
+
+  describe('current brand only learned', () => {
+    const prefs = { milk: { lactantia: { brand: 'Lactantia', score: 5, count: 3, lastSeenAt: NOW } } };
+    const base = { perStorePrices: { s1: { milk: [LACTANTIA, NO_NAME] } }, brandPreferences: prefs, plan: PLAN };
+
+    it('is null when the planned offer is not the learned brand', () => {
+      expect(findCheaperBrand(milk({ notes: undefined }), { ...base, plannedOffer: NO_NAME })).toBeNull();
+    });
+
+    it('suggests when the planned offer carries the learned brand', () => {
+      const found = findCheaperBrand(milk({ notes: undefined }), { ...base, plannedOffer: LACTANTIA });
+      expect(found?.brand).toBe('No Name');
+    });
+
+    it('a Brand line does not need plannedOffer to carry it', () => {
+      const found = findCheaperBrand(milk(), { ...base, plannedOffer: NO_NAME });
+      expect(found?.brand).toBe('No Name');
+    });
+  });
+});
+
 describe('suggestFallbacks', () => {
   const yogurt = { name: 'Greek yogurt', category: 'dairy', swapMode: 'fallback' as const, swapBackup: undefined };
 

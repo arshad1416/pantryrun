@@ -44,6 +44,13 @@ export interface CheaperBrandContext {
   /** Learned household brands; pass only when Plus brand learning is on. */
   brandPreferences?: BrandPreferenceMap;
   plan?: PlanContext;
+  /** Compare only at this store (the store the trip plan buys the item at). */
+  storeId?: string;
+  /**
+   * The offer the trip plan buys. When the current brand is only learned (no
+   * Brand line), a swap is suggested only if this offer carries that brand.
+   */
+  plannedOffer?: PriceResult;
 }
 
 function asList(o: Offers | undefined): PriceResult[] {
@@ -128,7 +135,7 @@ function cheapest(
 
 /**
  * A cheaper brand of the same product for an item set to `cheaper` / `both`,
- * or null. Compares within each store; returns the largest saving.
+ * or null. Compares within a store (ctx.storeId, else every store); returns the largest saving.
  */
 export function findCheaperBrand(item: SwapItem, ctx: CheaperBrandContext): CheaperBrand | null {
   if (!allowsCheaper(item.swapMode)) return null;
@@ -140,6 +147,8 @@ export function findCheaperBrand(item: SwapItem, ctx: CheaperBrandContext): Chea
     ?? null;
   const currentKey = normalizeBrandName(current)?.key;
   if (!currentKey) return null;
+  // A learned brand the plan is not actually buying is not the current brand.
+  if (!getItemBrand(item.notes) && ctx.plannedOffer && !offerCarriesBrand(ctx.plannedOffer, currentKey)) return null;
   const known = knownBrands(item, ctx.brandPreferences, plan.now);
 
   const asWritten = { name: item.name, notes: item.notes };
@@ -150,6 +159,7 @@ export function findCheaperBrand(item: SwapItem, ctx: CheaperBrandContext): Chea
   let bestCents = 0;
 
   for (const [storeId, byItem] of Object.entries(ctx.perStorePrices)) {
+    if (ctx.storeId !== undefined && storeId !== ctx.storeId) continue;
     const offers = asList(byItem[item.id]).filter((pr) => !pr.isDemo);
 
     const currentBest = cheapest(

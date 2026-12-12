@@ -421,7 +421,9 @@ const ItemRow = memo(function ItemRow({
                 <TouchableOpacity
                   style={[styles.swapChip, { borderColor: palette.action }]}
                   onPress={() => onSwapBrand(item.id, cheaperSwap.brand)}
+                  hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
                   accessibilityRole="button"
+                  accessibilityHint="Sets this item's brand for the whole family"
                   accessibilityLabel={`Swap to ${cheaperSwap.brand} at ${cheaperSwap.storeName}, saves ${formatCents(Math.round(cheaperSwap.saving * 100))}`}
                 >
                   <Ionicons name="swap-horizontal" size={12} color={palette.action} />

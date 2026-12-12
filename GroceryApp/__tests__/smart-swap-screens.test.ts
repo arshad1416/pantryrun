@@ -57,8 +57,20 @@ describe('cheaper chip', () => {
 
   it('the list computes suggestions only for Plus users', () => {
     expect(screen).toMatch(/const cheaperSwaps = useMemo\(/);
-    expect(screen).toMatch(/if \(!isPlus\) return out;/);
+    expect(screen).toMatch(/if \(!isPlus\) \{\s*cheaperSwapCache\.current = out;\s*return out;/);
     expect(screen).toContain('findCheaperBrand(item, {');
+  });
+
+  it('compares only at the planned store and offer, and shows no chip without a plan line', () => {
+    expect(screen).toContain('const line = getItemLine(item.id);');
+    expect(screen).toMatch(/if \(!line\) continue;/);
+    expect(screen).toContain('storeId: line.storeId,');
+    expect(screen).toContain('plannedOffer: line.offer,');
+  });
+
+  it('chip has a larger touch target and a hint', () => {
+    expect(row).toContain('hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}');
+    expect(row).toContain("accessibilityHint=\"Sets this item's brand for the whole family\"");
   });
 
   it('a tap writes the brand line through the normal item update', () => {

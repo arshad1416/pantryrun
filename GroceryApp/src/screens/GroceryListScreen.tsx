@@ -277,22 +277,6 @@ export default function GroceryListScreen({ route, navigation }: Props) {
     [basketItems, perStorePrices, planCtx],
   );
 
-  // Smart Swap (Plus): a cheaper brand of the same product, per item set to
-  // cheaper/both. Same store, same size and attributes; see smart-swap.ts.
-  const cheaperSwaps = useMemo(() => {
-    const out: Record<string, CheaperBrand> = {};
-    if (!isPlus) return out;
-    for (const item of basketItems) {
-      const found = findCheaperBrand(item, {
-        perStorePrices,
-        brandPreferences: brandLearningOn ? brandPreferences : undefined,
-        plan: planCtx,
-      });
-      if (found) out[item.id] = found;
-    }
-    return out;
-  }, [isPlus, basketItems, perStorePrices, brandLearningOn, brandPreferences, planCtx]);
-
   const handleSwapBrand = useCallback((id: string, brand: string) => {
     const store = useGroceryStore.getState();
     const current = store.items[id];
@@ -344,6 +328,40 @@ export default function GroceryListScreen({ route, navigation }: Props) {
     (itemId: string): PriceResult | null => getItemLine(itemId)?.offer ?? null,
     [getItemLine],
   );
+
+  // Smart Swap (Plus): a cheaper brand of the same product, per item set to
+  // cheaper/both. Compared only at the store the trip plan buys the item at
+  // (so a swap never flips back), same size and attributes; see smart-swap.ts.
+  // Unchanged suggestions keep their identity so memoized rows don't re-render
+  // when planCtx ticks.
+  const cheaperSwapCache = useRef<Record<string, CheaperBrand>>({});
+  const cheaperSwaps = useMemo(() => {
+    const out: Record<string, CheaperBrand> = {};
+    if (!isPlus) {
+      cheaperSwapCache.current = out;
+      return out;
+    }
+    const prev = cheaperSwapCache.current;
+    for (const item of basketItems) {
+      const line = getItemLine(item.id);
+      if (!line) continue;
+      const found = findCheaperBrand(item, {
+        perStorePrices,
+        brandPreferences: brandLearningOn ? brandPreferences : undefined,
+        plan: planCtx,
+        storeId: line.storeId,
+        plannedOffer: line.offer,
+      });
+      if (!found) continue;
+      const old = prev[item.id];
+      out[item.id] =
+        old && old.brand === found.brand && old.saving === found.saving && old.storeId === found.storeId
+          ? old
+          : found;
+    }
+    cheaperSwapCache.current = out;
+    return out;
+  }, [isPlus, basketItems, perStorePrices, brandLearningOn, brandPreferences, planCtx, getItemLine]);
 
   useEffect(() => {
     const timer = setInterval(() => {
