@@ -221,6 +221,9 @@ export async function persistItem(
         record.notes = encryptedNotes;
         record.swapMode = item.swapMode ?? null;
         record.swapBackup = encryptedSwapBackup;
+        record.assignedTo = item.assignedTo ?? null;
+        record.imageUrl = item.imageUrl ?? null;
+        record.sortOrder = item.sortOrder;
         record.quantity = item.quantity;
         record.unit = item.unit;
         record.category = item.category;
@@ -251,6 +254,7 @@ export async function persistItem(
         record.notes = encryptedNotes;
         record.swapMode = item.swapMode ?? null;
         record.swapBackup = encryptedSwapBackup;
+        record.imageUrl = item.imageUrl ?? null;
         record.sortOrder = item.sortOrder;
         record.isDeleted = item.isDeleted;
         record.deletedAt = item.deletedAt;
@@ -450,6 +454,7 @@ export async function loadItemsFromDB(
       notes: notes ?? undefined,
       swapMode: normalizeSwapMode((record as any).swapMode),
       swapBackup: swapBackup ?? undefined,
+      imageUrl: (record as any).imageUrl ?? undefined,
       sortOrder: (record as any).sortOrder,
       isDeleted: (record as any).isDeleted,
       deletedAt: (record as any).deletedAt,
