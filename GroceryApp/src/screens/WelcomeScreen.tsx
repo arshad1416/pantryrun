@@ -88,7 +88,7 @@ function buildPages(): WelcomePage[] {
       key: 'two',
       image: IMAGES[1],
       title: 'Add things your way',
-      body: 'Type in the add bar, tap the mic and say it, or ask Google Home.',
+      body: 'Type it in the add bar, or tap the mic and say it.',
       sparkle: false,
     },
     {
