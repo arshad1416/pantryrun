@@ -613,7 +613,8 @@ export class SyncManager {
       Y.applyUpdate(candidate, update);
       const id = candidate.getMap('meta').get('id');
       const incomplete = candidate.store.pendingStructs || candidate.store.pendingDs;
-      if ((id !== undefined && id !== listId) || (id === undefined && !incomplete)) {
+      // Reserved docs like __family__ carry member/entitlement maps, not a list meta.id.
+      if ((id !== undefined && id !== listId) || (id === undefined && !incomplete && !listId.startsWith('__'))) {
         throw new Error('Persisted Yjs state has mismatched or missing list metadata');
       }
       for (const entry of candidate.getArray('items').toArray()) {
