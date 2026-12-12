@@ -3,12 +3,16 @@
  * items get added, then start a family list or join one. Day one stays simple:
  * no server or security jargon.
  *
+ * When Lottie is available (lottieSupport) pages one and three play a promo
+ * animation instead of their photo and a closing "Private by design" page is
+ * added. Without Lottie the screen is exactly the three photo pages.
+ *
  * "Welcome back": when the phone's Apple / Google account holds an automatic
  * backup of a family key (identity/keyBackup) and this device has no lists,
  * Welcome first offers to restore that family instead of starting a new one.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -33,11 +37,18 @@ import { useListStore } from '../state/useListStore';
 import { useFamilyStore } from '../state/useFamilyStore';
 import { getSettings, isFamilyKeyBackupEnabled, updateSettings } from '../config/settings';
 import type { FamilyKeyBackupPayload, KeyBackupProvider } from '../identity/keyBackup';
+import LottieScene from '../components/LottieScene';
+import {
+  getLottie,
+  getSharedListSource,
+  getStopsPlannerSource,
+  getEndCardSource,
+  type LottieJson,
+} from '../components/lottieSupport';
 import { findAccountBackupOffer, restoreFromAccountBackup, restoreOutcomeCopy } from './accountBackupRestore';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Welcome'>;
 
-const STEP_COUNT = 3;
 const FIRST_LIST_NAME = 'This week';
 
 // Illustration-led pages (900x678 warm storybook art on a cream background).
@@ -47,9 +58,70 @@ const IMAGES: ImageSourcePropType[] = [
   require('../../assets/welcome/shop.jpg'),
 ];
 
+interface WelcomePage {
+  key: string;
+  /** The photo: always shown unless `scene` plays. */
+  image?: ImageSourcePropType;
+  /** A Lottie scene shown instead of the photo; absent when Lottie is unavailable. */
+  scene?: LottieJson;
+  title: string;
+  body: string;
+  sparkle: boolean;
+}
+
+/** Everything that can differ with Lottie availability, in one place. */
+function buildPages(): WelcomePage[] {
+  const lottie = getLottie();
+  const sharedList = lottie ? getSharedListSource() : null;
+  const stopsPlanner = lottie ? getStopsPlannerSource() : null;
+  const endCard = lottie ? getEndCardSource() : null;
+  const pages: WelcomePage[] = [
+    {
+      key: 'one',
+      image: IMAGES[0],
+      scene: sharedList ?? undefined,
+      title: 'One list for the whole family',
+      body: 'Add from any phone or by voice. Everyone sees it instantly, and it stays private.',
+      sparkle: true,
+    },
+    {
+      key: 'two',
+      image: IMAGES[1],
+      title: 'Add things your way',
+      body: 'Type in the add bar, tap the mic and say it, or ask Google Home.',
+      sparkle: false,
+    },
+    {
+      key: 'three',
+      image: IMAGES[2],
+      scene: stopsPlanner ?? undefined,
+      title: 'Shop it together',
+      body: "Check things off in the store and everyone's list updates. PantryRun can plan the cheapest trip too.",
+      sparkle: false,
+    },
+  ];
+  if (endCard) {
+    pages.push({
+      key: 'four',
+      scene: endCard,
+      title: 'Private by design',
+      body: "No account, no ads, no tracking. Your family's lists are end-to-end encrypted.",
+      sparkle: false,
+    });
+  }
+  return pages;
+}
+
 export default function WelcomeScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const pages = useMemo(buildPages, []);
+  const stepCount = pages.length;
+  // Measured with onLayout: the pager page's height and each text block's.
+  const [pageHeight, setPageHeight] = useState<number | null>(null);
+  const [textHeights, setTextHeights] = useState<Record<string, number>>({});
+  // Scenes whose animation failed; they show their photo (or nothing) instead.
+  const [failedScenes, setFailedScenes] = useState<Record<string, boolean>>({});
 
   const scrollRef = useRef<ScrollView>(null);
   const [step, setStep] = useState(0);
@@ -101,9 +173,9 @@ export default function WelcomeScreen({ navigation }: Props) {
   const onScrollEnd = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
       const index = Math.round(e.nativeEvent.contentOffset.x / width);
-      setStep(Math.min(Math.max(index, 0), STEP_COUNT - 1));
+      setStep(Math.min(Math.max(index, 0), stepCount - 1));
     },
-    [width],
+    [width, stepCount],
   );
 
   const complete = useCallback(async () => {
@@ -179,42 +251,60 @@ export default function WelcomeScreen({ navigation }: Props) {
     }
   }, [busy, complete, navigation]);
 
-  const pages = [
-    {
-      key: 'one',
-      image: IMAGES[0],
-      title: 'One list for the whole family',
-      body: 'Add from any phone or by voice. Everyone sees it instantly, and it stays private.',
-      sparkle: true,
-    },
-    {
-      key: 'two',
-      image: IMAGES[1],
-      title: 'Add things your way',
-      body: 'Type in the add bar, tap the mic and say it, or ask Google Home.',
-      sparkle: false,
-    },
-    {
-      key: 'three',
-      image: IMAGES[2],
-      title: 'Shop it together',
-      body: "Check things off in the store and everyone's list updates. PantryRun can plan the cheapest trip too.",
-      sparkle: false,
-    },
-  ];
+  const photoHeight = Math.round((width * 678) / 900);
 
-  const renderPage = (image: ImageSourcePropType, title: string, bodyText: string, sparkle: boolean) => (
-    <>
+  const renderVisual = (page: WelcomePage, active: boolean) => {
+    const photo = page.image ? (
       <Image
-        source={image}
-        style={{ width, height: Math.round((width * 678) / 900) }}
+        source={page.image}
+        style={{ width, height: photoHeight }}
         resizeMode="contain"
         accessibilityElementsHidden
       />
-      <View style={styles.textBlock}>
+    ) : null;
+    const lottie = page.scene ? getLottie() : null;
+    if (!page.scene || !lottie || failedScenes[page.key]) return photo;
+
+    // Portrait 9:16 card: as tall as the page allows once the text is placed.
+    const textHeight = textHeights[page.key];
+    const free = pageHeight != null && textHeight != null ? pageHeight - textHeight - 24 : photoHeight;
+    const cardHeight = Math.max(0, Math.min(free, ((width - 48) * 16) / 9));
+    const cardWidth = (cardHeight * 9) / 16;
+    return (
+      <View style={{ width, alignItems: 'center' }}>
+        <View
+          style={[styles.animationCard, { width: cardWidth, height: cardHeight }]}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <LottieScene
+            lottie={lottie}
+            source={page.scene}
+            width={cardWidth}
+            height={cardHeight}
+            playing={active}
+            reduceMotion={reduceMotion}
+            fallback={null}
+            onFailure={() => setFailedScenes((f) => (f[page.key] ? f : { ...f, [page.key]: true }))}
+          />
+        </View>
+      </View>
+    );
+  };
+
+  const renderPage = (page: WelcomePage, active = false) => (
+    <>
+      {renderVisual(page, active)}
+      <View
+        style={styles.textBlock}
+        onLayout={(e) => {
+          const h = e.nativeEvent.layout.height;
+          setTextHeights((prev) => (prev[page.key] === h ? prev : { ...prev, [page.key]: h }));
+        }}
+      >
         <Text accessibilityRole="header" style={styles.title}>
-          {title}
-          {sparkle ? (
+          {page.title}
+          {page.sparkle ? (
             <>
               {' '}
               <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -223,7 +313,7 @@ export default function WelcomeScreen({ navigation }: Props) {
             </>
           ) : null}
         </Text>
-        <Text style={styles.body}>{bodyText}</Text>
+        <Text style={styles.body}>{page.body}</Text>
       </View>
     </>
   );
@@ -235,7 +325,7 @@ export default function WelcomeScreen({ navigation }: Props) {
       </View>
       {showStep ? (
         <View style={styles.pill} accessible accessibilityLiveRegion="polite">
-          <Text style={styles.pillText}>{`${step + 1} of ${STEP_COUNT}`}</Text>
+          <Text style={styles.pillText}>{`${step + 1} of ${stepCount}`}</Text>
         </View>
       ) : null}
     </View>
@@ -254,12 +344,13 @@ export default function WelcomeScreen({ navigation }: Props) {
         <StatusBar style="dark" />
         {header(false)}
         <ScrollView style={styles.flex} contentContainerStyle={styles.pageContent} showsVerticalScrollIndicator={false}>
-          {renderPage(
-            IMAGES[0],
-            'Welcome back',
-            `We found your family's lists backed up to your ${account}. Restore them?`,
-            false,
-          )}
+          {renderPage({
+            key: 'restore',
+            image: IMAGES[0],
+            title: 'Welcome back',
+            body: `We found your family's lists backed up to your ${account}. Restore them?`,
+            sparkle: false,
+          })}
         </ScrollView>
         <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
           <TouchableOpacity
@@ -316,14 +407,18 @@ export default function WelcomeScreen({ navigation }: Props) {
           onMomentumScrollEnd={onScrollEnd}
           style={styles.flex}
         >
-          {pages.map((page) => (
+          {pages.map((page, index) => (
             <ScrollView
               key={page.key}
               style={{ width }}
               contentContainerStyle={styles.pageContent}
               showsVerticalScrollIndicator={false}
+              onLayout={(e) => {
+                const h = e.nativeEvent.layout.height;
+                setPageHeight((prev) => (prev === h ? prev : h));
+              }}
             >
-              {renderPage(page.image, page.title, page.body, page.sparkle)}
+              {renderPage(page, index === step)}
             </ScrollView>
           ))}
         </ScrollView>
@@ -331,7 +426,7 @@ export default function WelcomeScreen({ navigation }: Props) {
 
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
         <View style={styles.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          {Array.from({ length: STEP_COUNT }, (_, i) => (
+          {Array.from({ length: stepCount }, (_, i) => (
             <View
               key={i}
               style={[styles.dot, i === step ? styles.dotActive : null, i === step ? styles.dotOn : styles.dotOff]}
@@ -389,6 +484,12 @@ const styles = StyleSheet.create({
   },
   pillText: { fontFamily: 'Nunito_700Bold', fontSize: 15, color: '#C2410C' },
   pageContent: { flexGrow: 1, paddingBottom: 8 },
+  animationCard: {
+    borderRadius: 24,
+    overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: '#E6DFD3',
+  },
   textBlock: { paddingHorizontal: 24, alignItems: 'center' },
   title: {
     fontFamily: 'Nunito_800ExtraBold',
