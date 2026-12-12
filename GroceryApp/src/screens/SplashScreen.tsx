@@ -19,8 +19,8 @@
  * App.tsx keeps it false until init and first-run account creation (device
  * identity + family membership + recovery phrase) have settled, so a
  * first-time user watches the motion piece for the entire account-creation
- * flow. Exit happens at the next scene boundary (each scene is ~2.5–4s) via
- * an oat fade, so a returning user leaves after scene 1.
+ * flow. Once canFinish is true, the logo scene is always reached before exit
+ * (an early jump after scenes 1–3 goes straight to scene 4), then an oat fade.
  *
  * Built with the RN Animated API (native driver for transforms/opacity) and
  * react-native-svg (JS driver for stroke-draw / motion-path props) — no
@@ -532,6 +532,8 @@ export default function SplashScreen({ onFinish, canFinish = true }: SplashScree
       }, LOGO_LOTTIE_START_MS);
       return play(
         Animated.parallel([
+          // Clear any scene-1/2 card or shield left by an early jump.
+          tm(v.flipOut, 1, 480, Easing.in(Easing.cubic)),
           Animated.stagger(50, [...v.pins, ...v.tags].map((p) => tm(p, 0, 480, Easing.in(Easing.cubic)))),
           at(100, tm(v.mapOut, 1, 620, Easing.in(Easing.quad))),
           // The logo plays itself; this just holds scene 4 until it has ended.
@@ -541,6 +543,8 @@ export default function SplashScreen({ onFinish, canFinish = true }: SplashScree
     }
     return play(
       Animated.parallel([
+        // Clear any scene-1/2 card or shield left by an early jump.
+        tm(v.flipOut, 1, 480, Easing.in(Easing.cubic)),
         Animated.stagger(50, [...v.pins, ...v.tags].map((p) => tm(p, 0, 480, Easing.in(Easing.cubic)))),
         at(100, tm(v.mapOut, 1, 620, Easing.in(Easing.quad))),
         at(380, sp(v.logo, 1, 4, 26)),
@@ -588,13 +592,13 @@ export default function SplashScreen({ onFinish, canFinish = true }: SplashScree
     while (aliveRef.current) {
       await scene1();
       if (!aliveRef.current) return;
-      if (shouldExit()) return fadeOutAndFinish();
+      if (shouldExit()) break;
       await scene2();
       if (!aliveRef.current) return;
-      if (shouldExit()) return fadeOutAndFinish();
+      if (shouldExit()) break;
       await scene3();
       if (!aliveRef.current) return;
-      if (shouldExit()) return fadeOutAndFinish();
+      if (shouldExit()) break;
       await scene4();
       if (!aliveRef.current) return;
       if (shouldExit()) return fadeOutAndFinish();
@@ -603,6 +607,11 @@ export default function SplashScreen({ onFinish, canFinish = true }: SplashScree
       if (!aliveRef.current) return;
       resetAll();
     }
+    // Exiting early: always show the logo once before the oat fade.
+    if (!aliveRef.current) return; // unmounted while the while-condition re-ran
+    await scene4();
+    if (!aliveRef.current) return;
+    return fadeOutAndFinish();
   };
 
   useEffect(() => {
