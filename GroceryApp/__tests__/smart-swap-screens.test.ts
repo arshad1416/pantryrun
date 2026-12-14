@@ -32,7 +32,7 @@ describe('out of stock (GroceryListScreen)', () => {
 
   it('lists suggestions with Keep, or says no backup was set with OK', () => {
     expect(screen).toContain('suggestFallbacks(current)');
-    expect(screen).toContain("{ text: 'Keep', style: 'cancel' as const }");
+    expect(screen).toContain("{ text: 'Keep', style: 'cancel' as const, onPress: wrapTrackedPress('list.swapDismiss'");
     expect(screen).toContain("[{ text: 'OK', style: 'cancel' }]");
     expect(screen).toContain('No backup was set for this item.');
   });
