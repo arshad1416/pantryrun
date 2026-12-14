@@ -21,6 +21,7 @@ import {
   isTesterBuild,
   subscribe,
 } from '../diagnostics/consent';
+import { fonts } from '../components/typography';
 import FeedbackSheet from './FeedbackSheet';
 
 export const FEEDBACK_BUTTON_SIZE = 48;
@@ -285,5 +286,5 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 6,
   },
-  icon: { color: '#fff', fontSize: 22, fontWeight: '700', lineHeight: 26 },
+  icon: { color: '#fff', fontSize: 22, fontFamily: fonts.bold, lineHeight: 26 },
 });

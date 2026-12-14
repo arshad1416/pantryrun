@@ -13,6 +13,7 @@ import {
   isTesterBuild,
   markTesterNoticeSeen,
 } from '../diagnostics/consent';
+import { fonts } from './typography';
 
 export default function DiagnosticsNotice() {
   const [visible, setVisible] = useState(false);
@@ -70,7 +71,7 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 8,
   },
-  title: { fontSize: 16, fontWeight: '700', color: '#1A1A1A', marginBottom: 6 },
+  title: { fontSize: 16, fontFamily: fonts.bold, color: '#1A1A1A', marginBottom: 6 },
   body: { fontSize: 13, lineHeight: 19, color: '#4B5563' },
   button: {
     alignSelf: 'flex-end',
@@ -80,5 +81,5 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 12,
   },
-  buttonText: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  buttonText: { color: '#fff', fontSize: 14, fontFamily: fonts.bold },
 });
