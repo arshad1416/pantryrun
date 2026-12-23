@@ -57,6 +57,7 @@ def shop_together():
     for phone in (a, b):  # joining already opened the list on the second one
         phone.shot("same-list", 2)
     a.tap("Add an item")
+    time.sleep(2)
 
     def add():
         a.type("oat milk")
@@ -79,6 +80,7 @@ def offline():
     """The second phone loses its connection, adds something, and comes back."""
     b.adb("shell", "cmd", "connectivity", "airplane-mode", "enable")
     b.tap("Add an item")
+    time.sleep(2)
     b.type("ice cream")
     b.enter()
     b.tap("Done adding")
@@ -109,7 +111,7 @@ def store_pictures():
         phone.clean_status_bar()
         phone.launch()
         phone.tap("Lists")
-    b.tap("All", timeout=2, optional=True)
+        phone.tap("This week", optional=True)
     b.shot("store-list", 2)
     a.shot("store-by-stop", 1)
     a.tap("Shop")

@@ -91,7 +91,10 @@ class Tour:
 
     def type(self, text):
         # Real key events, so onChangeText fires as it does for a person.
-        self.adb("shell", "input", "text", text.replace(" ", "%s").replace("'", "\\'"))
+        # A short pause after the first letter, as between any two a person types.
+        for part in (text[:1], text[1:]):
+            self.adb("shell", "input", "text", part.replace(" ", "%s").replace("'", "\\'"))
+            time.sleep(0.4)
 
     def enter(self):
         self.adb("shell", "input", "keyevent", "66")
@@ -99,10 +102,13 @@ class Tour:
     def reach(self, label, tries=8):
         """Scroll down until label is clearly above the tab bar."""
         _, h = self.d.window_size()
+        last = None
         for _ in range(tries):
             el = self.find(label, 0.8)
-            if el is not None and el.center()[1] < h * 0.8:
+            y = el.center()[1] if el is not None else None
+            if y is not None and (y < h * 0.8 or y == last):  # or the page ends here
                 return True
+            last = y
             self.scroll(0.3)
         return self.miss(f"reach {label}")
 

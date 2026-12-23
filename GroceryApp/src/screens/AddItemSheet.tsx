@@ -8,7 +8,7 @@
  * detail step (size, brand, aisle). Barcodes and pasted lists start here too.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -126,10 +126,12 @@ export default function AddItemSheet({
     setScanNote(null);
   }, [visible]);
 
-  const lines = useMemo(() => parseQuickAdd(text), [text]);
+  // The rows below can fall a moment behind, so they never hold up the typing.
+  const shownText = useDeferredValue(text);
+  const lines = useMemo(() => parseQuickAdd(shownText), [shownText]);
   const suggestions = useMemo(
-    () => suggestItems(text).filter((s) => !lines.some((l) => sameName(l.name, s.name))),
-    [text, lines],
+    () => suggestItems(shownText).filter((s) => !lines.some((l) => sameName(l.name, s.name))),
+    [shownText, lines],
   );
   const onList = useMemo(
     () =>

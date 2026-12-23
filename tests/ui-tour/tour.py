@@ -122,6 +122,12 @@ def tabs():
         t.enter()
         t.tap("Done adding")
         t.back()
+    t.tap("Cottage weekend")
+    for _ in range(3):
+        t.tap("not checked off", timeout=3, optional=True)
+        time.sleep(1.5)
+    t.shot("finished-list", 1)
+    t.back()
     t.shot("home", 1.5)
     # Shop and the next launches use the list touched last: make it the full one.
     t.tap("This week")

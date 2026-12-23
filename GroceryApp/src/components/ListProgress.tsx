@@ -56,7 +56,7 @@ export default function ListProgress({ checked, total, onPress }: ListProgressPr
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 24 },
-  track: { flex: 1, maxWidth: 160, height: 6, borderRadius: 3, overflow: 'hidden' },
+  track: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden' },
   fill: { height: 6, borderRadius: 3 },
   chevron: { marginLeft: -8 },
   label: { fontFamily: fonts.semibold, fontSize: 14 },
