@@ -27,9 +27,6 @@ export function useVoiceAssistantLink() {
   const performVoiceLink = useCallback(async () => {
     setLinkingVoice(true);
     try {
-      // What the assistant adds reaches this phone only while its lists sync.
-      const { connectToServer } = await import('../identity/serverConnection');
-      await connectToServer();
       const { linkVoiceAssistantWithCode } = await import('../voice/voiceLinkHandler');
       // Shared helper: appends the port only when the URL carries none.
       const result = await linkVoiceAssistantWithCode(voicePairingCode, getRelayHttpBaseUrl() ?? '');
@@ -37,7 +34,7 @@ export function useVoiceAssistantLink() {
         console.warn('[useVoiceAssistantLink:LinkVoice] link failed:', result.error);
         Alert.alert(
           "Couldn't link it",
-          "Check the code and try again." + SUPPORT_HINT,
+          "Check the code and your internet, then try again." + SUPPORT_HINT,
         );
         return;
       }
