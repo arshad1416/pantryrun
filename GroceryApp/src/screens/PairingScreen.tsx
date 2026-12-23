@@ -24,7 +24,7 @@ import type { ConnectionStatus, PairingCode, FamilyInviteToken } from '../types'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/deepLinks';
 
-import CameraScanner from '../components/CameraScanner';
+import InviteScanner from '../components/InviteScanner';
 import { fonts } from '../components/typography';
 
 // ─── Props ──────────────────────────────────────────────────────────────────
@@ -263,7 +263,7 @@ export default function PairingScreen({ navigation, route }: Props) {
         <PageCard>
           <View style={styles.status} accessibilityLiveRegion="polite">
             {connectionStatus === 'connecting' || joining ? (
-              <ActivityIndicator size="small" color={theme.primary} />
+              <ActivityIndicator size="small" color={theme.link} />
             ) : (
               <Ionicons
                 name={connectionStatus === 'error' ? 'alert-circle-outline' : 'checkmark-circle'}
@@ -278,19 +278,7 @@ export default function PairingScreen({ navigation, route }: Props) {
 
       <PageCard title="Scan their code">
         <PageText>On their phone, open PantryRun, go to Family and tap Show QR code. Then point this phone at it.</PageText>
-        {scannerActive ? (
-          <View style={styles.scanner}>
-            <CameraScanner
-              onScan={(token) => {
-                setScannerActive(false);
-                completeJoin(token);
-              }}
-              onCancel={() => setScannerActive(false)}
-            />
-          </View>
-        ) : (
-          <PageButton label="Scan QR code" icon="qr-code-outline" onPress={() => setScannerActive(true)} disabled={joining} />
-        )}
+        <PageButton label="Scan QR code" icon="qr-code-outline" onPress={() => setScannerActive(true)} disabled={joining} />
       </PageCard>
 
       <PageCard title="Or paste an invite">
@@ -350,6 +338,14 @@ export default function PairingScreen({ navigation, route }: Props) {
         </PageCard>
       ) : null}
     </ScrollView>
+      <InviteScanner
+        visible={scannerActive}
+        onScan={(token) => {
+          setScannerActive(false);
+          completeJoin(token);
+        }}
+        onCancel={() => setScannerActive(false)}
+      />
     </View>
   );
 }
@@ -358,7 +354,6 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   statusText: { flex: 1, fontFamily: fonts.semibold, fontSize: 16, lineHeight: 22 },
-  scanner: { height: 380, borderRadius: 16, overflow: 'hidden' },
   pasteInput: { minHeight: 88, maxHeight: 160, textAlignVertical: 'top' },
   advanced: { alignItems: 'center' },
 });

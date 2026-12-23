@@ -27,7 +27,7 @@ export default function GotItHeader({ count, isExpanded, onToggle }: GotItHeader
       accessibilityState={{ expanded: isExpanded }}
       accessibilityLabel={`In the cart, ${count} ${count === 1 ? 'item' : 'items'}`}
     >
-      <Ionicons name="cart" size={20} color={theme.primary} />
+      <Ionicons name="cart" size={20} color={theme.link} />
       <Text style={[styles.title, { color: theme.title }]}>In the cart</Text>
       <Text style={[styles.count, { color: theme.secondaryText }]}>{count}</Text>
       <Ionicons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={20} color={theme.secondaryText} />

@@ -30,7 +30,7 @@ import { type GroceryList, BUILT_IN_CATEGORIES } from '../types';
 import type { RootStackParamList } from '../navigation/deepLinks';
 import { useListBackup } from '../hooks/useListBackup';
 import { useFamilyInvite } from '../hooks/useFamilyInvite';
-import { useThemeStore, useActiveTheme } from '../state/useThemeStore';
+import { useActiveTheme } from '../state/useThemeStore';
 import SwipeableListCard from '../components/SwipeableListCard';
 import ContextMenu, { type MenuAnchor } from '../components/ContextMenu';
 import DeleteConfirmationModal from '../components/DeleteConfirmationModal';
@@ -50,6 +50,7 @@ import { formatItemMatches, searchLists } from '../utils/searchLists';
 import { themeColors } from '../components/groceryTheme';
 import { Ionicons } from '@expo/vector-icons';
 import { useGroceryStore } from '../state/useGroceryStore';
+import { Chip, PageButton, PageInput, PageText } from '../components/PageKit';
 import BarcodeScannerScreen from '../components/BarcodeScannerScreen';
 import { lookupProduct, submitNewProduct } from '../services/productLookup';
 import { fetchDealsForFSA, type FlippDealRow } from '../services/dealMatcher';
@@ -442,7 +443,7 @@ export default function HomeScreen({ navigation }: Props) {
       const fetched = await fetchDealsForFSA(fsa);
       setDeals(fetched);
     } catch (err) {
-      setDealsError(err instanceof Error ? err.message : 'Failed to load deals');
+      setDealsError("Couldn't load deals");
     } finally {
       setDealsLoading(false);
     }
@@ -661,7 +662,7 @@ export default function HomeScreen({ navigation }: Props) {
     if (!loaded || isLoading) {
       return (
         <View style={styles.loadingRow}>
-          <ActivityIndicator size="small" color={theme.primary} />
+          <ActivityIndicator size="small" color={theme.link} />
           <Text style={[styles.loadingText, { color: theme.secondaryText }]}>Loading lists...</Text>
         </View>
       );
@@ -670,8 +671,8 @@ export default function HomeScreen({ navigation }: Props) {
     if (loadError) {
       return (
         <View style={styles.emptyContainer}>
-          <Ionicons name="alert-circle-outline" size={48} color="#EF4444" />
-          <Text style={[styles.emptyTitle, { color: '#EF4444', marginTop: 12 }]}>Something went wrong</Text>
+          <Ionicons name="alert-circle-outline" size={48} color={theme.danger} />
+          <Text style={[styles.emptyTitle, { color: theme.danger, marginTop: 12 }]}>Something went wrong</Text>
           <Text style={[styles.emptySubtitle, { color: theme.secondaryText }]}>
             {loadError}
           </Text>
@@ -737,8 +738,8 @@ export default function HomeScreen({ navigation }: Props) {
           onPress={handleCreateList}
           activeOpacity={0.7}
         >
-          <Ionicons name="add-circle-outline" size={24} color={theme.primary} />
-          <Text style={[styles.createListText, { color: theme.primary }]}>New List</Text>
+          <Ionicons name="add-circle-outline" size={24} color={theme.link} />
+          <Text style={[styles.createListText, { color: theme.link }]}>New List</Text>
         </TouchableOpacity>
       </ScrollView>
     );
@@ -754,7 +755,7 @@ export default function HomeScreen({ navigation }: Props) {
           <Text style={[styles.title, { color: theme.text }]}>Local Deals</Text>
           {fsa && (
             <Text style={{ fontFamily: fonts.regular, fontSize: 13, color: theme.secondaryText, marginTop: 2 }}>
-              Weekly flyer offers near you (FSA: <Text style={{ color: theme.primary, fontFamily: fonts.bold }}>{fsa}</Text>)
+              Weekly flyer offers near you (FSA: <Text style={{ color: theme.link, fontFamily: fonts.bold }}>{fsa}</Text>)
             </Text>
           )}
         </View>
@@ -826,7 +827,7 @@ export default function HomeScreen({ navigation }: Props) {
         <View style={{ flex: 1 }}>
           {renderDealsHeader()}
           <View style={styles.loadingRow}>
-            <ActivityIndicator size="small" color={theme.primary} />
+            <ActivityIndicator size="small" color={theme.link} />
             <Text style={[styles.loadingText, { color: theme.secondaryText }]}>Fetching flyer deals...</Text>
           </View>
         </View>
@@ -863,8 +864,8 @@ export default function HomeScreen({ navigation }: Props) {
         <View style={{ flex: 1 }}>
           {renderDealsHeader()}
           <View style={styles.emptyContainer}>
-            <Ionicons name="alert-circle-outline" size={48} color="#EF4444" />
-            <Text style={[styles.emptyTitle, { color: '#EF4444', marginTop: 12 }]}>Failed to load deals</Text>
+            <Ionicons name="alert-circle-outline" size={48} color={theme.danger} />
+            <Text style={[styles.emptyTitle, { color: theme.danger, marginTop: 12 }]}>Couldn't load deals</Text>
             <Text style={[styles.emptySubtitle, { color: theme.secondaryText }]}>{dealsError}</Text>
             <TouchableOpacity style={[styles.createBtn, { backgroundColor: theme.primary }]} onPress={loadFlyerDeals}>
               <Text style={styles.createBtnText}>Retry</Text>
@@ -892,14 +893,14 @@ export default function HomeScreen({ navigation }: Props) {
               )}
               <View style={styles.dealInfo}>
                 <View style={styles.dealMerchantBadgeContainer}>
-                  <Text style={[styles.dealMerchantBadge, { backgroundColor: theme.primary + '1a', color: theme.primary }]}>
+                  <Text style={[styles.dealMerchantBadge, { backgroundColor: theme.primary + '1a', color: theme.link }]}>
                     {item.merchant}
                   </Text>
                 </View>
                 <Text style={[styles.dealName, { color: theme.text }]} numberOfLines={2}>
                   {item.name}
                 </Text>
-                <Text style={[styles.dealPrice, { color: theme.accent }]}>
+                <Text style={[styles.dealPrice, { color: theme.sale }]}>
                   {item.price}
                 </Text>
                 <Text style={{ fontFamily: fonts.regular, fontSize: 10, color: theme.secondaryText, marginTop: 4 }}>
@@ -943,8 +944,8 @@ export default function HomeScreen({ navigation }: Props) {
           {lookupLoading && (
             <View style={StyleSheet.absoluteFill}>
               <View style={[styles.loadingOverlay, { backgroundColor: 'rgba(0,0,0,0.7)' }]}>
-                <ActivityIndicator size="large" color={theme.primary} />
-                <Text style={{ color: '#fff', marginTop: 12, fontFamily: fonts.regular, fontSize: 16 }}>Looking up barcode...</Text>
+                <ActivityIndicator size="large" color={theme.link} />
+                <Text style={{ color: '#fff', marginTop: 12, fontFamily: fonts.regular, fontSize: 16 }}>Looking it up</Text>
               </View>
             </View>
           )}
@@ -986,7 +987,7 @@ export default function HomeScreen({ navigation }: Props) {
             >
               <Ionicons name="phone-portrait-outline" size={14} color={theme.secondaryText} />
               <Text style={[styles.syncText, { color: theme.secondaryText }]}>
-                Only on this phone · <Text style={{ color: theme.primary }}>Share or back up</Text>
+                Only on this phone · <Text style={{ color: theme.link }}>Share or back up</Text>
               </Text>
             </TouchableOpacity>
           ) : (
@@ -1197,7 +1198,7 @@ export default function HomeScreen({ navigation }: Props) {
                         style={[styles.listSelectOption, { borderBottomColor: theme.border }]}
                         onPress={() => handleListSelect(list.id)}
                       >
-                        <Ionicons name="list" size={20} color={theme.primary} style={{ marginRight: 10 }} />
+                        <Ionicons name="list" size={20} color={theme.link} style={{ marginRight: 10 }} />
                         <Text style={{ fontSize: 16, color: theme.text, fontFamily: fonts.semibold }}>
                           {list.name}
                         </Text>
@@ -1243,106 +1244,43 @@ export default function HomeScreen({ navigation }: Props) {
           <View style={styles.modalOverlay}>
             <TouchableWithoutFeedback>
               <View style={[styles.newProductDialog, { backgroundColor: theme.cardBg }]}>
-                <Text style={[styles.newProductTitle, { color: theme.text }]}>
-                  Product Not Found
-                </Text>
-                <Text style={{ fontFamily: fonts.regular, fontSize: 12, color: theme.secondaryText, textAlign: 'center', marginBottom: 16, paddingHorizontal: 20 }}>
-                  Barcode {scanResult?.barcode} is not in our system. Enter details manually to add and contribute it:
-                </Text>
-
-                <View style={{ gap: 12, paddingHorizontal: 20, marginBottom: 20 }}>
-                  <View>
-                    <Text style={{ fontSize: 12, fontFamily: fonts.semibold, color: theme.secondaryText, marginBottom: 4 }}>
-                      Item Name *
-                    </Text>
-                    <TextInput
-                      style={[styles.modalInput, { backgroundColor: theme.inputBg, color: theme.text }]}
-                      value={newProductName}
-                      onChangeText={setNewProductName}
-                      placeholder="e.g. Organic Skim Milk"
-                      placeholderTextColor={theme.secondaryText}
+                <Text style={[styles.newProductTitle, { color: theme.title }]}>What is it?</Text>
+                <PageText>
+                  That barcode isn’t in the product list yet. Name it and the next scan will know it, for everyone.
+                </PageText>
+                <PageInput
+                  value={newProductName}
+                  onChangeText={setNewProductName}
+                  placeholder="Oat milk"
+                  autoCapitalize="sentences"
+                  accessibilityLabel="Product name"
+                  autoFocus
+                />
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={styles.newProductAisles}
+                  contentContainerStyle={{ gap: 8 }}
+                >
+                  {BUILT_IN_CATEGORIES.map((cat) => (
+                    <Chip
+                      key={cat}
+                      label={cat.charAt(0).toUpperCase() + cat.slice(1)}
+                      active={newProductCategory === cat}
+                      onPress={() => setNewProductCategory(cat)}
                     />
-                  </View>
-
-                  <View style={{ flexDirection: 'row', gap: 10 }}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 12, fontFamily: fonts.semibold, color: theme.secondaryText, marginBottom: 4 }}>
-                        Qty
-                      </Text>
-                      <TextInput
-                        style={[styles.modalInput, { backgroundColor: theme.inputBg, color: theme.text, textAlign: 'center' }]}
-                        value={String(newProductQty)}
-                        onChangeText={(v) => setNewProductQty(parseInt(v.replace(/\D/g, '')) || 1)}
-                        keyboardType="number-pad"
-                      />
-                    </View>
-                    <View style={{ flex: 2 }}>
-                      <Text style={{ fontSize: 12, fontFamily: fonts.semibold, color: theme.secondaryText, marginBottom: 4 }}>
-                        Unit
-                      </Text>
-                      <TextInput
-                        style={[styles.modalInput, { backgroundColor: theme.inputBg, color: theme.text }]}
-                        value={newProductUnit}
-                        onChangeText={setNewProductUnit}
-                        placeholder="pcs"
-                        placeholderTextColor={theme.secondaryText}
-                      />
-                    </View>
-                  </View>
-
-                  <View>
-                    <Text style={{ fontSize: 12, fontFamily: fonts.semibold, color: theme.secondaryText, marginBottom: 4 }}>
-                      Category
-                    </Text>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 2 }}>
-                      {BUILT_IN_CATEGORIES.map((cat) => {
-                        const active = newProductCategory === cat;
-                        return (
-                          <TouchableOpacity
-                            key={cat}
-                            onPress={() => setNewProductCategory(cat)}
-                            style={[
-                              styles.categoryChip,
-                              {
-                                backgroundColor: active ? theme.primary : theme.inputBg,
-                              },
-                            ]}
-                          >
-                            <Text style={{ color: active ? '#fff' : theme.text, fontSize: 12, fontFamily: fontFor(active ? '600' : '400') }}>
-                              {cat}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </ScrollView>
-                  </View>
-                </View>
-
-                <View style={[styles.newProductButtonRow, { borderTopColor: theme.border }]}>
-                  <TouchableOpacity
-                    style={styles.newProductBtn}
-                    onPress={() => {
-                      setShowNewProductForm(false);
-                      setScanResult(null);
-                      setScanMode(false);
-                    }}
-                  >
-                    <Text style={{ color: theme.secondaryText, fontFamily: fonts.regular, fontSize: 16 }}>Cancel</Text>
-                  </TouchableOpacity>
-                  <View style={{ width: StyleSheet.hairlineWidth, backgroundColor: theme.border }} />
-                  <TouchableOpacity
-                    style={[styles.newProductBtn, { backgroundColor: theme.primary + '10' }]}
-                    onPress={() => {
-                      if (!newProductName.trim()) {
-                        Alert.alert('Required', 'Please enter a product name');
-                        return;
-                      }
-                      setShowListSelector(true);
-                    }}
-                  >
-                    <Text style={{ color: theme.primary, fontSize: 16, fontFamily: fonts.semibold }}>Next</Text>
-                  </TouchableOpacity>
-                </View>
+                  ))}
+                </ScrollView>
+                <PageButton label="Choose a list" onPress={() => setShowListSelector(true)} disabled={!newProductName.trim()} />
+                <PageButton
+                  label="Cancel"
+                  kind="link"
+                  onPress={() => {
+                    setShowNewProductForm(false);
+                    setScanResult(null);
+                    setScanMode(false);
+                  }}
+                />
               </View>
             </TouchableWithoutFeedback>
           </View>
@@ -1615,44 +1553,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 10,
   },
-  newProductDialog: {
-    width: '85%',
-    borderRadius: 20,
-    paddingVertical: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-    elevation: 15,
-  },
-  newProductTitle: {
-    fontSize: 20,
-    fontFamily: fonts.bold,
-    textAlign: 'center',
-    marginBottom: 6,
-  },
-  modalInput: {
-    height: 44,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    fontFamily: fonts.regular,
-    fontSize: 15,
-  },
+  newProductDialog: { width: '88%', borderRadius: 24, padding: 20 },
+  newProductTitle: { fontSize: 22, fontFamily: fonts.bold, marginBottom: 6 },
+  newProductAisles: { flexGrow: 0, marginBottom: 14 },
   categoryChip: {
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 14,
-  },
-  newProductButtonRow: {
-    flexDirection: 'row',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    marginTop: 10,
-  },
-  newProductBtn: {
-    flex: 1,
-    paddingVertical: 14,
-    justifyContent: 'center',
-    alignItems: 'center',
   },
   modalOverlay: {
     flex: 1,

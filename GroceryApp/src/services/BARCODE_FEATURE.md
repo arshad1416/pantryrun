@@ -32,7 +32,7 @@
 npx expo install expo-camera
 ```
 
-This is the same library already used dynamically in `CameraScanner.tsx`. Installing it makes the real camera available.
+This is the same library used by `ScannerView.tsx`. Installing it makes the real camera available.
 
 ### 2. Create a Turso database
 

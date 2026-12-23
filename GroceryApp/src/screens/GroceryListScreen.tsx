@@ -66,7 +66,6 @@ import EmptyList from '../components/EmptyList';
 import type { CatalogItem } from '../data/groceryCatalog';
 import { addListItem } from '../state/addListItem';
 import { catalogLine } from '../utils/quickAdd';
-import type { StoreTotal } from '../components/StoreTotalBar';
 import { themeColors } from '../components/groceryTheme';
 import { listRowPalette } from '../components/listRowTheme';
 import { useEntitlementStore } from '../config/entitlements';
@@ -111,6 +110,15 @@ type ToastUndoAction =
   | { kind: 'setChecked'; itemId: string; targetChecked: boolean }
   | { kind: 'restoreDeleted'; itemId: string }
   | { kind: 'deleteImported'; itemIds: string[] };
+
+interface StoreTotal {
+  storeId: string;
+  storeName: string;
+  /** Cost of the items this store covers */
+  total: number;
+  coveredCount: number;
+  totalCount: number;
+}
 
 export default function GroceryListScreen({ route, navigation }: Props) {
   const { listId, initialTab } = route.params;
@@ -996,8 +1004,8 @@ export default function GroceryListScreen({ route, navigation }: Props) {
   if (isLoading) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: theme.bg }]}>
-        <ActivityIndicator size="large" color={theme.primary} />
-        <Text style={[styles.loadingText, { color: theme.secondaryText }]}>Loading items...</Text>
+        <ActivityIndicator size="large" color={theme.link} />
+        <Text style={[styles.loadingText, { color: theme.secondaryText }]}>Opening your list</Text>
       </View>
     );
   }
@@ -1005,13 +1013,13 @@ export default function GroceryListScreen({ route, navigation }: Props) {
   if (error) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: theme.bg }]}>
-        <Ionicons name="alert-circle-outline" size={48} color="#EF4444" />
-        <Text style={styles.errorText}>{error}</Text>
+        <Ionicons name="alert-circle-outline" size={48} color={theme.danger} />
+        <Text style={[styles.errorText, { color: theme.text }]}>{friendlyError(error, "Couldn't open this list. Try again.")}</Text>
         <TouchableOpacity
           style={[styles.retryButton, { backgroundColor: theme.primary }]}
           onPress={() => loadItems(listId)}
         >
-          <Text style={styles.retryText}>Retry</Text>
+          <Text style={styles.retryText}>Try again</Text>
         </TouchableOpacity>
       </View>
     );
@@ -1084,7 +1092,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
     if (fsaDealsLoading) {
       return (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={theme.primary} />
+          <ActivityIndicator size="large" color={theme.link} />
           <Text style={[styles.loadingText, { color: theme.secondaryText, marginTop: 12 }]}>
             Matching flyer deals...
           </Text>
@@ -1117,11 +1125,11 @@ export default function GroceryListScreen({ route, navigation }: Props) {
     if (fsaDealsError) {
       return (
         <View style={styles.emptyContainer}>
-          <Ionicons name="alert-circle-outline" size={48} color="#EF4444" />
-          <Text style={[styles.emptyTitle, { color: '#EF4444', marginTop: 12 }]}>Failed to load deals</Text>
+          <Ionicons name="alert-circle-outline" size={48} color={theme.danger} />
+          <Text style={[styles.emptyTitle, { color: theme.danger, marginTop: 12 }]}>Couldn't load deals</Text>
           <Text style={[styles.emptySubtitle, { color: theme.secondaryText }]}>{fsaDealsError}</Text>
           <TouchableOpacity style={[styles.createBtn, { backgroundColor: theme.primary }]} onPress={loadFsaDeals}>
-            <Text style={styles.createBtnText}>Retry</Text>
+            <Text style={styles.createBtnText}>Try again</Text>
           </TouchableOpacity>
         </View>
       );
@@ -1152,7 +1160,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
         <View style={{ paddingHorizontal: 20, paddingVertical: 12 }}>
           <Text style={{ fontFamily: fonts.regular, fontSize: 13, color: theme.secondaryText }}>
-            Matched flyer deals for your shopping list items (FSA: <Text style={{ color: theme.primary, fontFamily: fonts.bold }}>{fsa}</Text>)
+            Matched flyer deals for your shopping list items (FSA: <Text style={{ color: theme.link, fontFamily: fonts.bold }}>{fsa}</Text>)
           </Text>
           {!isPlus && (
             <TouchableOpacity
@@ -1201,13 +1209,13 @@ export default function GroceryListScreen({ route, navigation }: Props) {
                       </View>
                     )}
                     <View style={{ flex: 1, marginLeft: 10 }}>
-                      <Text style={[styles.matchedDealMerchant, { color: theme.primary }]}>
+                      <Text style={[styles.matchedDealMerchant, { color: theme.link }]}>
                         {deal.merchant}
                       </Text>
                       <Text style={[styles.matchedDealName, { color: theme.text }]} numberOfLines={2}>
                         {deal.itemName}
                       </Text>
-                      <Text style={[styles.matchedDealPrice, { color: theme.accent }]}>
+                      <Text style={[styles.matchedDealPrice, { color: theme.sale }]}>
                         {deal.price}
                       </Text>
                       {deal.validTo && (
@@ -1688,7 +1696,6 @@ const styles = StyleSheet.create({
   errorText: {
     fontFamily: fonts.regular,
     fontSize: 16,
-    color: '#EF4444',
     marginTop: 12,
     marginBottom: 16,
     textAlign: 'center',

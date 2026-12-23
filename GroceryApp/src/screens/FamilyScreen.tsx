@@ -156,7 +156,7 @@ export default function FamilyScreen({ navigation }: Props) {
         {/* ── Who's in (mockup s5: one card of member rows) ── */}
         <View style={card} accessibilityLabel="Who's in">
           {inFamily === null ? (
-            <ActivityIndicator color={theme.primary} style={{ paddingVertical: 16 }} />
+            <ActivityIndicator color={theme.link} style={{ paddingVertical: 16 }} />
           ) : !inFamily ? (
             <Text style={[...body, styles.cardPad]}>This phone is not in a family yet. Add someone below or join one.</Text>
           ) : (
@@ -204,7 +204,7 @@ export default function FamilyScreen({ navigation }: Props) {
                       {sub ? (
                         <View style={styles.row}>
                           {!isSelf && m.nameIsSet !== false ? (
-                            <Ionicons name="checkmark-circle" size={18} color={theme.primary} style={{ marginRight: 4 }} />
+                            <Ionicons name="checkmark-circle" size={18} color={theme.link} style={{ marginRight: 4 }} />
                           ) : null}
                           <Text style={[styles.memberSub, { color: theme.secondaryText }]} numberOfLines={1}>
                             {sub}
@@ -237,7 +237,7 @@ export default function FamilyScreen({ navigation }: Props) {
                     accessibilityRole="button"
                     accessibilityLabel="Edit your name"
                   >
-                    <Text style={[styles.linkText, { color: theme.primary }]}>Edit</Text>
+                    <Text style={[styles.linkText, { color: theme.link }]}>Edit</Text>
                   </TouchableOpacity>
                 </View>
               ) : (
@@ -278,7 +278,7 @@ export default function FamilyScreen({ navigation }: Props) {
         {/* ── Add someone ── */}
         <View style={[...card, styles.cardPad]}>
           <View style={[styles.row, { marginBottom: 14 }]}>
-            <Ionicons name="person-add" size={28} color={theme.primary} style={{ marginRight: 12 }} />
+            <Ionicons name="person-add" size={28} color={theme.link} style={{ marginRight: 12 }} />
             <Text style={[...cardTitle, { marginBottom: 0 }]}>Add someone</Text>
           </View>
 
@@ -299,7 +299,7 @@ export default function FamilyScreen({ navigation }: Props) {
                 accessibilityRole="button"
                 accessibilityLabel="Hide family QR code"
               >
-                <Text style={[styles.btnText, { color: theme.primary }]}>Hide</Text>
+                <Text style={[styles.btnText, { color: theme.link }]}>Hide</Text>
               </TouchableOpacity>
             </View>
           ) : (
@@ -317,7 +317,7 @@ export default function FamilyScreen({ navigation }: Props) {
                 <Text style={styles.addBtnText}>{'Show QR code\n(in person)'}</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.addBtn, { backgroundColor: theme.coral }]}
+                style={[styles.addBtn, { backgroundColor: theme.btnBg }]}
                 onPress={async () => {
                   if (invite.hasInvite) {
                     await invite.shareInviteLink();
@@ -329,8 +329,8 @@ export default function FamilyScreen({ navigation }: Props) {
                 accessibilityRole="button"
                 accessibilityLabel="Send invite link"
               >
-                <Ionicons name="share-social-outline" size={28} color="#fff" />
-                <Text style={styles.addBtnText}>{'Send invite\nlink'}</Text>
+                <Ionicons name="share-social-outline" size={28} color={theme.btnText} />
+                <Text style={[styles.addBtnText, { color: theme.btnText }]}>{'Send invite\nlink'}</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -350,7 +350,7 @@ export default function FamilyScreen({ navigation }: Props) {
               accessibilityRole="button"
               accessibilityLabel="Join a family (scan QR or paste invite)"
             >
-              <Text style={[styles.linkText, { color: theme.primary }]}>Join a family</Text>
+              <Text style={[styles.linkText, { color: theme.link }]}>Join a family</Text>
             </TouchableOpacity>
             <InfoButton helpKey="joinFamily" />
             {invite.hasInvite ? (
@@ -359,7 +359,7 @@ export default function FamilyScreen({ navigation }: Props) {
                 onPress={() => void invite.generateInvite()}
                 accessibilityRole="button"
               >
-                <Text style={[styles.linkText, { color: theme.primary }]}>Make a new invite</Text>
+                <Text style={[styles.linkText, { color: theme.link }]}>Make a new invite</Text>
               </TouchableOpacity>
             ) : null}
           </View>
@@ -442,7 +442,7 @@ export default function FamilyScreen({ navigation }: Props) {
         <View style={[...card, styles.cardPad]}>
           <View style={styles.row}>
             <View style={styles.shieldIcon}>
-              <MaterialCommunityIcons name="shield-lock-outline" size={40} color={theme.primary} />
+              <MaterialCommunityIcons name="shield-lock-outline" size={40} color={theme.link} />
             </View>
             <View style={styles.flex}>
               <View style={styles.row}>
@@ -483,7 +483,7 @@ export default function FamilyScreen({ navigation }: Props) {
               onPress={() => navigation.navigate('Recovery', { mode: 'show' })}
               accessibilityRole="button"
             >
-              <Text style={account ? [styles.linkText, { color: theme.primary }] : styles.btnText}>
+              <Text style={account ? [styles.linkText, { color: theme.link }] : styles.btnText}>
                 {account ? 'Show recovery words' : 'Save recovery words'}
               </Text>
             </TouchableOpacity>

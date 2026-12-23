@@ -77,7 +77,7 @@ export function buttonColors(
     case 'primary':
       return { backgroundColor: theme.primary, color: theme.onPrimary };
     case 'destructive':
-      return { backgroundColor: theme.danger, color: '#FFFFFF' };
+      return { backgroundColor: theme.dangerFill, color: '#FFFFFF' };
     default:
       return { backgroundColor: theme.btnBg, color: theme.btnText };
   }

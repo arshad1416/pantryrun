@@ -39,7 +39,7 @@ export default function AddBar({ onPress, onVoicePress }: AddBarProps) {
         accessibilityRole="button"
         accessibilityLabel="Add an item"
       >
-        <Ionicons name="add-circle" size={24} color={theme.primary} />
+        <Ionicons name="add-circle" size={24} color={theme.link} />
         <Text style={[styles.placeholder, { color: theme.secondaryText }]}>Add an item…</Text>
       </Pressable>
       <TouchableOpacity

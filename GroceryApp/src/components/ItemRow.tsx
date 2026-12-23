@@ -299,7 +299,7 @@ const ItemRow = memo(function ItemRow({
             styles.swipeBackdrop,
             styles.swipeBackdropRight,
             {
-              backgroundColor: theme.danger,
+              backgroundColor: theme.dangerFill,
               opacity: translateX.interpolate({
                 inputRange: [-28, -8, 0],
                 outputRange: [1, 0, 0],

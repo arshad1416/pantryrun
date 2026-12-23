@@ -576,7 +576,7 @@ export default function SettingsScreen({ navigation }: Props) {
   if (!loaded || !settings) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: theme.bg }]}>
-        <ActivityIndicator size="large" color={theme.primary} />
+        <ActivityIndicator size="large" color={theme.link} />
         <Text style={[styles.loadingText, { color: theme.secondaryText }]}>Loading settings...</Text>
       </View>
     );
@@ -612,7 +612,7 @@ export default function SettingsScreen({ navigation }: Props) {
 
       {/* ── Everyday options: one grouped card of rows ─────────────────── */}
       <View style={[styles.groupCard, { backgroundColor: theme.cardBg }]} accessibilityLabel="Everyday">
-        <ListRow icon={<Feather name="bell" size={22} color={theme.primary} />} label="Notifications" info="notifications" theme={theme}>
+        <ListRow icon={<Feather name="bell" size={22} color={theme.link} />} label="Notifications" info="notifications" theme={theme}>
           <Switch
             value={notificationStatus === 'granted'}
             onValueChange={(on) => {
@@ -634,7 +634,7 @@ export default function SettingsScreen({ navigation }: Props) {
             accessibilityLabel="Notifications"
           />
         </ListRow>
-        <ListRow icon={<Feather name="moon" size={22} color={theme.primary} />} label="Appearance" info="appearance" theme={theme}>
+        <ListRow icon={<Feather name="moon" size={22} color={theme.link} />} label="Appearance" info="appearance" theme={theme}>
           <MiniSegmented
             options={[
               { label: 'Light', value: 'light' },
@@ -646,7 +646,7 @@ export default function SettingsScreen({ navigation }: Props) {
             theme={theme}
           />
         </ListRow>
-        <ListRow icon={<Feather name="tag" size={22} color={theme.primary} />} label="Learn favourite brands" info="brandLearning" theme={theme}>
+        <ListRow icon={<Feather name="tag" size={22} color={theme.link} />} label="Learn favourite brands" info="brandLearning" theme={theme}>
           <Switch
             value={isPlus && settings.brandLearningEnabled !== false}
             onValueChange={(v) => {
@@ -661,7 +661,7 @@ export default function SettingsScreen({ navigation }: Props) {
             accessibilityLabel="Learn favourite brands"
           />
         </ListRow>
-        <ListRow icon={<Feather name="map-pin" size={22} color={theme.primary} />} label="Flyer deals near me" info="flipp" theme={theme}>
+        <ListRow icon={<Feather name="map-pin" size={22} color={theme.link} />} label="Flyer deals near me" info="flipp" theme={theme}>
           <Switch
             value={settings.flyerScanEnabled ?? false}
             onValueChange={(v) => handleUpdate({ flyerScanEnabled: v })}
@@ -671,7 +671,7 @@ export default function SettingsScreen({ navigation }: Props) {
           />
         </ListRow>
         <ListRow
-          icon={<Feather name="mail" size={22} color={theme.primary} />}
+          icon={<Feather name="mail" size={22} color={theme.link} />}
           label={`Postal area ${(((settings as any).flippFsa as string | undefined) ?? '').toUpperCase()}`.trim()}
           info="fsa"
           theme={theme}
@@ -727,7 +727,7 @@ export default function SettingsScreen({ navigation }: Props) {
       <Text style={[styles.groupLabel, { color: theme.secondaryText }]}>Privacy</Text>
       <View style={[styles.groupCard, { backgroundColor: theme.cardBg }]}>
         <ListRow
-          icon={<MaterialCommunityIcons name="chart-box-outline" size={24} color={theme.primary} />}
+          icon={<MaterialCommunityIcons name="chart-box-outline" size={24} color={theme.link} />}
           label="Share feedback & diagnostics"
           theme={theme}
         >
@@ -746,7 +746,7 @@ export default function SettingsScreen({ navigation }: Props) {
           you choose to send. Never item names or list contents.
         </Text>
         <ListRow
-          icon={<MaterialCommunityIcons name="shield-check-outline" size={24} color={theme.primary} />}
+          icon={<MaterialCommunityIcons name="shield-check-outline" size={24} color={theme.link} />}
           label="Privacy & your data"
           info="privacy"
           theme={theme}
@@ -766,7 +766,7 @@ export default function SettingsScreen({ navigation }: Props) {
         accessibilityLabel="Advanced: backup, prices, server"
         testID="settings-advanced-toggle"
       >
-        <Feather name="settings" size={22} color={theme.primary} />
+        <Feather name="settings" size={22} color={theme.link} />
         <Text style={[styles.rowLabel, { color: theme.text, flex: 1 }]} numberOfLines={1}>
           Advanced <Text style={[styles.advancedHint, { color: theme.secondaryText }]}>(backup, prices, server)</Text>
         </Text>

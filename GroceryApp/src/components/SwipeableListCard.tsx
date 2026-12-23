@@ -244,7 +244,7 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   deletePanel: {
-    backgroundColor: '#EF4444',
+    backgroundColor: '#DC2626',
     justifyContent: 'center',
     alignItems: 'center',
     borderRadius: 12,

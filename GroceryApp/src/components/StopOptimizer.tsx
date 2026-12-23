@@ -143,7 +143,7 @@ export default function StopOptimizer({
         <View style={styles.driveRow}>
           <View style={styles.flex}>
             <Text style={cardTitle}>How far will you drive?</Text>
-            <Text style={[styles.radius, { color: theme.primary }]}>{options.radiusKm} km</Text>
+            <Text style={[styles.radius, { color: theme.link }]}>{options.radiusKm} km</Text>
           </View>
           <RadiusMap
             fraction={

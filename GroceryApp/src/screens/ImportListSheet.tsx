@@ -141,17 +141,19 @@ export default function ImportListSheet({ visible, listId, onClose, onImported }
         style={[styles.container, { backgroundColor: theme.bg }]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={[styles.header, { backgroundColor: theme.headerBg, borderBottomColor: theme.border }]}>
-          <Text style={[styles.title, { color: theme.text }]}>Import from Google Keep</Text>
-          <TouchableOpacity onPress={handleClose} disabled={importing}>
-            <Text style={[styles.closeText, { color: theme.primary }]}>Cancel</Text>
+        <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
+          <Text style={[styles.title, { color: theme.title }]} accessibilityRole="header">
+            Paste a list
+          </Text>
+          <TouchableOpacity style={styles.close} onPress={handleClose} disabled={importing} accessibilityRole="button">
+            <Text style={[styles.closeText, { color: theme.link }]}>Cancel</Text>
           </TouchableOpacity>
         </View>
 
         <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
           <Text style={[styles.hint, { color: theme.secondaryText }]}>
-            In Keep, open the list, tap ⋮ → Send → Copy to clipboard, then paste below. Store
-            headings like "Costco:" are kept as a note on the items under them.
+            In Google Keep, open the list, tap ⋮, Send, then Copy to clipboard. Any list with one item per line works.
+            A store heading like "Costco:" becomes a note on the items under it.
           </Text>
 
           <TextInput
@@ -159,29 +161,35 @@ export default function ImportListSheet({ visible, listId, onClose, onImported }
             value={text}
             onChangeText={setText}
             placeholder={'Groceries\n☐ green grapes\n☐ 2L milk (lactose free)\nCostco:\n☐ paper towels'}
-            placeholderTextColor={activeTheme === 'dark' ? '#64748B' : '#94A3B8'}
+            placeholderTextColor={theme.secondaryText}
             multiline
             autoCorrect={false}
             autoCapitalize="none"
             textAlignVertical="top"
-            accessibilityLabel="Pasted Google Keep list"
+            accessibilityLabel="Your list"
           />
 
           <View style={[styles.toggleRow, { borderColor: theme.border }]}>
-            <Text style={[styles.toggleLabel, { color: theme.text }]}>Include items ticked in Keep</Text>
-            <Switch value={includeChecked} onValueChange={setIncludeChecked} />
+            <Text style={[styles.toggleLabel, { color: theme.text }]}>Include ticked items</Text>
+            <Switch
+              value={includeChecked}
+              onValueChange={setIncludeChecked}
+              trackColor={{ false: theme.border, true: theme.primary }}
+              thumbColor="#fff"
+              accessibilityLabel="Include ticked items"
+            />
           </View>
 
           {text.trim().length > 0 && (
-            <View style={[styles.preview, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
+            <View style={[styles.preview, { backgroundColor: theme.cardBg }]}>
               <Text style={[styles.previewTitle, { color: theme.text }]}>
                 {count === 0 ? 'Nothing to add' : `${count} item${count === 1 ? '' : 's'} to add`}
                 {result.title ? ` from "${result.title}"` : ''}
               </Text>
               {conflictCount > 0 && (
                 <Text style={[styles.warning, { color: theme.unassignedText }]}>
-                  ⚠ {conflictCount} item{conflictCount === 1 ? ' is a different variant' : 's are different variants'} of
-                  another line or of something on your list. They'll be added separately — check they're what you meant.
+                  {conflictCount === 1 ? '1 item is' : `${conflictCount} items are`} close to something else here or on your list, and will be
+                  added separately.
                 </Text>
               )}
               {result.items.map((item, idx) => (
@@ -198,19 +206,19 @@ export default function ImportListSheet({ visible, listId, onClose, onImported }
                   ) : null}
                   {item.checked ? (
                     <Text style={[styles.previewNote, { color: theme.secondaryText }]}>
-                      Ticked in Keep — added as already checked
+                      Added as already checked
                     </Text>
                   ) : null}
                   {item.variantConflicts?.length ? (
                     <Text style={[styles.previewNote, { color: theme.unassignedText }]} numberOfLines={2}>
-                      ⚠ Different variant of: {item.variantConflicts.join(', ')}
+                      Close to: {item.variantConflicts.join(', ')}
                     </Text>
                   ) : null}
                 </View>
               ))}
               {tickedLines.length > 0 ? (
                 <Text style={[styles.skipped, { color: theme.secondaryText }]}>
-                  Ticked in Keep, not added: {tickedLines.join(', ')}. Turn on "Include items ticked in Keep" to add
+                  Ticked, so not added: {tickedLines.join(', ')}. Turn on "Include ticked items" to add
                   {tickedLines.length === 1 ? ' it' : ' them'} as already checked.
                 </Text>
               ) : null}
@@ -231,7 +239,7 @@ export default function ImportListSheet({ visible, listId, onClose, onImported }
             <ActivityIndicator color="#fff" />
           ) : (
             <Text style={styles.importBtnText}>
-              {count === 0 ? 'Import' : `Import ${count} item${count === 1 ? '' : 's'}`}
+              {count === 0 ? 'Add items' : `Add ${count} item${count === 1 ? '' : 's'}`}
             </Text>
           )}
         </TouchableOpacity>
@@ -242,27 +250,21 @@ export default function ImportListSheet({ visible, listId, onClose, onImported }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 50,
-    paddingBottom: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  title: { fontSize: 18, fontFamily: fonts.bold},
-  closeText: { fontSize: 16, fontFamily: fonts.semibold},
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 20, paddingRight: 8 },
+  title: { fontSize: 26, lineHeight: 34, fontFamily: fonts.extrabold, letterSpacing: -0.3 },
+  close: { minHeight: 48, paddingHorizontal: 12, justifyContent: 'center' },
+  closeText: { fontSize: 17, fontFamily: fonts.bold },
   scroll: { flex: 1 },
-  scrollContent: { padding: 12, paddingBottom: 24 },
-  hint: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, marginBottom: 10 },
+  scrollContent: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 24 },
+  hint: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 23, marginBottom: 14 },
   input: {
     minHeight: 160,
-    borderRadius: 10,
-    borderWidth: 1,
-    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    padding: 14,
     fontFamily: fonts.regular,
-    fontSize: 15,
+    fontSize: 16,
+    lineHeight: 24,
   },
   toggleRow: {
     flexDirection: 'row',
@@ -271,21 +273,15 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     marginTop: 4,
   },
-  toggleLabel: { fontFamily: fonts.regular, fontSize: 14 },
-  preview: { borderRadius: 12, borderWidth: 1, padding: 12, marginTop: 8 },
-  previewTitle: { fontSize: 14, fontFamily: fonts.bold, marginBottom: 6 },
-  previewRow: { paddingVertical: 6, borderTopWidth: StyleSheet.hairlineWidth },
-  previewName: { fontFamily: fonts.regular, fontSize: 14 },
-  previewNote: { fontFamily: fonts.regular, fontSize: 12, marginTop: 1 },
-  skipped: { fontFamily: fonts.regular, fontSize: 12, marginTop: 8 },
-  warning: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, marginBottom: 6 },
-  importBtn: {
-    margin: 12,
-    borderRadius: 10,
-    height: 48,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
+  toggleLabel: { fontFamily: fonts.semibold, fontSize: 16 },
+  preview: { borderRadius: 20, padding: 16, marginTop: 8 },
+  previewTitle: { fontSize: 18, fontFamily: fonts.bold, marginBottom: 6 },
+  previewRow: { paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  previewName: { fontFamily: fonts.semibold, fontSize: 16 },
+  previewNote: { fontFamily: fonts.regular, fontSize: 14, marginTop: 1 },
+  skipped: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, marginTop: 8 },
+  warning: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, marginBottom: 6 },
+  importBtn: { marginHorizontal: 20, marginTop: 12, minHeight: 56, borderRadius: 28, justifyContent: 'center', alignItems: 'center' },
   importBtnDisabled: { opacity: 0.5 },
-  importBtnText: { color: '#fff', fontSize: 16, fontFamily: fonts.bold},
+  importBtnText: { color: '#fff', fontSize: 18, fontFamily: fonts.bold},
 });

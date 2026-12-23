@@ -29,7 +29,7 @@ export default function CategoryHeader({ category, count, subtotal }: CategoryHe
       <Text style={[styles.categoryTitle, { color: theme.title }]}>{name}</Text>
       <View style={styles.trailing}>
         {subtotal !== undefined && (
-          <Text style={[styles.subtotal, { color: theme.primary }]}>
+          <Text style={[styles.subtotal, { color: theme.link }]}>
             Subtotal: ${subtotal.toFixed(2)}
           </Text>
         )}

@@ -36,7 +36,7 @@ export default function PlusFreeSheet({ visible, onClose }: PlusFreeSheetProps) 
             </View>
             {PLUS_EARLY_ACCESS_FEATURES.map((feature) => (
               <View key={feature.title} style={styles.feature}>
-                <Ionicons name="checkmark-circle" size={22} color={theme.primary} />
+                <Ionicons name="checkmark-circle" size={22} color={theme.link} />
                 <View style={styles.featureText}>
                   <Text style={[styles.featureTitle, { color: theme.text }]}>{feature.title}</Text>
                   <Text style={[styles.featureBody, { color: theme.secondaryText }]}>{feature.body}</Text>

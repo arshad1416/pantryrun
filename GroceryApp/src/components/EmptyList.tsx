@@ -35,7 +35,7 @@ export default function EmptyList({ onAdd }: { onAdd: (item: CatalogItem) => voi
             <Text style={[styles.name, { color: theme.text }]} numberOfLines={1} adjustsFontSizeToFit>
               {item.name}
             </Text>
-            <Ionicons name="add-circle" size={24} color={theme.primary} />
+            <Ionicons name="add-circle" size={24} color={theme.link} />
           </TouchableOpacity>
         ))}
       </View>

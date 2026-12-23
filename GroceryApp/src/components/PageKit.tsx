@@ -107,6 +107,25 @@ export function PageButton({ label, onPress, kind = 'primary', icon, disabled, b
   );
 }
 
+/** A small choice in a row or grid of choices. */
+export function Chip({ label, active, onPress, hint }: { label: string; active: boolean; onPress: () => void; hint?: string }) {
+  const theme = usePageTheme();
+  return (
+    <TouchableOpacity
+      style={[styles.chip, { backgroundColor: active ? theme.primary : theme.inputBg }]}
+      onPress={onPress}
+      hitSlop={{ top: 4, bottom: 4 }}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      accessibilityHint={hint}
+    >
+      <Text style={[styles.chipText, { color: active ? theme.onPrimary : theme.text }, active && { fontFamily: fonts.bold }]}>
+        {label}
+      </Text>
+    </TouchableOpacity>
+  );
+}
+
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingLeft: 8, paddingRight: 20, paddingTop: 8, paddingBottom: 8 },
   back: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
@@ -138,5 +157,7 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.5 },
   buttonText: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 23, textAlign: 'center', flexShrink: 1 },
   link: { minHeight: 48, paddingHorizontal: 0, marginBottom: 0 },
+  chip: { minHeight: 40, borderRadius: 20, paddingHorizontal: 16, justifyContent: 'center' },
+  chipText: { fontFamily: fonts.semibold, fontSize: 15 },
   linkText: { fontSize: 16, textDecorationLine: 'underline' },
 });

@@ -169,7 +169,7 @@ function PurchasePaywall({ visible, onClose }: PlusPaywallProps) {
 
             {isPlus ? (
               <>
-                <Text style={[styles.active, { color: theme.primary }]}>
+                <Text style={[styles.active, { color: theme.link }]}>
                   ✨ Plus is active for your family.
                 </Text>
                 <TouchableOpacity
@@ -233,16 +233,16 @@ function PurchasePaywall({ visible, onClose }: PlusPaywallProps) {
             ))}
 
             <TouchableOpacity onPress={openManageSubscriptions} accessibilityRole="link">
-              <Text style={[styles.link, { color: theme.primary }]}>Manage subscription</Text>
+              <Text style={[styles.link, { color: theme.link }]}>Manage subscription</Text>
             </TouchableOpacity>
 
             <View style={styles.legalRow}>
               <TouchableOpacity onPress={() => openLink(TERMS_OF_USE_URL)} accessibilityRole="link">
-                <Text style={[styles.link, { color: theme.primary }]}>Terms of Use</Text>
+                <Text style={[styles.link, { color: theme.link }]}>Terms of Use</Text>
               </TouchableOpacity>
               <Text style={[styles.legalSep, { color: theme.secondaryText }]}>·</Text>
               <TouchableOpacity onPress={() => openLink(PRIVACY_POLICY_URL)} accessibilityRole="link">
-                <Text style={[styles.link, { color: theme.primary }]}>Privacy Policy</Text>
+                <Text style={[styles.link, { color: theme.link }]}>Privacy Policy</Text>
               </TouchableOpacity>
             </View>
 

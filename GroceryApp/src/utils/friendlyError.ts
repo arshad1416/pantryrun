@@ -15,7 +15,7 @@ export function friendlyError(err: unknown, fallback = 'Something went wrong. Pl
   }
   // Auth / enrollment
   if (msg.includes('401') || msg.includes('unauthorized') || msg.includes('token')) {
-    return 'Your sync connection needs to be set up again (Settings → Pair a device).';
+    return 'Sharing needs to be set up again. Open Family and tap Join a family.';
   }
   if (msg.includes('already been used')) {
     return 'That invite has already been used. Ask for a fresh one.';

@@ -25,7 +25,7 @@ import {
   getStoredRecoveryPhrase,
   RecoveryOverwriteError,
 } from '../identity/recovery';
-import { setupMasterKey, getMasterKey } from '../crypto/index';
+import { getMasterKey } from '../crypto/index';
 import { afterFamilyKeyRecovered, rejoinAfterRecovery, restoreOutcomeCopy } from '../identity/postRecovery';
 import { confirmKeyReplacement } from './confirmKeyReplacement';
 import { updateSettings } from '../config/settings';
@@ -235,7 +235,7 @@ export default function RecoveryScreen({ navigation, route }: Props) {
   if (loading) {
     return (
       <View style={[styles.container, styles.loading, { backgroundColor: theme.bg }]}>
-        <ActivityIndicator size="large" color={theme.primary} />
+        <ActivityIndicator size="large" color={theme.link} />
       </View>
     );
   }

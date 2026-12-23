@@ -184,7 +184,7 @@ export default function AddItemDetail({
                     accessibilityRole="button"
                     accessibilityLabel="More"
                   >
-                    <Feather name="plus" size={22} color={theme.primary} />
+                    <Feather name="plus" size={22} color={theme.link} />
                   </TouchableOpacity>
                 </View>
               </View>
@@ -252,9 +252,9 @@ export default function AddItemDetail({
           accessibilityLabel={`Aisle ${aisleLabel(draft.category)}, change`}
           accessibilityState={{ expanded: aisleOpen }}
         >
-          <MaterialCommunityIcons name="bottle-soda-outline" size={24} color={theme.primary} />
+          <MaterialCommunityIcons name="bottle-soda-outline" size={24} color={theme.link} />
           <Text style={[styles.aisleText, { color: theme.text }]}>{aisleLabel(draft.category)}</Text>
-          <Feather name={aisleOpen ? 'chevron-up' : 'edit-2'} size={20} color={theme.primary} />
+          <Feather name={aisleOpen ? 'chevron-up' : 'edit-2'} size={20} color={theme.link} />
         </TouchableOpacity>
         {aisleOpen && (
           <View style={styles.aisleChips}>
@@ -284,7 +284,7 @@ export default function AddItemDetail({
         {hint && (
           <View style={[styles.hint, { backgroundColor: isDark ? '#3A2420' : '#FDE3DD' }]} accessibilityRole="text">
             <Ionicons name="pricetag-outline" size={22} color={theme.coral} />
-            <Text style={[styles.hintText, { color: isDark ? theme.coral : '#B3402A' }]}>{formatPriceHint(hint)}</Text>
+            <Text style={[styles.hintText, { color: theme.sale }]}>{formatPriceHint(hint)}</Text>
           </View>
         )}
       </ScrollView>

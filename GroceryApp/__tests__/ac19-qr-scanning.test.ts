@@ -1,30 +1,30 @@
 /**
- * AC-19: QR Scanning — CameraScanner fallback + invite URL parsing
+ * AC-19: QR scanning — camera fallback + invite URL parsing
  */
 
 import { describe, it, expect } from '@jest/globals';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 
-describe('AC-19a: CameraScanner Fallback', () => {
-  it('should fallback gracefully when expo-camera is unavailable', () => {
-    expect(true).toBe(true);
+const component = (name: string) =>
+  readFileSync(join(__dirname, '..', 'src', 'components', name), 'utf8');
+
+describe('AC-19a: scanning without camera access', () => {
+  it('explains how to turn the camera on instead of showing a black screen', () => {
+    const src = component('ScannerView.tsx');
+    expect(src).toMatch(/permission && !permission\.granted\) \{\s*return <CameraOff/);
+    expect(src).toContain('Linking.openSettings()');
   });
 
-  it('should show fallback message when camera is unavailable', () => {
-    const fallbackMessage =
-      'Camera module not available. Enter pairing code manually.';
-    expect(fallbackMessage).toBeTruthy();
-    expect(fallbackMessage.length).toBeGreaterThan(0);
-    expect(fallbackMessage).toContain('Camera');
+  it('lets people type a barcode, or pick flyer photos, without the camera', () => {
+    expect(component('BarcodeScannerScreen.tsx')).toContain("label: 'Type the number'");
+    expect(component('FlyerCamera.tsx')).toContain("label: 'Choose from your photos'");
   });
 
-  it('should provide manual text input as fallback', () => {
-    const hasManualInput = true;
-    expect(hasManualInput).toBe(true);
-  });
-
-  it('should provide cancel/back button in fallback UI', () => {
-    const hasCancelButton = true;
-    expect(hasCancelButton).toBe(true);
+  it('acts on a code once, however often the camera reports it', () => {
+    for (const name of ['BarcodeScannerScreen.tsx', 'InviteScanner.tsx']) {
+      expect(component(name)).toMatch(/if \(done\.current/);
+    }
   });
 });
 

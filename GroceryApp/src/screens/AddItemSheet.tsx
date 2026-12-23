@@ -284,7 +284,7 @@ export default function AddItemSheet({
           <Ionicons
             name={already ? 'checkmark-circle' : 'add-circle-outline'}
             size={30}
-            color={theme.primary}
+            color={theme.link}
           />
         </TouchableOpacity>
       </View>
@@ -327,7 +327,7 @@ export default function AddItemSheet({
                 accessibilityRole="button"
                 accessibilityLabel="Done adding"
               >
-                <Text style={[styles.doneText, { color: theme.primary }]}>Done</Text>
+                <Text style={[styles.doneText, { color: theme.link }]}>Done</Text>
               </TouchableOpacity>
             </View>
 
@@ -365,14 +365,14 @@ export default function AddItemSheet({
             <View style={styles.status} accessibilityLiveRegion="polite">
               {lookingUp ? (
                 <>
-                  <ActivityIndicator size="small" color={theme.primary} />
+                  <ActivityIndicator size="small" color={theme.link} />
                   <Text style={[styles.statusText, { color: theme.secondaryText }]}>Looking up that barcode…</Text>
                 </>
               ) : scanNote ? (
                 <Text style={[styles.statusText, { color: theme.secondaryText }]}>{scanNote}</Text>
               ) : added ? (
                 <>
-                  <Ionicons name="checkmark-circle" size={18} color={theme.primary} />
+                  <Ionicons name="checkmark-circle" size={18} color={theme.link} />
                   <Text style={[styles.statusText, { color: theme.text }]} numberOfLines={1}>
                     Added {added.label}
                   </Text>
@@ -382,7 +382,7 @@ export default function AddItemSheet({
                     accessibilityRole="button"
                     accessibilityLabel={`Undo adding ${added.label}`}
                   >
-                    <Text style={[styles.undo, { color: theme.primary }]}>Undo</Text>
+                    <Text style={[styles.undo, { color: theme.link }]}>Undo</Text>
                   </TouchableOpacity>
                 </>
               ) : (
@@ -411,7 +411,7 @@ export default function AddItemSheet({
                       onPress={openScanner}
                       accessibilityRole="button"
                     >
-                      <Ionicons name="barcode-outline" size={20} color={theme.primary} />
+                      <Ionicons name="barcode-outline" size={20} color={theme.link} />
                       <Text style={[styles.toolText, { color: theme.text }]}>Scan barcode</Text>
                     </TouchableOpacity>
                     {onImportList && (
@@ -421,7 +421,7 @@ export default function AddItemSheet({
                         accessibilityRole="button"
                         accessibilityHint="Paste a list from Google Keep or a message"
                       >
-                        <Ionicons name="clipboard-outline" size={20} color={theme.primary} />
+                        <Ionicons name="clipboard-outline" size={20} color={theme.link} />
                         <Text style={[styles.toolText, { color: theme.text }]}>Paste a list</Text>
                       </TouchableOpacity>
                     )}

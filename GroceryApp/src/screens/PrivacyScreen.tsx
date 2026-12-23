@@ -97,7 +97,7 @@ function ToggleRow({ label, description, value, onValueChange, theme }: ToggleRo
       <Switch
         value={value}
         onValueChange={onValueChange}
-        trackColor={{ false: theme.border, true: '#10B981' }}
+        trackColor={{ false: theme.border, true: theme.primary }}
         thumbColor={value ? '#fff' : '#f4f3f4'}
       />
     </View>
@@ -197,7 +197,7 @@ export default function PrivacyScreen({ navigation }: Props) {
       {/* ── Header ──────────────────────────────────────────────────── */}
       <View style={styles.headerBar}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Text style={[styles.backText, { color: theme.primary }]}>← Back</Text>
+          <Text style={[styles.backText, { color: theme.link }]}>← Back</Text>
         </TouchableOpacity>
         <Text style={[styles.title, { color: theme.text }]}>Privacy</Text>
       </View>
