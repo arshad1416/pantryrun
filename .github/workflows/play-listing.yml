@@ -32,5 +32,5 @@ jobs:
       - run: pip install --quiet google-auth requests
       - run: python GroceryApp/scripts/play_listing.py "$MODE"
         env:
-          MODE: ${{ inputs.mode || 'show' }}
+          MODE: ${{ inputs.mode || 'apply' }}
           PLAY_KEY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
