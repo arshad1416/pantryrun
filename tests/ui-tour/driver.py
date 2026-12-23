@@ -112,7 +112,8 @@ class Tour:
 
     def scroll(self, frac=0.5):
         w, h = self.d.window_size()
-        self.d.swipe(w / 2, h * 0.75, w / 2, h * (0.75 - frac), 0.25)
+        start = 0.75 if frac > 0 else 0.3
+        self.d.swipe(w / 2, h * start, w / 2, h * (start - frac), 0.25)
 
     def swipe_left(self, label):
         el = self.find(label)
@@ -150,6 +151,7 @@ class Tour:
         t.join()
 
     def launch(self):
+        self.adb("shell", "cmd", "statusbar", "collapse")
         self.d.app_start(PKG)
 
     def stop(self):

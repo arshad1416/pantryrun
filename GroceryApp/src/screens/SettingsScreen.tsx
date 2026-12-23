@@ -729,6 +729,7 @@ export default function SettingsScreen({ navigation }: Props) {
           icon={<MaterialCommunityIcons name="chart-box-outline" size={24} color={theme.link} />}
           label="Share feedback & diagnostics"
           theme={theme}
+          last
         >
           <Switch
             value={diagnosticsConsentOn}
@@ -740,7 +741,7 @@ export default function SettingsScreen({ navigation }: Props) {
             accessibilityLabel="Share feedback & diagnostics"
           />
         </ListRow>
-        <Text style={[styles.note, { color: theme.secondaryText }]}>
+        <Text style={[styles.note, styles.rowNote, { color: theme.secondaryText, borderBottomColor: theme.divider }]}>
           Sends crash reports, screen and button-use diagnostics, and any feedback
           you choose to send. Never item names or list contents.
         </Text>
@@ -1251,6 +1252,8 @@ const styles = StyleSheet.create({
     height: 40,
   },
   note: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, marginBottom: 8 },
+  // The line under a row's note, where the row's own line would be.
+  rowNote: { marginBottom: 0, paddingBottom: 14, borderBottomWidth: StyleSheet.hairlineWidth * 2 },
   sectionTitleRow: { marginBottom: 8, minHeight: 32 },
   serverFields: { marginTop: 14 },
   brands: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },

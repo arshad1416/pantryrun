@@ -81,6 +81,12 @@ export const GROCERY_CATALOG: CatalogItem[] = [
   c('Mushrooms', 'produce', 227, 'g', '🍄', ['mushroom']),
   c('Corn', 'produce', 4, 'pcs', '🌽', ['corn on the cob', 'sweet corn']),
   c('Zucchini', 'produce', 2, 'pcs', '🥒', []),
+  c('Eggplant', 'produce', 1, 'pcs', '🍆', []),
+  c('Squash', 'produce', 1, 'pcs', '🎃', ['butternut squash', 'acorn squash', 'pumpkin']),
+  c('Asparagus', 'produce', 1, 'bunch', '🌱', []),
+  c('Green Beans', 'produce', 1, 'lb', '🌱', ['peas', 'snap peas', 'snow peas']),
+  c('Beets', 'produce', 2, 'lb', '🥔', ['beet', 'radishes', 'radish', 'turnip', 'turnips']),
+  c('Arugula', 'produce', 1, 'pack', '🥬', []),
   c('Fresh Herbs', 'produce', 1, 'bunch', '🌿', ['herbs', 'basil', 'parsley', 'cilantro', 'dill', 'mint', 'rosemary', 'thyme']),
 
   // ─── Dairy & eggs ──────────────────────────────────────────────────────
@@ -91,6 +97,8 @@ export const GROCERY_CATALOG: CatalogItem[] = [
   c('Butter', 'dairy', 454, 'g', '🧈', ['salted butter', 'unsalted butter'], ["Lactantia", "President's Choice", "Gay Lea", "No Name", "PC Organics", "Stirling"]),
   c('Cheese', 'dairy', 400, 'g', '🧀', ['cheddar', 'mozzarella', 'marble cheese', 'shredded cheese', 'cheese slices', 'parmesan', 'feta'], ["Saputo", "No Name", "Armstrong", "Kraft", "Balderson", "Cracker Barrel", "Black Diamond", "PC Black Label", "President's Choice"]),
   c('Cream Cheese', 'dairy', 250, 'g', '🧀', [], ['Philadelphia', 'Black Diamond', ...HOUSE]),
+  c('Paneer', 'dairy', 400, 'g', '🧀', ['halloumi']),
+  c('Ghee', 'dairy', 400, 'g', '🧈', []),
   c('Yogurt', 'dairy', 650, 'g', '🥣', ['yoghurt', 'greek yogurt'], ['Oikos', 'Liberté', 'Astro', 'Activia', 'iÖGO', 'Danone', 'Olympic', ...HOUSE]),
 
   // ─── Meat & seafood ────────────────────────────────────────────────────
@@ -102,6 +110,8 @@ export const GROCERY_CATALOG: CatalogItem[] = [
   c('Steak', 'meat', 500, 'g', '🥩', ['beef steak', 'striploin', 'ribeye', 'sirloin', 'beef']),
   c('Pork Chops', 'meat', 1, 'kg', '🥩', ['pork chop', 'pork', 'pork loin', 'pork tenderloin']),
   c('Ground Turkey', 'meat', 454, 'g', '🍗', ['turkey']),
+  c('Burgers', 'meat', 1, 'box', '🍔', ['burger', 'hamburgers', 'burger patties', 'veggie burgers'], ['Schneiders', 'Beyond Meat', ...HOUSE]),
+  c('Ribs', 'meat', 1, 'kg', '🍖', ['back ribs', 'short ribs']),
   c('Bacon', 'meat', 375, 'g', '🥓', [], ["President's Choice", "Schneiders", "Maple Leaf", "No Name", "Maple Lodge Farms", "Hormel", "Lafleur", "Mitchell's Gourmet Foods"]),
   c('Ham', 'meat', 175, 'g', '🥓', ['sliced ham', 'deli ham', 'deli meat', 'cold cuts'], ['Maple Leaf', 'Schneiders', 'Olymel', 'Piller\'s']),
   c('Sausages', 'meat', 500, 'g', '🌭', ['sausage', 'italian sausage', 'breakfast sausage'], ['Schneiders', 'Maple Leaf', 'Piller\'s', "Johnsonville"]),
@@ -124,6 +134,7 @@ export const GROCERY_CATALOG: CatalogItem[] = [
   c('Frozen Pizza', 'frozen', 1, 'box', '🍕', ['pizza'], ["Delissio", "Dr. Oetker", 'McCain', ...HOUSE]),
   c('Ice Cream', 'frozen', 1.5, 'L', '🍨', ['gelato'], ["Chapman's", 'Breyers', 'Häagen-Dazs', 'Kawartha Dairy', 'Nestlé', ...HOUSE]),
   c('Frozen Vegetables', 'frozen', 750, 'g', '🥦', ['frozen veggies', 'frozen peas', 'frozen corn', 'mixed vegetables'], ['Green Giant', 'McCain', ...HOUSE]),
+  c('Ice', 'frozen', 1, 'bag', '🧊', ['ice cubes', 'bag of ice']),
   c('Frozen Fruit', 'frozen', 600, 'g', '🍓', ['frozen berries', 'frozen strawberries', 'frozen mango'], ['Europe\'s Best', ...HOUSE]),
   c('French Fries', 'frozen', 1, 'kg', '🍟', ['fries', 'frozen fries'], ['McCain', 'Cavendish', ...HOUSE]),
   c('Frozen Waffles', 'frozen', 1, 'box', '🧇', ['waffles', 'waffle'], ['Eggo', ...HOUSE]),
@@ -160,6 +171,12 @@ export const GROCERY_CATALOG: CatalogItem[] = [
   c('Chips', 'pantry', 1, 'bag', '🥔', ['potato chips', 'tortilla chips'], ["Lay's", 'Ruffles', 'Doritos', 'Old Dutch', 'Miss Vickie\'s', ...HOUSE]),
   c('Cookies', 'pantry', 1, 'pack', '🍪', ['cookie', 'biscuits'], ['Christie', 'Dare', 'Oreo', 'Chips Ahoy!', ...HOUSE]),
   c('Chocolate', 'pantry', 1, 'pcs', '🍫', ['chocolate bar', 'candy'], ['Cadbury', 'Lindt', "Hershey's", 'Nestlé', 'Ferrero']),
+  c('Marshmallows', 'pantry', 1, 'bag', '🍡', ['marshmallow'], ['Jet-Puffed', ...HOUSE]),
+  c('Dried Fruit', 'pantry', 1, 'bag', '🍇', ['raisins', 'dates', 'dried cranberries']),
+  c('Gum', 'pantry', 1, 'pack', '🍬', ['chewing gum']),
+  c('Dip', 'pantry', 1, 'pack', '🥣', ['salsa', 'hummus', 'guacamole', 'tzatziki'], ['Tostitos', 'Fontaine Santé', ...HOUSE]),
+  c('Quinoa', 'pantry', 1, 'bag', '🌾', ['couscous']),
+  c('Baking Supplies', 'pantry', 1, 'pcs', '🧁', ['baking powder', 'baking soda', 'yeast', 'vanilla', 'vanilla extract', 'corn starch'], ['Magic', "Fleischmann's", 'Club House', ...HOUSE]),
   c('Popcorn', 'pantry', 1, 'box', '🍿', [], ['Orville Redenbacher\'s', 'Act II', ...HOUSE]),
   c('Nuts', 'pantry', 1, 'bag', '🥜', ['almonds', 'cashews', 'peanuts', 'walnuts', 'mixed nuts'], ['Planters', 'Kirkland Signature', ...HOUSE]),
   c('Coconut Milk', 'pantry', 1, 'can', '🥥', [], ['Thai Kitchen', 'Aroy-D', ...HOUSE]),
@@ -194,6 +211,9 @@ export const GROCERY_CATALOG: CatalogItem[] = [
   c('Diapers', 'other', 1, 'box', '👶', ['diaper', 'baby wipes', 'wipes', 'pull-ups'], ['Pampers', 'Huggies', 'Kirkland Signature', ...HOUSE]),
   c('Pet Food', 'other', 1, 'bag', '🐾', ['dog food', 'cat food', 'kibble', 'cat litter', 'dog treats'], ['Purina', 'Pedigree', 'Iams', 'Blue Buffalo', 'Royal Canin']),
   c('Vitamins', 'other', 1, 'bottle', '💊', ['vitamin', 'supplements', 'medicine', 'pain reliever', 'tylenol', 'advil'], ['Jamieson', 'Centrum', 'Webber Naturals', 'Life Brand']),
+  c('Birthday Candles', 'other', 1, 'pack', '🎂', ['candles', 'candle']),
+  c('Sponges', 'other', 1, 'pack', '🧽', ['sponge', 'scrubbers'], ['Scotch-Brite', ...HOUSE]),
+  c('Light Bulbs', 'other', 1, 'pack', '💡', ['light bulb', 'bulbs']),
   c('Batteries', 'other', 1, 'pack', '🔋', ['battery'], ['Duracell', 'Energizer', ...HOUSE]),
 ];
 

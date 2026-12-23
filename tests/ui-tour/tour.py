@@ -216,6 +216,7 @@ def looks():
     t.shot("dark-list", 5)
     editor("dark-")
     other_ways_to_add("dark-")
+    t.launch()
     t.tap("Shop")
     t.shot("dark-shop", 3)
     t.scroll(); t.shot("dark-shop-2")
