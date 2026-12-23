@@ -13,11 +13,14 @@ import {
   isTesterBuild,
   markTesterNoticeSeen,
 } from '../diagnostics/consent';
+import { useActiveTheme } from '../state/useThemeStore';
+import { themeColors } from './groceryTheme';
 import { fonts } from './typography';
 
 export default function DiagnosticsNotice() {
   const [visible, setVisible] = useState(false);
   const insets = useSafeAreaInsets();
+  const theme = themeColors[useActiveTheme()];
 
   useEffect(() => {
     setVisible(isTesterBuild() && !hasSeenTesterNotice());
@@ -32,16 +35,16 @@ export default function DiagnosticsNotice() {
 
   return (
     <View style={[styles.overlay, { paddingBottom: insets.bottom + 16 }]} pointerEvents="box-none">
-      <View style={styles.card} accessibilityRole="alert">
-        <Text style={styles.title}>Tester build</Text>
-        <Text style={styles.body}>
+      <View style={[styles.card, { backgroundColor: theme.cardBg }]} accessibilityRole="alert">
+        <Text style={[styles.title, { color: theme.title }]}>Tester build</Text>
+        <Text style={[styles.body, { color: theme.secondaryText }]}>
           PantryRun shares crash reports and usage diagnostics (screen names,
           button IDs, timings, app version) to help fix problems. Your list
           contents and item names are never sent. You can turn this off in
           Settings → Privacy.
         </Text>
         <TouchableOpacity
-          style={styles.button}
+          style={[styles.button, { backgroundColor: theme.primary }]}
           onPress={dismiss}
           accessibilityRole="button"
           accessibilityLabel="Dismiss tester diagnostics notice"
@@ -62,7 +65,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   card: {
-    backgroundColor: '#FFFFFF',
     borderRadius: 18,
     padding: 16,
     shadowColor: '#000',
@@ -71,15 +73,15 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 8,
   },
-  title: { fontSize: 16, fontFamily: fonts.bold, color: '#1A1A1A', marginBottom: 6 },
-  body: { fontSize: 13, lineHeight: 19, color: '#4B5563' },
+  title: { fontSize: 17, fontFamily: fonts.bold, marginBottom: 6 },
+  body: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20 },
   button: {
     alignSelf: 'flex-end',
     marginTop: 12,
-    backgroundColor: '#10B981',
-    paddingHorizontal: 18,
-    paddingVertical: 8,
-    borderRadius: 12,
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+    borderRadius: 22,
   },
-  buttonText: { color: '#fff', fontSize: 14, fontFamily: fonts.bold },
+  buttonText: { color: '#fff', fontSize: 16, fontFamily: fonts.bold },
 });

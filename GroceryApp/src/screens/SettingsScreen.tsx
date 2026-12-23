@@ -1257,6 +1257,7 @@ export default function SettingsScreen({ navigation }: Props) {
                         syncManager.disconnect();
                         await leaveFamily();
                         await clearRelayCredentials();
+                        await updateSettings({ listBackupRequested: undefined });
                         // A family this device left must not be restorable
                         // onto a new phone from the account backup.
                         let backupCleared = true;

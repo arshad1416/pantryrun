@@ -31,13 +31,13 @@ import { useActiveTheme } from '../state/useThemeStore';
 import { useFamilyStore } from '../state/useFamilyStore';
 import { useListStore } from '../state/useListStore';
 import { themeColors } from '../components/groceryTheme';
+import { useListBackup } from '../hooks/useListBackup';
 import { useFamilyInvite } from '../hooks/useFamilyInvite';
 import { useVoiceAssistantLink, VOICE_ASSISTANT_LINKING_ENABLED } from '../hooks/useVoiceAssistantLink';
 import { getFamilyId } from '../identity/family';
 import { resolveFamilyView } from '../identity/familyMembersModel';
 import type { FamilyMember } from '../types';
-import type { KeyBackupStatus } from '../identity/keyBackup';
-import { isFamilyKeyBackedUp } from '../navigation/shouldShowWelcome';
+import { howToGetListsBack } from '../identity/listBackupStatus';
 import { fonts } from '../components/typography';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Family'>;
@@ -61,37 +61,15 @@ export default function FamilyScreen({ navigation }: Props) {
   const [savingName, setSavingName] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
 
-  // Automatic backup of the family key to the phone's Apple / Google account.
-  const [backup, setBackup] = useState<KeyBackupStatus | null>(null);
-  useEffect(() => {
-    let alive = true;
-    let unsubscribe: (() => void) | undefined;
-    const refresh = async () => {
-      try {
-        const { getKeyBackupStatus } = await import('../identity/keyBackup');
-        const status = await getKeyBackupStatus();
-        if (alive) setBackup(status);
-      } catch {
-        if (alive) setBackup(null);
-      }
-    };
-    refresh();
-    import('../identity/keyBackup')
-      .then(({ onKeyBackupStatusChange }) => {
-        if (alive) unsubscribe = onKeyBackupStatusChange(refresh);
-      })
-      .catch(() => {});
-    const unsubscribeFocus = navigation.addListener('focus', refresh);
-    return () => {
-      alive = false;
-      unsubscribe?.();
-      unsubscribeFocus();
-    };
-  }, [navigation]);
-  const backedUp =
-    !!backup &&
-    backup.available &&
-    isFamilyKeyBackedUp({ backupEnabled: backup.enabled, savedAt: backup.savedAt });
+  // Whether these lists would come back on a new phone.
+  const backup = useListBackup();
+  const refreshBackup = backup.refresh;
+  useEffect(
+    () => navigation.addListener('focus', () => void refreshBackup().catch(() => {})),
+    [navigation, refreshBackup],
+  );
+  const listsBackedUp = backup.status?.lists === 'on';
+  const account = backup.status?.account ?? null;
 
   const invite = useFamilyInvite();
   const voice = useVoiceAssistantLink();
@@ -468,57 +446,47 @@ export default function FamilyScreen({ navigation }: Props) {
             </View>
             <View style={styles.flex}>
               <View style={styles.row}>
-                <Text
-                  style={[...cardTitle, { marginBottom: 0, fontSize: 18, flexShrink: 1 }]}
-                  numberOfLines={2}
-                >
+                <Text style={[...cardTitle, { marginBottom: 0, fontSize: 18, flexShrink: 1 }]} numberOfLines={2}>
                   Keep your lists safe
                 </Text>
                 <InfoButton
-                  helpKey={
-                    backedUp
-                      ? backup?.provider === 'google'
-                        ? 'keyBackupGoogle'
-                        : 'keyBackupApple'
-                      : 'recoveryWords'
-                  }
+                  helpKey={account === 'Google account' ? 'keyBackupGoogle' : account ? 'keyBackupApple' : 'recoveryWords'}
                 />
               </View>
-              {backedUp ? (
-                <Text style={[styles.backedUp, { color: theme.text }]} accessibilityRole="text">
-                  {`Backed up to your ${backup?.provider === 'google' ? 'Google account' : 'Apple account'} ✓`}
-                </Text>
-              ) : (
-                <Text style={[styles.memberSub, { color: theme.secondaryText, fontSize: 14, lineHeight: 19 }]}>
-                  Back up your family and lists with recovery words, so you can always get back in.
-                </Text>
-              )}
-            </View>
-            {!backedUp ? (
-              <TouchableOpacity
-                style={[styles.smallBtn, { backgroundColor: theme.primary }]}
-                onPress={() => navigation.navigate('Recovery', { mode: 'show' })}
-                accessibilityRole="button"
-                accessibilityLabel="Save recovery words"
-              >
-                <Text style={[styles.smallBtnText, { textAlign: 'center', fontSize: 15 }]}>{'Save\nrecovery words'}</Text>
-              </TouchableOpacity>
-            ) : null}
-          </View>
-          {backedUp ? (
-            <>
-              <Text style={[...body, { marginTop: 8, marginBottom: 0 }]}>
-                {`On a new phone, sign in to the same ${backup?.provider === 'google' ? 'Google account' : 'Apple account'} and PantryRun will offer to bring your lists back.`}
+              <Text style={[styles.backedUp, { color: listsBackedUp ? theme.title : theme.secondaryText }]}>
+                {listsBackedUp
+                  ? 'Your lists are backed up'
+                  : backup.status?.lists === 'pending'
+                    ? "Will back up when you're online"
+                    : 'Only on this phone'}
               </Text>
-              <TouchableOpacity
-                style={styles.linkBtn}
-                onPress={() => navigation.navigate('Recovery', { mode: 'show' })}
-                accessibilityRole="button"
-                accessibilityLabel="Show recovery words"
-              >
-                <Text style={[styles.linkText, { color: theme.primary }]}>Show recovery words</Text>
-              </TouchableOpacity>
-            </>
+            </View>
+          </View>
+          <Text style={[...body, { marginTop: 10, marginBottom: 8 }]}>
+            {listsBackedUp
+              ? howToGetListsBack(account)
+              : 'If this phone is lost, your lists go with it. Back them up and you can bring them back on a new one. They are locked before they leave your phone, so only you and your family can read them.'}
+          </Text>
+          {!listsBackedUp ? (
+            <TouchableOpacity
+              style={[...primaryBtn, backup.busy && styles.btnDisabled]}
+              onPress={() => void backup.turnOn()}
+              disabled={backup.busy || !backup.status}
+              accessibilityRole="button"
+            >
+              <Text style={styles.btnText}>{backup.busy ? 'One moment…' : 'Back up my lists'}</Text>
+            </TouchableOpacity>
+          ) : null}
+          {listsBackedUp ? (
+            <TouchableOpacity
+              style={account ? styles.linkBtn : primaryBtn}
+              onPress={() => navigation.navigate('Recovery', { mode: 'show' })}
+              accessibilityRole="button"
+            >
+              <Text style={account ? [styles.linkText, { color: theme.primary }] : styles.btnText}>
+                {account ? 'Show recovery words' : 'Save recovery words'}
+              </Text>
+            </TouchableOpacity>
           ) : null}
         </View>
       </ScrollView>

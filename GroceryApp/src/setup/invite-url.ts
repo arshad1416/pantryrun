@@ -50,3 +50,31 @@ export function parseInviteUrl(data: string): string | null {
   }
   return null;
 }
+
+/** The link that opens the app on an invite (also the QR payload). */
+export function inviteUrl(token: string): string {
+  return `${PANTRYRUN_INVITE_URL_PREFIX}${encodeURIComponent(token)}`;
+}
+
+/** Find an invite anywhere in pasted text, e.g. the whole shared message. */
+export function findInvite(text: string): string | null {
+  const link = text.match(/(?:groc{1,2}eryapp|pantryrun|https):\/\/\S*invite\?token=\S+/);
+  return parseInviteUrl(link ? link[0] : text);
+}
+
+export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.shiftlogichq.pantryrun';
+
+/**
+ * What the share sheet sends. Messaging apps don't make pantryrun:// links
+ * tappable, so the message also works pasted whole into Join a family.
+ */
+export function inviteMessage(url: string): string {
+  return [
+    'Join my family on PantryRun so we can share grocery lists.',
+    `1. Get the app: ${PLAY_STORE_URL}`,
+    '2. Copy this whole message.',
+    '3. In PantryRun, go to Family, tap Join a family and paste it.',
+    "I'll give you our 12 family words to unlock the lists.",
+    url,
+  ].join('\n\n');
+}

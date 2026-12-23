@@ -25,16 +25,18 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useListStore } from '../state/useListStore';
 import { useFamilyStore } from '../state/useFamilyStore';
 import { syncManager } from '../sync/sync-manager';
-import { useSyncStore, syncIndicatorStatus } from '../state/useSyncStore';
+import { LOCAL_ONLY_LABEL, useSyncStore, syncIndicatorStatus } from '../state/useSyncStore';
 import { type GroceryList, BUILT_IN_CATEGORIES } from '../types';
 import type { RootStackParamList } from '../navigation/deepLinks';
-import { useShareInvite } from '../hooks/useShareInvite';
+import { useListBackup } from '../hooks/useListBackup';
+import { useFamilyInvite } from '../hooks/useFamilyInvite';
 import { useThemeStore, useActiveTheme } from '../state/useThemeStore';
 import SwipeableListCard from '../components/SwipeableListCard';
 import ContextMenu, { type MenuAnchor } from '../components/ContextMenu';
 import DeleteConfirmationModal from '../components/DeleteConfirmationModal';
 import UndoToast from '../components/UndoToast';
 import GlassCard from '../components/GlassCard';
+import NoticeCard from '../components/NoticeCard';
 import SearchBar from '../components/SearchBar';
 import { pickShopList } from '../navigation/pickShopList';
 import {
@@ -52,7 +54,7 @@ import { useGroceryStore } from '../state/useGroceryStore';
 import BarcodeScannerScreen from '../components/BarcodeScannerScreen';
 import { lookupProduct, submitNewProduct } from '../services/productLookup';
 import { fetchDealsForFSA, type FlippDealRow } from '../services/dealMatcher';
-import { getSettings, isFamilyKeyBackupEnabled } from '../config/settings';
+import { getSettings, isFamilyKeyBackupEnabled, updateSettings } from '../config/settings';
 import { ensureBarcodeLookupConsent } from '../services/barcodeConsent';
 import { createSubmitGate } from '../utils/itemEditDraft';
 import { isTursoReady } from '../services/tursoClient';
@@ -113,7 +115,6 @@ export default function HomeScreen({ navigation }: Props) {
     anchor?: MenuAnchor;
   }>({ visible: false, list: null });
 
-  const { shareInvite } = useShareInvite();
 
   // Scanning & lookup states
   const [scanResult, setScanResult] = useState<{ barcode: string; product?: any } | null>(null);
@@ -266,6 +267,24 @@ export default function HomeScreen({ navigation }: Props) {
     };
   }, [navigation]);
 
+  // Lists that exist only on this phone: offer a backup once there is
+  // something to lose, unless the person already chose to keep them here.
+  const backup = useListBackup();
+  const [backupDeclined, setBackupDeclined] = useState(() => {
+    try {
+      return getSettings().listBackupDeclined === true;
+    } catch {
+      return true;
+    }
+  });
+  const listsOnServer = backup.status?.lists === 'on';
+  const showBackupPrompt =
+    backup.status?.lists === 'off' && !backupDeclined && Object.values(lists).some((l) => !l.isDeleted);
+  const dismissBackupPrompt = useCallback(() => {
+    setBackupDeclined(true);
+    updateSettings({ listBackupDeclined: true }).catch(() => {});
+  }, []);
+
   const handleListPress = useCallback(
     (list: GroceryList) => {
       navigation.navigate('GroceryList', { listId: list.id });
@@ -400,28 +419,11 @@ export default function HomeScreen({ navigation }: Props) {
   // family-wide, not per-list). Generate a real, joinable invite — the same
   // payload the pairing/QR flow produces — instead of a bare list blob that
   // the join flow can't consume.
-  const shareFamilyInvite = useCallback(async () => {
-    try {
-      const { createFamilyInviteLink, inviteTokenToUrl } = await import('../identity/invite-link');
-      const { token, selfEnrollFailed } = await createFamilyInviteLink();
-      if (selfEnrollFailed) {
-        Alert.alert(
-          'Heads up',
-          "The invite link is ready, but this device couldn't reach the relay to enroll itself — your own edits may not sync until you retry with the relay online.",
-        );
-      }
-      await shareInvite(inviteTokenToUrl(token));
-    } catch (err) {
-      Alert.alert(
-        'Cannot Create Invite',
-        err instanceof Error ? err.message : 'Failed to create invite link.',
-      );
-    }
-  }, [shareInvite]);
-
-  const handleContextMenuShare = useCallback(() => {
-    shareFamilyInvite();
-  }, [shareFamilyInvite]);
+  const { generateInvite, shareInviteLink } = useFamilyInvite();
+  const handleContextMenuShare = useCallback(async () => {
+    const token = await generateInvite({ quiet: true });
+    if (token) await shareInviteLink(token);
+  }, [generateInvite, shareInviteLink]);
 
   const loadFlyerDeals = useCallback(async () => {
     setDealsLoading(true);
@@ -976,17 +978,17 @@ export default function HomeScreen({ navigation }: Props) {
             ]}
           />
 
-          {/* Sync indicator — tappable when not set up, to reach Pairing */}
-          {syncStatus.label === 'Local only' ? (
+          {/* Sync indicator — tappable when not set up, to reach Family */}
+          {syncStatus.label === LOCAL_ONLY_LABEL ? (
             <TouchableOpacity
               style={styles.syncBar}
-              onPress={() => navigation.navigate('Pairing')}
+              onPress={() => navigation.navigate('Family')}
               accessibilityRole="button"
-              accessibilityLabel="Local only. Tap to set up family sharing."
+              accessibilityLabel="Only on this phone. Share or back up your lists."
             >
-              <View style={[styles.syncDot, { backgroundColor: syncDotColor }]} />
+              <Ionicons name="phone-portrait-outline" size={14} color={theme.secondaryText} />
               <Text style={[styles.syncText, { color: theme.secondaryText }]}>
-                Local only — tap to set up sharing
+                Only on this phone · <Text style={{ color: theme.primary }}>Share or back up</Text>
               </Text>
             </TouchableOpacity>
           ) : (
@@ -1013,31 +1015,25 @@ export default function HomeScreen({ navigation }: Props) {
             </View>
           ))}
 
-          {/* First-run recovery backup prompt — persists until explicitly
-              acknowledged on RecoveryScreen; back/dismiss brings it back. */}
-          {showRecoveryPrompt && (
-            <TouchableOpacity
-              style={[
-                styles.recoveryBanner,
-                { backgroundColor: isDark ? 'rgba(255, 152, 0, 0.12)' : '#FFF8E1' },
-              ]}
+          {showBackupPrompt ? (
+            <NoticeCard
+              icon="cloud-upload-outline"
+              title="Your lists are only on this phone"
+              body="Back them up and a lost phone won't mean lost lists."
+              action={backup.busy ? 'One moment…' : 'Back up my lists'}
+              onPress={() => { if (!backup.busy) void backup.turnOn(); }}
+              onDismiss={dismissBackupPrompt}
+            />
+          ) : showRecoveryPrompt && listsOnServer ? (
+            // Persists until acknowledged on RecoveryScreen; back brings it back.
+            <NoticeCard
+              icon="key-outline"
+              title="Save your recovery words"
+              body="Your lists are backed up and locked. These 12 words are the only way to open them on a new phone."
+              action="See my words"
               onPress={() => navigation.navigate('Recovery', { mode: 'show' })}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              accessibilityLabel="Back up your recovery phrase. Without it, losing this phone means losing your lists."
-            >
-              <Text style={styles.recoveryBannerIcon}>🔐</Text>
-              <View style={styles.recoveryBannerTextWrap}>
-                <Text style={[styles.recoveryBannerTitle, { color: theme.text }]}>
-                  Back up your recovery phrase
-                </Text>
-                <Text style={[styles.recoveryBannerSubtitle, { color: theme.secondaryText }]}>
-                  Your lists are encrypted. Without the phrase, losing this
-                  phone means losing them — tap to view and save it.
-                </Text>
-              </View>
-            </TouchableOpacity>
-          )}
+            />
+          ) : null}
 
           {/* Search — opened from the header icon */}
           {(searchOpen || searchQuery.length > 0) && (
@@ -1382,12 +1378,12 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   syncDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   syncText: {
-    fontSize: 11,
+    fontSize: 14,
     fontFamily: fonts.semibold,
   },
   recoveryBanner: {
@@ -1401,10 +1397,6 @@ const styles = StyleSheet.create({
     borderColor: '#FF9800',
     gap: 10,
   },
-  recoveryBannerIcon: {
-    fontFamily: fonts.regular,
-    fontSize: 20,
-  },
   recoveryBannerTextWrap: {
     flex: 1,
   },
@@ -1412,11 +1404,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: fonts.bold,
     marginBottom: 2,
-  },
-  recoveryBannerSubtitle: {
-    fontFamily: fonts.regular,
-    fontSize: 12,
-    lineHeight: 16,
   },
   loadingRow: {
     flex: 1,

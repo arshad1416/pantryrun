@@ -6,12 +6,13 @@
  *
  * Usage:
  *   const { shareInvite, isSharing } = useShareInvite();
- *   await shareInvite('grocceryapp://invite?token=...');
+ *   await shareInvite('pantryrun://invite?token=...');
  */
 
 import { useCallback, useState } from 'react';
-import { Share, Platform } from 'react-native';
+import { Share } from 'react-native';
 import { Alert } from '../components/dialog/dialogStore';
+import { inviteMessage } from '../setup/invite-url';
 
 export interface UseShareInviteReturn {
   /** Share an invite URL via the system share sheet. */
@@ -23,7 +24,7 @@ export interface UseShareInviteReturn {
 /**
  * Hook that returns a `shareInvite` function wrapping React Native's Share API.
  *
- * @param options.title - Optional share title (default: 'Join my grocery list!').
+ * @param options.title - Optional share title (default: 'Join my family on PantryRun').
  * @param options.onError - Optional error handler callback.
  */
 export function useShareInvite(options?: {
@@ -38,10 +39,8 @@ export function useShareInvite(options?: {
       try {
         await Share.share(
           {
-            message: inviteUrl,
-            title: options?.title ?? 'Join my grocery list!',
-            // On iOS, the URL can be passed separately from the message
-            ...(Platform.OS === 'ios' ? { url: inviteUrl } : {}),
+            message: inviteMessage(inviteUrl),
+            title: options?.title ?? 'Join my family on PantryRun',
           },
           {
             // Android: dialog title
@@ -59,7 +58,7 @@ export function useShareInvite(options?: {
           !err.message.includes('canceled')
         ) {
           options?.onError?.(err);
-          Alert.alert('Share Failed', err.message);
+          Alert.alert("Couldn't share the invite", err.message);
         }
       } finally {
         setIsSharing(false);

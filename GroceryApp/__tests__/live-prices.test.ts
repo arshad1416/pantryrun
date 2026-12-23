@@ -304,7 +304,7 @@ describe('4. when the relay fails', () => {
     const pr = await flippDealsAdapter.getPrice('green grapes', 'fortinos');
     expect(pr?.price).toBe(2.99);
     expect(pr?.refreshFailedAt).toBeGreaterThan(0);
-    expect(getLivePriceStatus()).toMatchObject({ state: 'failed', detail: 'Live prices unavailable — showing last known.' });
+    expect(getLivePriceStatus()).toMatchObject({ state: 'failed', detail: "Couldn't update prices, so these may be a little out of date." });
     // A failed refresh is never verified evidence.
     expect(assessOffer(pr!, { name: 'green grapes' }, { now: NOW }).verified).toBe(false);
   });

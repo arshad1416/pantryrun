@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert } from '../components/dialog/dialogStore';
 
 import { initSettings, getSettings, updateSettings } from '../config/settings';
+import { inviteUrl } from '../setup/invite-url';
 import { friendlyError } from '../utils/friendlyError';
 import { useShareInvite } from './useShareInvite';
 
@@ -126,9 +127,9 @@ export function useFamilyInvite() {
       if (opts?.quiet && !selfEnrollFailed) return token;
       Alert.alert(
         'Invite ready',
-        'Have your family member scan this QR code in PantryRun → Family → Join a family — no recovery words needed when scanning in person! (Valid 7 days, single use.)' +
+        'On their phone, open PantryRun, go to Family → Join a family and scan the code. It works once, for 7 days.' +
           (selfEnrollFailed
-            ? '\n\n⚠️ This device could not connect to sync just now — regenerate the invite when your server is reachable, or your own edits will not sync.'
+            ? "\n\nThis phone couldn't reach PantryRun just now, so your own changes won't be shared yet. Make a new invite when you're back online."
             : ''),
         [{ text: 'OK' }],
       );
@@ -138,8 +139,6 @@ export function useFamilyInvite() {
       return null;
     }
   }, []);
-
-  const inviteUrl = (token: string) => `pantryrun://invite?token=${encodeURIComponent(token)}`;
 
   /** QR payload: the in-person token (carries the family key) when available. */
   const qrData = pairingCode ? inviteUrl(inPersonQrToken ?? pairingCode) : '';

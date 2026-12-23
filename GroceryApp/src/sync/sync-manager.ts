@@ -13,7 +13,7 @@ import * as Y from 'yjs';
 import { holdRecoveryCopyQueue, prepareRecoveryCopy, markRecoveryCopyReady, loadRecoveryCopyOperation, repairRecoveryCopyOutbox, type RecoveryCopyOperation } from './recovery-copy-store';
 import { getDatabase } from '../storage/database';
 import { encrypt, decrypt, encryptionKeyFingerprint } from '../crypto';
-import { YjsWebSocketClient, type WebSocketConfig, type ConnectionState } from './y-websocket';
+import { RELAY_AUTH_REJECTED_MESSAGE, YjsWebSocketClient, type WebSocketConfig, type ConnectionState } from './y-websocket';
 import {
   getDoc,
   getActiveDocIds,
@@ -126,6 +126,16 @@ export class SyncManager {
     };
     this.wsClient.onError = (err) => {
       if (!current()) return;
+      if (err.message === RELAY_AUTH_REJECTED_MESSAGE) {
+        // This phone's sign-in lapsed: renew it, and report only if that fails.
+        import('../identity/serverConnection')
+          .then(({ renewServerConnection }) => renewServerConnection())
+          .catch(() => false)
+          .then((renewed) => {
+            if (!renewed && current()) this.callbacks.onSyncError?.(err);
+          });
+        return;
+      }
       this.callbacks.onSyncError?.(err);
     };
     this.wsClient.onDecryptRecovered = (listId) => {

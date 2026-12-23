@@ -37,6 +37,7 @@ import { useListStore } from '../state/useListStore';
 import { useFamilyStore } from '../state/useFamilyStore';
 import { getSettings, isFamilyKeyBackupEnabled, updateSettings } from '../config/settings';
 import type { FamilyKeyBackupPayload, KeyBackupProvider } from '../identity/keyBackup';
+import { useListBackup } from '../hooks/useListBackup';
 import LottieScene from '../components/LottieScene';
 import {
   getLottie,
@@ -88,7 +89,7 @@ function buildPages(): WelcomePage[] {
       key: 'two',
       image: IMAGES[1],
       title: 'Add things your way',
-      body: 'Type it in the add bar, or tap the mic and say it.',
+      body: 'Type a few things at once, say them, scan a barcode, or paste a whole list.',
       sparkle: false,
     },
     {
@@ -178,12 +179,20 @@ export default function WelcomeScreen({ navigation }: Props) {
     [width, stepCount],
   );
 
+  const { turnOn: turnOnBackup } = useListBackup();
   const complete = useCallback(async () => {
     await updateSettings({ hasCompletedWelcome: true, welcomeCompletedAt: Date.now() });
   }, []);
 
-  const handleStart = useCallback(async () => {
+  // Lists live only on this phone until it signs in to the server, so a new
+  // user is asked once, before their first list, whether to keep a copy.
+  const [offerBackup, setOfferBackup] = useState(false);
+  const handleStart = useCallback(async (backUp?: boolean) => {
     if (busy) return;
+    if (backUp === undefined) {
+      setOfferBackup(true);
+      return;
+    }
     setBusy(true);
     try {
       const store = useListStore.getState();
@@ -195,13 +204,14 @@ export default function WelcomeScreen({ navigation }: Props) {
         const familyId = firstMember?.familyId ?? 'default-family';
         list = await store.createList(FIRST_LIST_NAME, familyId);
       }
-      await complete();
       // Back up the new family's key. After "Start fresh instead" this
       // replaces the old family's copy (the user chose that); otherwise only
       // the launch rules apply, which never overwrite a different family's copy.
-      import('../identity/keyBackup')
-        .then((kb) => (declinedRestore ? kb.backUpFamilyKey() : kb.reconcileFamilyKeyBackup()))
-        .catch(() => {});
+      const keyBackup = await import('../identity/keyBackup');
+      await (declinedRestore ? keyBackup.backUpFamilyKey() : keyBackup.reconcileFamilyKeyBackup());
+      if (backUp) await turnOnBackup();
+      else await updateSettings({ listBackupDeclined: true });
+      await complete();
       navigation.reset({
         index: 1,
         routes: [{ name: 'Home' }, { name: 'GroceryList', params: { listId: list.id } }],
@@ -210,7 +220,7 @@ export default function WelcomeScreen({ navigation }: Props) {
       Alert.alert('Could not start your list', err instanceof Error ? err.message : 'Please try again.');
       setBusy(false);
     }
-  }, [busy, complete, navigation, declinedRestore]);
+  }, [busy, complete, navigation, declinedRestore, turnOnBackup]);
 
   const handleRestore = useCallback(async () => {
     if (busy || !restoreOffer) return;
@@ -393,6 +403,44 @@ export default function WelcomeScreen({ navigation }: Props) {
     );
   }
 
+  if (offerBackup) {
+    return (
+      <View style={[styles.root, { paddingTop: insets.top }]}>
+        <StatusBar style="dark" />
+        {header(false)}
+        <ScrollView style={styles.flex} contentContainerStyle={styles.pageContent} showsVerticalScrollIndicator={false}>
+          {renderPage({
+            key: 'backup',
+            image: IMAGES[0],
+            title: 'Back up your lists?',
+            body: "If this phone is lost or replaced, you can bring them back. They're locked before they leave your phone, so not even PantryRun can read them.",
+            sparkle: false,
+          })}
+        </ScrollView>
+        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
+          <TouchableOpacity
+            style={[styles.primary, { opacity: busy ? 0.6 : 1 }]}
+            onPress={() => handleStart(true)}
+            disabled={busy}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: busy, busy }}
+          >
+            <Text style={styles.primaryText}>{busy ? 'One moment…' : 'Back up my lists'}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.link, { opacity: busy ? 0.6 : 1 }]}
+            onPress={() => handleStart(false)}
+            disabled={busy}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: busy }}
+          >
+            <Text style={styles.linkText}>Keep them only on this phone</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <StatusBar style="dark" />
@@ -436,7 +484,7 @@ export default function WelcomeScreen({ navigation }: Props) {
 
         <TouchableOpacity
           style={[styles.primary, { opacity: busy ? 0.6 : 1 }]}
-          onPress={handleStart}
+          onPress={() => handleStart()}
           disabled={busy}
           accessibilityRole="button"
           accessibilityState={{ disabled: busy }}

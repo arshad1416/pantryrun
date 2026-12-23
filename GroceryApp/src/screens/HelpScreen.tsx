@@ -10,7 +10,6 @@ import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
-  TouchableOpacity,
   ScrollView,
   StyleSheet,
   Linking,
@@ -20,8 +19,7 @@ import { Alert } from '../components/dialog/dialogStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-import { useActiveTheme } from '../state/useThemeStore';
-import { themeColors } from '../components/groceryTheme';
+import { PageButton, PageCard, PageHeader, PageText, usePageTheme } from '../components/PageKit';
 import type { RootStackParamList } from '../navigation/deepLinks';
 import { PLUS_EARLY_ACCESS_PROMISE, PLUS_FREE_EARLY_ACCESS } from '../config/earlyAccess';
 import { SUPPORT_EMAIL, SUPPORT_URL, buildSupportMailto } from '../config/support';
@@ -36,7 +34,7 @@ const FAQ: ReadonlyArray<{ q: string; a: string }> = [
   },
   {
     q: 'I got a new phone, how do I get my lists back?',
-    a: 'Use Recover from Backup and type your 12 recovery words.',
+    a: 'If your lists were backed up, sign in to the same Google or Apple account and PantryRun offers to bring them back when you first open it. Or tap Family, then Join a family, and use your 12 recovery words.',
   },
   {
     q: "Why didn't I get a notification?",
@@ -73,8 +71,7 @@ export default function HelpScreen({ navigation }: Props) {
   const [appVersion, setAppVersion] = useState<string>(FALLBACK_APP_VERSION);
   const [otaTag, setOtaTag] = useState<string>('unknown');
 
-  const activeTheme = useActiveTheme();
-  const theme = activeTheme === 'dark' ? themeColors.dark : themeColors.light;
+  const theme = usePageTheme();
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
@@ -148,52 +145,22 @@ export default function HelpScreen({ navigation }: Props) {
   return (
     <View style={[styles.container, { backgroundColor: theme.bg, paddingTop: insets.top }]}>
     <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
-      <View style={styles.headerBar}>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          style={styles.backBtn}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <Text style={[styles.backText, { color: theme.primary }]}>← Back</Text>
-        </TouchableOpacity>
-        <Text style={[styles.title, { color: theme.text }]}>Help</Text>
-      </View>
+      <PageHeader title="Help" onBack={() => navigation.goBack()} />
 
-      <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>How can we help?</Text>
-        <Text style={[styles.bodyText, { color: theme.secondaryText }]}>
-          Check the quick answers below, or write to us and we'll get back to you.
-        </Text>
-        <TouchableOpacity
-          style={[styles.primaryButton, { backgroundColor: theme.primary }]}
-          onPress={handleEmail}
-          accessibilityRole="button"
-          accessibilityLabel="Email support"
-        >
-          <Text style={styles.primaryButtonText}>Email support</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.secondaryButton, { borderColor: theme.border }]}
-          onPress={handleWebsite}
-          accessibilityRole="button"
-          accessibilityLabel="Visit help website"
-        >
-          <Text style={[styles.secondaryButtonText, { color: theme.text }]}>Visit help website</Text>
-        </TouchableOpacity>
-      </View>
+      <PageCard title="How can we help?">
+        <PageText>Check the quick answers below, or write to us and we'll get back to you.</PageText>
+        <PageButton label="Email support" icon="mail-outline" onPress={handleEmail} />
+        <PageButton label="Visit help website" kind="link" onPress={handleWebsite} />
+      </PageCard>
 
-      <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-        <Text style={[styles.sectionTitle, { color: theme.text }]}>Quick answers</Text>
+      <PageCard title="Quick answers">
         {FAQ.map((item) => (
           <View key={item.q} style={styles.faqItem}>
             <Text style={[styles.faqQ, { color: theme.text }]}>{item.q}</Text>
-            <Text style={[styles.bodyText, { color: theme.secondaryText }]}>{item.a}</Text>
+            <PageText tone="quiet">{item.a}</PageText>
           </View>
         ))}
-      </View>
-
-      <View style={styles.bottomSpacer} />
+      </PageCard>
     </ScrollView>
     </View>
   );
@@ -201,47 +168,6 @@ export default function HelpScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  headerBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 4,
-  },
-  backBtn: { paddingRight: 8, paddingVertical: 4, minHeight: 48, justifyContent: 'center' },
-  backText: { fontSize: 16, fontFamily: fonts.semibold},
-  title: { fontSize: 28, fontFamily: fonts.bold},
-  section: {
-    margin: 12,
-    marginTop: 4,
-    borderRadius: 12,
-    padding: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  sectionTitle: { fontSize: 16, fontFamily: fonts.semibold, marginBottom: 12 },
-  bodyText: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20 },
-  primaryButton: {
-    minHeight: 56,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 16,
-  },
-  primaryButtonText: { color: '#fff', fontSize: 18, fontFamily: fonts.bold},
-  secondaryButton: {
-    minHeight: 48,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 12,
-  },
-  secondaryButtonText: { fontSize: 16, fontFamily: fonts.semibold},
-  faqItem: { marginBottom: 14 },
-  faqQ: { fontSize: 15, fontFamily: fonts.semibold, marginBottom: 4 },
-  bottomSpacer: { height: 40 },
+  faqItem: { marginTop: 8 },
+  faqQ: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 23, marginBottom: 2 },
 });

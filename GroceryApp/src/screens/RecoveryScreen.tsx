@@ -10,8 +10,6 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
-  TextInput,
-  TouchableOpacity,
   ScrollView,
   StyleSheet,
   ActivityIndicator,
@@ -34,6 +32,7 @@ import { confirmKeyReplacement } from './confirmKeyReplacement';
 import { updateSettings } from '../config/settings';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/deepLinks';
+import { PageButton, PageCard, PageHeader, PageInput, PageText, usePageTheme } from '../components/PageKit';
 import { fonts } from '../components/typography';
 
 // ─── Props ──────────────────────────────────────────────────────────────────
@@ -46,6 +45,7 @@ export default function RecoveryScreen({ navigation, route }: Props) {
   // Determine mode from route params
   const mode = (route.params as any)?.mode ?? 'show';
   const insets = useSafeAreaInsets();
+  const theme = usePageTheme();
 
   const [phrase, setPhrase] = useState('');
   const [phraseInput, setPhraseInput] = useState('');
@@ -102,13 +102,13 @@ export default function RecoveryScreen({ navigation, route }: Props) {
             // throw its opaque "after data has been encrypted" guard.
             throw new Error(
               'No recovery phrase is stored on this device. Re-enter your ' +
-              "family's 12-word phrase via Recover from Backup to store it here.",
+              "family's 12 words to keep a copy here.",
             );
           }
         }
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Failed to load recovery phrase';
-        Alert.alert('Error', message);
+        Alert.alert("Can't show your words", message);
       } finally {
         setLoading(false);
       }
@@ -125,7 +125,7 @@ export default function RecoveryScreen({ navigation, route }: Props) {
         setValidationError('');
       }
     } catch {
-      Alert.alert('Paste Failed', 'Could not read from clipboard.');
+      Alert.alert("Couldn't paste", 'Type the words instead.');
     }
   }, []);
 
@@ -138,7 +138,7 @@ export default function RecoveryScreen({ navigation, route }: Props) {
     if (words.length === 12 && text.trim().length > 0) {
       const valid = verifyRecoveryPhrase(text);
       if (!valid) {
-        setValidationError('Invalid phrase — check word spelling or recovery phrase');
+        setValidationError('Those words don\'t match. Check the spelling and the order.');
       }
     }
   }, []);
@@ -147,7 +147,7 @@ export default function RecoveryScreen({ navigation, route }: Props) {
   const handleRecover = useCallback(async () => {
     const trimmed = phraseInput.trim().toLowerCase();
     if (!trimmed) {
-      Alert.alert('Missing Phrase', 'Please enter your 12-word recovery phrase.');
+      Alert.alert('Words missing', 'Type your 12 recovery words.');
       return;
     }
 
@@ -182,7 +182,7 @@ export default function RecoveryScreen({ navigation, route }: Props) {
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Recovery failed';
       setValidationError(message);
-      Alert.alert('Recovery Failed', message);
+      Alert.alert("Couldn't bring your lists back", message);
     } finally {
       setRecovering(false);
     }
@@ -198,8 +198,8 @@ export default function RecoveryScreen({ navigation, route }: Props) {
       // Persistence failure just means the banner shows again next launch.
     });
     Alert.alert(
-      'Recovery Phrase Stored',
-      'Great! Your recovery phrase has been saved. Keep it in a safe place — you will need it if you ever lose access to all your devices.',
+      'All set',
+      'Keep the paper somewhere safe. You can see the words again any time under Family.',
       [
         {
           text: 'OK',
@@ -212,19 +212,18 @@ export default function RecoveryScreen({ navigation, route }: Props) {
   // Handle copy to clipboard (with warning)
   const handleCopy = useCallback(async () => {
     Alert.alert(
-      'Security Warning',
-      'Copying your recovery phrase to the clipboard may expose it to other apps. Only do this in a secure environment.',
+      'Copy your recovery words?',
+      'Other apps on this phone may be able to read what you copy. Paper is safer.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Copy Anyway',
+          text: 'Copy',
           style: 'destructive',
           onPress: async () => {
             try {
               await Clipboard.setString(phrase);
-              Alert.alert('Copied', 'Recovery phrase copied to clipboard.');
             } catch {
-              Alert.alert('Error', 'Failed to copy to clipboard.');
+              Alert.alert("Couldn't copy", 'Write the words down instead.');
             }
           },
         },
@@ -232,438 +231,89 @@ export default function RecoveryScreen({ navigation, route }: Props) {
     );
   }, [phrase]);
 
-  // Loading state
+  const title = mode === 'show' ? 'Recovery words' : 'Bring back your lists';
+
   if (loading) {
     return (
-      <View style={styles.container}>
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#4CAF50" />
-          <Text style={styles.loadingText}>
-            {mode === 'show' ? 'Generating recovery phrase...' : 'Loading...'}
-          </Text>
-        </View>
+      <View style={[styles.container, styles.loading, { backgroundColor: theme.bg }]}>
+        <ActivityIndicator size="large" color={theme.primary} />
       </View>
     );
   }
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
-      <View style={styles.headerBar}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Text style={styles.backText}>← Back</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>
-          {mode === 'show' ? 'Recovery Phrase' : 'Recover from Backup'}
-        </Text>
-      </View>
-
+    <View style={[styles.container, { backgroundColor: theme.bg, paddingTop: insets.top }]}>
+    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled">
+      <PageHeader title={title} onBack={() => navigation.goBack()} />
       {mode === 'show' ? (
-        <ShowMode
-          phrase={phrase}
-          onConfirmed={handleConfirmed}
-          onCopy={handleCopy}
-          confirmed={confirmed}
-        />
+        <PageCard title="Write these down">
+          <PageText>
+            These 12 words, in this order, open your lists on a new phone. Keep them on paper somewhere safe. Nobody at
+            PantryRun can reset them for you.
+          </PageText>
+          {phrase ? (
+            <>
+              <View style={[styles.words, { backgroundColor: theme.sectionBg }]}>
+                {phrase.split(/\s+/).map((word, i) => (
+                  <View key={i} style={styles.word} accessible accessibilityLabel={`${i + 1}, ${word}`}>
+                    <Text style={[styles.wordNumber, { color: theme.secondaryText }]}>{i + 1}</Text>
+                    <Text style={[styles.wordText, { color: theme.text }]}>{word}</Text>
+                  </View>
+                ))}
+              </View>
+              <PageText tone="quiet">Anyone with these words can read your lists, so only share them with your family.</PageText>
+              <PageButton label={confirmed ? 'Saved' : "I've written them down"} icon={confirmed ? 'checkmark' : undefined} onPress={handleConfirmed} disabled={confirmed} />
+              <PageButton label="Copy instead" kind="link" onPress={handleCopy} />
+            </>
+          ) : (
+            <PageButton
+              label="Enter my family's words"
+              kind="secondary"
+              onPress={() => navigation.navigate('Recovery', { mode: 'recover' })}
+            />
+          )}
+        </PageCard>
       ) : (
-        <RecoverMode
-          phraseInput={phraseInput}
-          onPhraseChange={handlePhraseChange}
-          onPaste={handlePaste}
-          onRecover={handleRecover}
-          validationError={validationError}
-          recovering={recovering}
-          onContactSupport={() => navigation.navigate('Help')}
-        />
+        <>
+          <PageCard title="Type your 12 words">
+            <PageText>
+              Use the recovery words you wrote down, or ask someone in your family. On their phone they are under Family.
+            </PageText>
+            <PageInput
+              value={phraseInput}
+              onChangeText={handlePhraseChange}
+              placeholder="First word, second word…"
+              accessibilityLabel="Recovery words"
+              invalid={!!validationError}
+              multiline
+              style={styles.phraseInput}
+            />
+            {validationError ? <PageText tone="danger">{validationError}</PageText> : null}
+            <PageButton
+              label={recovering ? 'One moment…' : 'Bring back my lists'}
+              onPress={handleRecover}
+              disabled={!phraseInput.trim()}
+              busy={recovering}
+            />
+            <PageButton label="Paste" kind="link" onPress={handlePaste} />
+          </PageCard>
+          <PageCard title="Don't have the words?">
+            <PageText>Ask a family member to open PantryRun, go to Family and show you their QR code. Scanning it needs no words.</PageText>
+            <PageButton label="Get help" kind="link" onPress={() => navigation.navigate('Help')} />
+          </PageCard>
+        </>
       )}
-
-      <View style={styles.bottomSpacer} />
     </ScrollView>
     </View>
   );
 }
 
-// ─── Show Mode Sub-Component ─────────────────────────────────────────────────
-
-interface ShowModeProps {
-  phrase: string;
-  onConfirmed: () => void;
-  onCopy: () => void;
-  confirmed: boolean;
-}
-
-function ShowMode({ phrase, onConfirmed, onCopy, confirmed }: ShowModeProps) {
-  const words = phrase.split(/\s+/);
-
-  return (
-    <>
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Your Recovery Phrase</Text>
-        <Text style={styles.warningText}>
-          Write these 12 words down and store them safely. Your lists are
-          end-to-end encrypted and there is no account or password reset: if
-          you lose all your devices and this phrase, your data is gone for
-          good. Anyone with this phrase can access your family data!
-        </Text>
-
-        <View style={styles.phraseBox}>
-          <View style={styles.phraseGrid}>
-            {words.map((word, i) => (
-              <View key={i} style={styles.wordRow}>
-                <Text style={styles.wordNumber}>{i + 1}.</Text>
-                <Text style={styles.wordText}>{word}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
-
-        <TouchableOpacity style={styles.copyButton} onPress={onCopy}>
-          <Text style={styles.copyButtonText}>📋 Copy to Clipboard</Text>
-        </TouchableOpacity>
-
-        <Text style={styles.warningText}>
-          Treat this like your house key — never share it unnecessarily, never
-          store it in plain text on your device, and never enter it into any
-          website or app claiming to be from us. If this device later joins a
-          different family, it gets that family's key and phrase instead — the
-          phrase that matters is always your current family's.
-        </Text>
-
-        {!confirmed ? (
-          <TouchableOpacity style={styles.confirmButton} onPress={onConfirmed}>
-            <Text style={styles.confirmButtonText}>
-              ✓ I've Stored It Safely
-            </Text>
-          </TouchableOpacity>
-        ) : (
-          <View style={styles.confirmedContainer}>
-            <Text style={styles.confirmedText}>
-              ✓ Recovery phrase confirmed as stored safely.
-            </Text>
-          </View>
-        )}
-      </View>
-
-      {!confirmed && (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>What Now?</Text>
-          <Text style={styles.helpText}>
-            1. Write the 12 words down on paper{'\n'}
-            2. Store the paper in a safe place (e.g., a safe){'\n'}
-            3. Do NOT store it digitally (screenshots, notes, etc.){'\n'}
-            4. Tap "I've Stored It Safely" when done
-          </Text>
-        </View>
-      )}
-    </>
-  );
-}
-
-// ─── Recover Mode Sub-Component ──────────────────────────────────────────────
-
-interface RecoverModeProps {
-  phraseInput: string;
-  onPhraseChange: (text: string) => void;
-  onPaste: () => void;
-  onRecover: () => void;
-  validationError: string;
-  recovering: boolean;
-  onContactSupport: () => void;
-}
-
-function RecoverMode({
-  phraseInput,
-  onPhraseChange,
-  onPaste,
-  onRecover,
-  validationError,
-  recovering,
-  onContactSupport,
-}: RecoverModeProps) {
-  return (
-    <>
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Enter Recovery Phrase</Text>
-        <Text style={styles.sectionDescription}>
-          Enter your 12-word recovery phrase to restore your family key. This is
-          the phrase you were given when you first set up the family.
-        </Text>
-
-        <TextInput
-          style={[
-            styles.phraseInput,
-            validationError ? styles.phraseInputError : null,
-          ]}
-          value={phraseInput}
-          onChangeText={onPhraseChange}
-          placeholder="Enter your 12-word recovery phrase..."
-          placeholderTextColor="#999"
-          multiline
-          numberOfLines={4}
-          autoCapitalize="none"
-          autoCorrect={false}
-          textAlignVertical="top"
-        />
-
-        {validationError ? (
-          <Text style={styles.errorText}>{validationError}</Text>
-        ) : null}
-
-        <TouchableOpacity style={styles.pasteButton} onPress={onPaste}>
-          <Text style={styles.pasteButtonText}>📋 Paste Recovery Phrase</Text>
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Recover</Text>
-        <Text style={styles.sectionDescription}>
-          Once you enter a valid recovery phrase, your family key will be
-          restored and you will regain access to your shared lists.
-        </Text>
-
-        <TouchableOpacity
-          style={[
-            styles.recoverButton,
-            (recovering || !phraseInput.trim()) && styles.recoverButtonDisabled,
-          ]}
-          onPress={onRecover}
-          disabled={recovering || !phraseInput.trim()}
-        >
-          {recovering ? (
-            <ActivityIndicator size="small" color="#fff" />
-          ) : (
-            <Text style={styles.recoverButtonText}>🔑 Recover Family Key</Text>
-          )}
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Need Help?</Text>
-        <Text style={styles.helpText}>
-          If you don't have your recovery phrase, you will need to ask an existing
-          family member to generate a new invite for you.
-        </Text>
-        <TouchableOpacity
-          onPress={onContactSupport}
-          style={styles.supportLink}
-          accessibilityRole="button"
-          accessibilityLabel="Contact support"
-        >
-          <Text style={styles.supportLinkText}>Contact support</Text>
-        </TouchableOpacity>
-      </View>
-    </>
-  );
-}
-
-// ─── Styles ──────────────────────────────────────────────────────────────────
-
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f5f5f5',
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: 60,
-  },
-  loadingText: {
-    marginTop: 12,
-    fontFamily: fonts.regular,
-    fontSize: 16,
-    color: '#666',
-  },
-  title: {
-    fontSize: 28,
-    fontFamily: fonts.bold,
-    color: '#333',
-    padding: 20,
-    paddingBottom: 8,
-  },
-  headerBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 4,
-  },
-  backBtn: {
-    paddingRight: 8,
-    paddingVertical: 4,
-  },
-  backText: {
-    fontSize: 16,
-    color: '#4CAF50',
-    fontFamily: fonts.semibold,
-  },
-  section: {
-    margin: 12,
-    marginTop: 4,
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontFamily: fonts.semibold,
-    color: '#333',
-    marginBottom: 8,
-  },
-  sectionDescription: {
-    fontFamily: fonts.regular,
-    fontSize: 13,
-    color: '#666',
-    marginBottom: 12,
-    lineHeight: 18,
-  },
-  warningText: {
-    fontFamily: fonts.regular,
-    fontSize: 13,
-    color: '#f44336',
-    lineHeight: 18,
-    marginBottom: 12,
-  },
-  phraseBox: {
-    backgroundColor: '#fff8e1',
-    borderRadius: 12,
-    padding: 16,
-    borderWidth: 2,
-    borderColor: '#FF9800',
-    marginBottom: 12,
-  },
-  phraseGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-  },
-  wordRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    width: '48%',
-    marginBottom: 6,
-  },
-  wordNumber: {
-    fontSize: 13,
-    fontFamily: fonts.semibold,
-    color: '#FF9800',
-    width: 24,
-  },
-  wordText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#333',
-    fontFamily: 'monospace',
-  },
-  copyButton: {
-    backgroundColor: '#fff',
-    borderRadius: 8,
-    padding: 10,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#ddd',
-    marginBottom: 12,
-  },
-  copyButtonText: {
-    fontSize: 14,
-    color: '#555',
-    fontFamily: fonts.semibold,
-  },
-  confirmButton: {
-    backgroundColor: '#4CAF50',
-    paddingVertical: 14,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  confirmButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontFamily: fonts.bold,
-  },
-  confirmedContainer: {
-    backgroundColor: '#e8f5e9',
-    borderRadius: 8,
-    padding: 12,
-    alignItems: 'center',
-  },
-  confirmedText: {
-    fontSize: 14,
-    color: '#2E7D32',
-    fontFamily: fonts.semibold,
-  },
-  supportLink: {
-    minHeight: 48,
-    justifyContent: 'center',
-  },
-  supportLinkText: {
-    fontSize: 15,
-    color: '#2E7D32',
-    fontFamily: fonts.semibold,
-    textDecorationLine: 'underline',
-  },
-  helpText: {
-    fontFamily: fonts.regular,
-    fontSize: 13,
-    color: '#666',
-    lineHeight: 20,
-  },
-  phraseInput: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 15,
-    color: '#333',
-    backgroundColor: '#fafafa',
-    minHeight: 100,
-    fontFamily: 'monospace',
-    lineHeight: 22,
-  },
-  phraseInputError: {
-    borderColor: '#f44336',
-    backgroundColor: '#fff5f5',
-  },
-  errorText: {
-    fontFamily: fonts.regular,
-    fontSize: 12,
-    color: '#f44336',
-    marginTop: 6,
-    lineHeight: 16,
-  },
-  pasteButton: {
-    backgroundColor: '#2196F3',
-    paddingVertical: 10,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginTop: 12,
-  },
-  pasteButtonText: {
-    color: '#fff',
-    fontSize: 14,
-    fontFamily: fonts.semibold,
-  },
-  recoverButton: {
-    backgroundColor: '#FF9800',
-    paddingVertical: 14,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  recoverButtonDisabled: {
-    opacity: 0.5,
-  },
-  recoverButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontFamily: fonts.bold,
-  },
-  bottomSpacer: {
-    height: 40,
-  },
+  container: { flex: 1 },
+  loading: { alignItems: 'center', justifyContent: 'center' },
+  words: { flexDirection: 'row', flexWrap: 'wrap', borderRadius: 16, paddingVertical: 10, paddingHorizontal: 14, marginBottom: 12 },
+  word: { width: '50%', flexDirection: 'row', alignItems: 'baseline', paddingVertical: 7 },
+  wordNumber: { width: 28, fontFamily: fonts.semibold, fontSize: 14 },
+  wordText: { flexShrink: 1, fontFamily: fonts.bold, fontSize: 18, lineHeight: 24 },
+  phraseInput: { minHeight: 112, textAlignVertical: 'top' },
 });

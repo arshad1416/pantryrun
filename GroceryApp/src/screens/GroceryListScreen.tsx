@@ -34,6 +34,8 @@ import AddItemSheet from './AddItemSheet';
 import AddBar, { ADD_BAR_TOTAL_HEIGHT } from '../components/AddBar';
 import ImportListSheet from './ImportListSheet';
 import FlyerScanFlow from '../components/FlyerScanFlow';
+import PriceSetup from '../components/PriceSetup';
+import { isListBackupOn } from '../identity/listBackup';
 import StopOptimizer from '../components/StopOptimizer';
 import UndoToast from '../components/UndoToast';
 import { usePriceStore } from '../pricing/price-store';
@@ -44,7 +46,7 @@ import { analyzeBasket, planForStores, selectBasketItems, type PlanContext, type
 import { addLocalDays, deviceTimeZone, localDate } from '../pricing/eligibility';
 import type { PlanOptions } from '../components/StopOptimizer';
 import { discoverStores } from '../pricing/store-discovery';
-import { getLivePriceStatus, getRadiusExclusion, refreshLivePrices, type RadiusExclusion } from '../pricing/live-prices';
+import { getLivePriceStatus, getRadiusExclusion, normalizeFsa, refreshLivePrices, type RadiusExclusion } from '../pricing/live-prices';
 import { DEFAULT_DRIVING_RADIUS_KM, drivingRadiusKm } from '../pricing/driving-radius';
 import { membershipStoresFor } from '../pricing/membership-stores';
 import { allowsFallback, findCheaperBrand, suggestFallbacks, withSwappedFrom, type CheaperBrand } from '../pricing/smart-swap';
@@ -206,6 +208,18 @@ export default function GroceryListScreen({ route, navigation }: Props) {
 
   const brandPreferences = useBrandPreferenceStore((s) => s.preferences);
 
+  // Prices need the opt-in, a postal area and this phone's server sign-in.
+  const [pricesReady, setPricesReady] = useState(true);
+  useEffect(() => {
+    if (!isFocused) return;
+    const { pricingOptedIn, flippFsa } = getSettings();
+    if (!pricingOptedIn || !normalizeFsa(flippFsa)) {
+      setPricesReady(false);
+      return;
+    }
+    isListBackupOn().then(setPricesReady).catch(() => {});
+  }, [isFocused]);
+
   const [autoSortByRoute, setAutoSortByRoute] = useState<boolean>(() => {
     try {
       return getSettings().autoSortByRoute ?? true;
@@ -218,8 +232,8 @@ export default function GroceryListScreen({ route, navigation }: Props) {
     let initialMaxStops = 2;
     try {
       const saved = getSettings().preferredMaxStops;
-      if (typeof saved === 'number' && Number.isInteger(saved) && saved >= 1 && saved <= 4) {
-        initialMaxStops = saved;
+      if (typeof saved === 'number' && Number.isInteger(saved) && saved >= 1) {
+        initialMaxStops = Math.min(saved, 3);
       }
     } catch {
       // default 2 stops
@@ -916,6 +930,26 @@ export default function GroceryListScreen({ route, navigation }: Props) {
       .catch(() => {});
   }, [planOptions.radiusKm, availableStores, basketItems, refreshAllPrices]);
 
+  // Shop the plan: the list tab, sorted by the plan's stores.
+  const handleStartTrip = useCallback((storeIds: string[]) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    if (storeIds.length === 1) {
+      setSelectedRouteNumStops(null);
+      setSelectedStoreId(storeIds[0]);
+    } else {
+      setSelectedStoreId(null);
+      setSelectedRouteNumStops(storeIds.length);
+      setAutoSortByRoute(true);
+      updateSettings({ autoSortByRoute: true }).catch(() => {});
+    }
+    setActiveTab('lists');
+  }, []);
+
+  const handlePricesReady = useCallback(() => {
+    setPricesReady(true);
+    handleRefreshPrices();
+  }, [handleRefreshPrices]);
+
   const loadFsaDeals = useCallback(async () => {
     setFsaDealsLoading(true);
     setFsaDealsError(null);
@@ -991,7 +1025,6 @@ export default function GroceryListScreen({ route, navigation }: Props) {
         <StopOptimizer
           items={basketItems}
           analysis={analysis}
-          proposals={stopProposals}
           storeNameMap={storeNameMap}
           options={planOptions}
           onChangeOptions={handlePlanOptionsChange}
@@ -1000,15 +1033,8 @@ export default function GroceryListScreen({ route, navigation }: Props) {
             ? `Prices nearby come from stores about ${Math.round(radiusExclusion.distanceKm)} km away, outside your ${radiusExclusion.radiusKm} km radius, so they're left out.`
             : null}
           now={clock}
-          selectedRouteNumStops={effectiveRouteNumStops}
-          onSelectRouteNumStops={(numStops) => {
-            setSelectedRouteNumStops(numStops);
-            setSelectedStoreId(null);
-            if (numStops === null) {
-              setAutoSortByRoute(false);
-              updateSettings({ autoSortByRoute: false }).catch(() => {});
-            }
-          }}
+          loading={isRefreshingPrices || basketItems.some((i) => itemLoading[i.id])}
+          onStart={handleStartTrip}
         />
       )}
     </>
@@ -1041,8 +1067,9 @@ export default function GroceryListScreen({ route, navigation }: Props) {
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: 24 }}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
-        {renderTripOptimizer()}
+        {pricesReady ? renderTripOptimizer() : <PriceSetup onReady={handlePricesReady} />}
       </ScrollView>
     );
   };
@@ -1432,14 +1459,14 @@ export default function GroceryListScreen({ route, navigation }: Props) {
             </TouchableOpacity>
           )}
           {/* Live prices couldn't refresh — say what's being shown */}
-          {liveStatus.state === 'failed' && (
+          {liveStatus.state === 'failed' && liveStatus.reason !== 'region_missing' && (
             <View
               style={[styles.livePriceBanner, { backgroundColor: theme.unassignedBg, borderColor: theme.unassignedBorder }]}
               accessibilityRole="alert"
             >
               <Ionicons name="cloud-offline-outline" size={14} color={theme.unassignedText} />
               <Text style={[styles.livePriceBannerText, { color: theme.unassignedText }]}>
-                {liveStatus.detail ?? 'Live prices unavailable — showing last known.'}
+                {liveStatus.detail ?? 'Prices may be a little out of date.'}
               </Text>
             </View>
           )}

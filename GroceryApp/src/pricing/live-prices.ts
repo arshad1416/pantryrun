@@ -118,7 +118,7 @@ export const REFRESH_INTERVAL_MS = 15 * 60 * 1000;
 
 /** Shown in the live-price banner when the user hasn't set a region. */
 export const REGION_MISSING_DETAIL =
-  'Set your postal code (FSA) in Settings → Flipp Deal Matching to see live prices near you.';
+  'Add your postal code on the Shop tab to see prices near you.';
 
 export type LivePriceState = 'idle' | 'ok' | 'failed' | 'not_configured';
 export interface LivePriceStatus {
@@ -185,7 +185,7 @@ async function load<T>(kind: Kind, fsa: string, force: boolean): Promise<Snapsho
       };
       (snapshots as Record<Kind, Snapshot<unknown> | null>)[kind] = snap;
       status = payload.stale
-        ? { state: 'failed', failedAt: now, detail: 'The price source is unavailable; showing last known prices.' }
+        ? { state: 'failed', failedAt: now, detail: "Couldn't update prices, so these may be a little out of date." }
         : snapshots.deals?.truncated || snapshots.shelf?.truncated
           ? { state: 'ok', truncated: true, detail: 'Showing partial prices: some stores in your area were cut off.' }
           : { state: 'ok' };
@@ -196,7 +196,7 @@ async function load<T>(kind: Kind, fsa: string, force: boolean): Promise<Snapsho
         (err.status === 503 || err.message === 'Relay not configured' || err.message === 'Device not enrolled with the relay');
       status = notConfigured
         ? { state: 'not_configured', detail: err.message === 'Relay not configured' ? 'No relay set up.' : 'Live prices are not set up on the relay.' }
-        : { state: 'failed', failedAt: now, detail: 'Live prices unavailable — showing last known.' };
+        : { state: 'failed', failedAt: now, detail: "Couldn't update prices, so these may be a little out of date." };
       if (current && current.fsa === fsa) {
         const kept = { ...current, refreshFailedAt: now };
         (snapshots as Record<Kind, Snapshot<unknown> | null>)[kind] = kept;

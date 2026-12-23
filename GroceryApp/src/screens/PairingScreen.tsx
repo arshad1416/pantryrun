@@ -1,29 +1,25 @@
 /**
- * Pairing Screen — QR code scanner for self-hosted relay setup.
- *
- * Provides:
- *  - QR scanner (expo-camera) for scanning pairing codes from a self-hosted server
- *  - Manual URL input fallback
- *  - "Test Connection" button that checks /health
- *  - Connection status display (connecting, connected, error)
+ * Join a family — scan the family's QR code, paste the invite message, or
+ * bring lists back with recovery words. People who run their own server can
+ * enter its address at the bottom.
  */
 
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
   View,
   Text,
-  TextInput,
-  TouchableOpacity,
   ScrollView,
   StyleSheet,
   ActivityIndicator,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Alert } from '../components/dialog/dialogStore';
+import { PageButton, PageCard, PageHeader, PageInput, PageText, usePageTheme } from '../components/PageKit';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { testRelayConnection, updateSettings } from '../config/settings';
 import { parsePairingCode } from '../setup/self-host';
-import { parseInviteUrl } from '../setup/invite-url';
+import { findInvite } from '../setup/invite-url';
 import type { ConnectionStatus, PairingCode, FamilyInviteToken } from '../types';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/deepLinks';
@@ -35,14 +31,11 @@ import { fonts } from '../components/typography';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Pairing'>;
 
-interface PairingScreenProps {
-  onPairingComplete?: (pairingCode: PairingCode) => void;
-}
-
 // ─── Main Screen ─────────────────────────────────────────────────────────────
 
 export default function PairingScreen({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
+  const theme = usePageTheme();
   // Extract token from route params if navigated from Invite screen
   const inviteToken = (route.params as any)?.token;
   const [pastedInvite, setPastedInvite] = useState('');
@@ -52,9 +45,9 @@ export default function PairingScreen({ navigation, route }: Props) {
     useState<ConnectionStatus>('disconnected');
   const [testingConnection, setTestingConnection] = useState(false);
   const [scannerActive, setScannerActive] = useState(false);
-  const [parsedCode, setParsedCode] = useState<PairingCode | null>(null);
   const [statusMessage, setStatusMessage] = useState('');
   const [joining, setJoining] = useState(false);
+  const [showServer, setShowServer] = useState(false);
   const joiningRef = useRef(false);
 
   /**
@@ -74,7 +67,7 @@ export default function PairingScreen({ navigation, route }: Props) {
       joiningRef.current = true;
       setJoining(true);
       try {
-        setStatusMessage('Processing invite...');
+        setStatusMessage('Checking the invite…');
 
         let payload: any;
         try {
@@ -88,7 +81,6 @@ export default function PairingScreen({ navigation, route }: Props) {
         const invite: FamilyInviteToken | null = isCombined ? payload.invite : null;
 
         const code = await parsePairingCode(codeInput);
-        setParsedCode(code);
         setManualUrl(code.relayUrl);
         const portMatch = code.relayUrl.match(/:(\d+)$/);
         const port = portMatch
@@ -97,7 +89,7 @@ export default function PairingScreen({ navigation, route }: Props) {
             ? 443
             : 8080;
         setManualPort(String(port));
-        setStatusMessage('Invite looks good — connecting…');
+        setStatusMessage('Connecting…');
 
         setConnectionStatus('connecting');
         const ok = await testRelayConnection(code.relayUrl, port);
@@ -108,7 +100,7 @@ export default function PairingScreen({ navigation, route }: Props) {
             )
             .catch(() => {});
           setConnectionStatus('error');
-          setStatusMessage('Could not connect to the relay server');
+          setStatusMessage("Couldn't reach PantryRun. Check your internet connection and try again.");
           return;
         }
 
@@ -125,15 +117,15 @@ export default function PairingScreen({ navigation, route }: Props) {
 
         if (!invite) {
           // Legacy relay-only pairing (first device / self-host setup)
-          setStatusMessage('Connected to relay server!');
-          Alert.alert('Relay Paired', 'Connected to the relay server.', [
+          setStatusMessage('Connected to your server');
+          Alert.alert('Connected', 'This phone now uses your server.', [
             { text: 'OK', onPress: () => navigation.navigate('Home') },
           ]);
           return;
         }
 
         // ── Family join: enroll with the relay, then store membership ──
-        setStatusMessage('Setting up this device…');
+        setStatusMessage('Joining…');
         const { enrollWithRelay } = await import('../identity/enroll');
         const { acceptFamilyInvite } = await import('../identity/family');
         const { getDeviceId, getDeviceKeypair } = await import('../identity/device');
@@ -169,11 +161,11 @@ export default function PairingScreen({ navigation, route }: Props) {
           import('../identity/familyMembers')
             .then(({ refreshFamilyMembers }) => refreshFamilyMembers())
             .catch(() => {});
-          setStatusMessage('Joined family — sync is starting.');
+          setStatusMessage('You joined the family');
           Alert.alert(
-            'Joined Family',
-            'You are connected and your shared grocery lists are syncing now!',
-            [{ text: 'OK', onPress: () => navigation.navigate('Home') }],
+            "You're in",
+            'Your family\'s lists are on their way to this phone.',
+            [{ text: 'See the lists', onPress: () => navigation.navigate('Home') }],
           );
           return;
         }
@@ -184,13 +176,13 @@ export default function PairingScreen({ navigation, route }: Props) {
         const keyType = await getMasterKeyType();
         const hasKey = !!(await getMasterKey()) && keyType !== 'device';
         if (!hasKey) {
-          setStatusMessage('Enrolled! One step left: family recovery phrase.');
+          setStatusMessage('One step left: the 12 family words');
           Alert.alert(
-            'One More Step',
-            "You've joined the family and this device is enrolled with the relay.\n\nTo unlock the shared lists, enter your family's 12-word recovery phrase (ask the person who invited you).\n\nNote: any lists you created on this device before joining are encrypted with its previous key and won't carry over.",
+            'One more step',
+            "To unlock the shared lists, type your family's 12 words. The person who invited you can find them under Family → Show recovery words.\n\nLists you made on this phone before joining won't carry over.",
             [
               {
-                text: 'Enter Recovery Phrase',
+                text: 'Enter the words',
                 onPress: () => navigation.navigate('Recovery', { mode: 'recover' }),
               },
             ],
@@ -201,21 +193,21 @@ export default function PairingScreen({ navigation, route }: Props) {
             .then(() => import('../identity/familyMembers'))
             .then(({ refreshFamilyMembers }) => refreshFamilyMembers())
             .catch(() => {});
-          setStatusMessage('Joined family — sync is starting.');
+          setStatusMessage('You joined the family');
           Alert.alert(
-            'Joined Family',
-            "This device is enrolled and syncing using its existing key.\n\nIf shared lists don't appear, this device's key differs from the family's — open Settings → Security → Recover from Backup and enter the family's 12-word recovery phrase.",
-            [{ text: 'OK', onPress: () => navigation.navigate('Home') }],
+            "You're in",
+            "Your family's lists are on their way to this phone. If they don't appear, go to Family → Join a family → Use recovery words, and type your family's 12 words.",
+            [{ text: 'See the lists', onPress: () => navigation.navigate('Home') }],
           );
         }
       } catch (err) {
         import('../diagnostics/crash')
           .then(({ reportCrash }) => reportCrash('pairing', err, false))
           .catch(() => {});
-        const message = err instanceof Error ? err.message : 'Invalid pairing code';
+        const message = err instanceof Error ? err.message : "That invite didn't work. Ask for a new one.";
         setConnectionStatus('error');
         setStatusMessage(message);
-        Alert.alert('Pairing Failed', message);
+        Alert.alert("Couldn't join", message);
       } finally {
         joiningRef.current = false;
         setJoining(false);
@@ -232,31 +224,23 @@ export default function PairingScreen({ navigation, route }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inviteToken]);
 
-  // Handle QR code scan result
-  const handleScan = useCallback(
-    async (data: string) => {
-      await completeJoin(data);
-    },
-    [completeJoin],
-  );
-
   // Handle manual test connection
   const handleManualTest = useCallback(async () => {
     if (!manualUrl) {
-      Alert.alert('Missing URL', 'Please enter a WebSocket URL.');
+      Alert.alert('Address missing', 'Enter the address of your server.');
       return;
     }
 
     setTestingConnection(true);
     setConnectionStatus('connecting');
-    setStatusMessage('Testing connection...');
+    setStatusMessage('Connecting…');
 
     const port = parseInt(manualPort, 10) || 8080;
     const ok = await testRelayConnection(manualUrl, port);
 
     if (ok) {
       setConnectionStatus('connected');
-      setStatusMessage('Connected to relay server!');
+      setStatusMessage('Connected to your server');
 
       await updateSettings({
         relayUrl: manualUrl,
@@ -264,429 +248,117 @@ export default function PairingScreen({ navigation, route }: Props) {
       });
     } else {
       setConnectionStatus('error');
-      setStatusMessage('Could not reach the relay server');
-      Alert.alert(
-        'Connection Failed',
-        'Could not reach the relay server. Check the URL and port.',
-      );
+      setStatusMessage("Couldn't reach your server. Check the address and port.");
     }
 
     setTestingConnection(false);
   }, [manualUrl, manualPort]);
 
-  // Connection status indicator
-  const statusColor =
-    connectionStatus === 'connected'
-      ? '#4CAF50'
-      : connectionStatus === 'error'
-        ? '#f44336'
-        : connectionStatus === 'connecting'
-          ? '#FF9800'
-          : '#999';
-
-  const statusIcon =
-    connectionStatus === 'connected'
-      ? '✓'
-      : connectionStatus === 'error'
-        ? '✗'
-        : connectionStatus === 'connecting'
-          ? '⟳'
-          : '•';
-
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
-      <View style={styles.headerBar}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Text style={styles.backText}>← Back</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>Join a Family</Text>
-      </View>
+    <View style={[styles.container, { backgroundColor: theme.bg, paddingTop: insets.top }]}>
+    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled">
+      <PageHeader title="Join a family" onBack={() => navigation.goBack()} />
 
-      {/* ── QR Scanner Section ──────────────────────────────────────── */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Scan Family Invite QR</Text>
-        <Text style={styles.sectionDescription}>
-          Point your camera at the invite QR code shown on your family member's
-          Settings screen.
-        </Text>
+      {statusMessage ? (
+        <PageCard>
+          <View style={styles.status} accessibilityLiveRegion="polite">
+            {connectionStatus === 'connecting' || joining ? (
+              <ActivityIndicator size="small" color={theme.primary} />
+            ) : (
+              <Ionicons
+                name={connectionStatus === 'error' ? 'alert-circle-outline' : 'checkmark-circle'}
+                size={24}
+                color={connectionStatus === 'error' ? theme.danger : theme.primary}
+              />
+            )}
+            <Text style={[styles.statusText, { color: theme.text }]}>{statusMessage}</Text>
+          </View>
+        </PageCard>
+      ) : null}
 
+      <PageCard title="Scan their code">
+        <PageText>On their phone, open PantryRun, go to Family and tap Show QR code. Then point this phone at it.</PageText>
         {scannerActive ? (
-          <View style={styles.scannerContainer}>
+          <View style={styles.scanner}>
             <CameraScanner
               onScan={(token) => {
                 setScannerActive(false);
-                handleScan(token);
+                completeJoin(token);
               }}
               onCancel={() => setScannerActive(false)}
             />
           </View>
         ) : (
-          <TouchableOpacity
-            style={styles.scanButton}
-            onPress={() => setScannerActive(true)}
-          >
-            <Text style={styles.scanButtonText}>Scan QR Code</Text>
-          </TouchableOpacity>
+          <PageButton label="Scan QR code" icon="qr-code-outline" onPress={() => setScannerActive(true)} disabled={joining} />
         )}
-      </View>
+      </PageCard>
 
-      {/* ── Paste Invite Link or Code ───────────────────────────────── */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Paste Invite Link</Text>
-        <Text style={styles.sectionDescription}>
-          If your family member shared an invite link over text or WhatsApp,
-          paste it here to join their shared lists.
-        </Text>
-        <TextInput
-          style={styles.input}
+      <PageCard title="Or paste an invite">
+        <PageText>Copy the whole message they sent you and paste it here.</PageText>
+        <PageInput
           value={pastedInvite}
           onChangeText={setPastedInvite}
-          placeholder="pantryrun://invite?token=..."
-          placeholderTextColor="#999"
-          autoCapitalize="none"
-          autoCorrect={false}
+          placeholder="Paste the message"
+          accessibilityLabel="Invite message"
           multiline
+          style={styles.pasteInput}
         />
-        <TouchableOpacity
-          style={[
-            styles.testButton,
-            (!pastedInvite.trim() || joining) && styles.testButtonDisabled,
-          ]}
-          disabled={!pastedInvite.trim() || joining}
-          onPress={() => {
-            const trimmed = pastedInvite.trim();
-            const extracted = parseInviteUrl(trimmed) ?? trimmed;
-            completeJoin(extracted);
-          }}
-        >
-          {joining ? (
-            <ActivityIndicator size="small" color="#fff" />
-          ) : (
-            <Text style={styles.testButtonText}>Join Family</Text>
-          )}
-        </TouchableOpacity>
+        <PageButton
+          label={joining ? 'Joining…' : 'Join family'}
+          kind="secondary"
+          disabled={!pastedInvite.trim()}
+          busy={joining}
+          onPress={() => completeJoin(findInvite(pastedInvite) ?? pastedInvite.trim())}
+        />
+      </PageCard>
+
+      <PageCard title="Lost your old phone?">
+        <PageText>Your 12 recovery words bring your lists back on this one.</PageText>
+        <PageButton
+          label="Use recovery words"
+          kind="secondary"
+          icon="key-outline"
+          onPress={() => navigation.navigate('Recovery', { mode: 'recover' })}
+        />
+      </PageCard>
+
+      <View style={styles.advanced}>
+        <PageButton
+          label="I run my own server"
+          kind="link"
+          expanded={showServer}
+          onPress={() => setShowServer((v) => !v)}
+        />
       </View>
-
-      {/* ── Manual URL Input ────────────────────────────────────────── */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Manual Connection</Text>
-        <Text style={styles.sectionDescription}>
-          Enter the WebSocket URL and port of your relay server.
-        </Text>
-
-        <View style={styles.inputRow}>
-          <Text style={styles.inputLabel}>WebSocket URL</Text>
-          <TextInput
-            style={styles.input}
+      {showServer ? (
+        <PageCard title="Your server">
+          <PageInput
             value={manualUrl}
             onChangeText={setManualUrl}
             placeholder="ws://192.168.1.100"
-            placeholderTextColor="#999"
+            accessibilityLabel="Server address"
             keyboardType="url"
-            autoCapitalize="none"
-            autoCorrect={false}
           />
-        </View>
-
-        <View style={styles.inputRow}>
-          <Text style={styles.inputLabel}>Port</Text>
-          <TextInput
-            style={[styles.input, styles.portInput]}
+          <PageInput
             value={manualPort}
             onChangeText={setManualPort}
             placeholder="8080"
-            placeholderTextColor="#999"
+            accessibilityLabel="Port"
             keyboardType="numeric"
           />
-        </View>
-
-        <TouchableOpacity
-          style={[
-            styles.testButton,
-            testingConnection && styles.testButtonDisabled,
-          ]}
-          onPress={handleManualTest}
-          disabled={testingConnection}
-        >
-          {testingConnection ? (
-            <ActivityIndicator size="small" color="#fff" />
-          ) : (
-            <Text style={styles.testButtonText}>Test Connection</Text>
-          )}
-        </TouchableOpacity>
-      </View>
-
-      {/* ── Recover from Backup ──────────────────────────────────────── */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Lost Your Device?</Text>
-        <Text style={styles.sectionDescription}>
-          If you've lost access to all your devices but have your recovery
-          phrase, you can restore your family key here.
-        </Text>
-        <TouchableOpacity
-          style={styles.recoverButton}
-          onPress={() =>
-            navigation.navigate('Recovery', { mode: 'recover' })
-          }
-        >
-          <Text style={styles.recoverButtonText}>
-            🔑 Recover from Backup
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* ── Connection Status ───────────────────────────────────────── */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Status</Text>
-
-        <View style={styles.statusRow}>
-          <View style={[styles.statusDot, { backgroundColor: statusColor }]}>
-            <Text style={styles.statusIcon}>{statusIcon}</Text>
-          </View>
-          <View style={styles.statusInfo}>
-            <Text style={styles.statusLabel}>
-              {connectionStatus === 'connected'
-                ? 'Connected'
-                : connectionStatus === 'error'
-                  ? 'Error'
-                  : connectionStatus === 'connecting'
-                    ? 'Connecting...'
-                    : 'Not connected'}
-            </Text>
-            {statusMessage ? (
-              <Text style={styles.statusMessage}>{statusMessage}</Text>
-            ) : null}
-          </View>
-        </View>
-
-        {parsedCode && (
-          <View style={styles.parsedCodeInfo}>
-            <Text style={styles.parsedLabel}>Relay URL:</Text>
-            <Text style={styles.parsedValue} selectable>
-              {parsedCode.relayUrl}
-            </Text>
-            <Text style={styles.parsedLabel}>Family ID:</Text>
-            <Text style={styles.parsedValue} selectable>
-              {parsedCode.familyId}
-            </Text>
-            <Text style={styles.parsedLabel}>Device ID:</Text>
-            <Text style={styles.parsedValue} selectable>
-              {parsedCode.deviceId}
-            </Text>
-          </View>
-        )}
-      </View>
-
-      <View style={styles.bottomSpacer} />
+          <PageButton label="Connect" kind="secondary" onPress={handleManualTest} busy={testingConnection} />
+        </PageCard>
+      ) : null}
     </ScrollView>
     </View>
   );
 }
 
-// ─── Styles ──────────────────────────────────────────────────────────────────
-
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f5f5f5',
-  },
-  title: {
-    fontSize: 28,
-    fontFamily: fonts.bold,
-    color: '#333',
-    padding: 20,
-    paddingBottom: 8,
-  },
-  section: {
-    margin: 12,
-    marginTop: 4,
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontFamily: fonts.semibold,
-    color: '#333',
-    marginBottom: 8,
-  },
-  sectionDescription: {
-    fontFamily: fonts.regular,
-    fontSize: 13,
-    color: '#666',
-    marginBottom: 12,
-    lineHeight: 18,
-  },
-  scannerPlaceholder: {
-    height: 200,
-    backgroundColor: '#f0f0f0',
-    borderRadius: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: '#ddd',
-    borderStyle: 'dashed',
-  },
-  scannerContainer: {
-    height: 300,
-    borderRadius: 8,
-    overflow: 'hidden',
-  },
-  scannerActive: {
-    alignItems: 'center',
-    gap: 12,
-  },
-  scannerText: {
-    fontFamily: fonts.regular,
-    fontSize: 13,
-    color: '#666',
-    marginTop: 8,
-  },
-  scanButton: {
-    backgroundColor: '#4CAF50',
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    borderRadius: 8,
-  },
-  scanButtonText: {
-    color: '#fff',
-    fontSize: 14,
-    fontFamily: fonts.semibold,
-  },
-  cancelButton: {
-    marginTop: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-  },
-  cancelText: {
-    color: '#f44336',
-    fontFamily: fonts.regular,
-    fontSize: 14,
-  },
-  inputRow: {
-    marginBottom: 12,
-  },
-  inputLabel: {
-    fontFamily: fonts.regular,
-    fontSize: 13,
-    color: '#666',
-    marginBottom: 4,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 8,
-    padding: 10,
-    fontFamily: fonts.regular,
-    fontSize: 14,
-    color: '#333',
-    backgroundColor: '#fafafa',
-  },
-  portInput: {
-    width: 120,
-  },
-  testButton: {
-    backgroundColor: '#2196F3',
-    paddingVertical: 10,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  testButtonDisabled: {
-    opacity: 0.6,
-  },
-  testButtonText: {
-    color: '#fff',
-    fontSize: 14,
-    fontFamily: fonts.semibold,
-  },
-  statusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  statusDot: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  statusIcon: {
-    color: '#fff',
-    fontSize: 18,
-    fontFamily: fonts.bold,
-  },
-  statusInfo: {
-    flex: 1,
-  },
-  statusLabel: {
-    fontSize: 16,
-    fontFamily: fonts.semibold,
-    color: '#333',
-  },
-  statusMessage: {
-    fontFamily: fonts.regular,
-    fontSize: 13,
-    color: '#666',
-    marginTop: 2,
-  },
-  parsedCodeInfo: {
-    marginTop: 12,
-    padding: 12,
-    backgroundColor: '#f8f8f8',
-    borderRadius: 8,
-  },
-  parsedLabel: {
-    fontFamily: fonts.regular,
-    fontSize: 11,
-    color: '#999',
-    marginTop: 6,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  parsedValue: {
-    fontSize: 13,
-    color: '#333',
-    fontFamily: 'monospace',
-    marginTop: 1,
-  },
-  bottomSpacer: {
-    height: 40,
-  },
-  headerBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 4,
-  },
-  backBtn: {
-    paddingRight: 8,
-    paddingVertical: 4,
-  },
-  backText: {
-    fontSize: 16,
-    color: '#4CAF50',
-    fontFamily: fonts.semibold,
-  },
-  recoverButton: {
-    backgroundColor: '#FF9800',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  recoverButtonText: {
-    color: '#fff',
-    fontSize: 14,
-    fontFamily: fonts.semibold,
-  },
+  container: { flex: 1 },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  statusText: { flex: 1, fontFamily: fonts.semibold, fontSize: 16, lineHeight: 22 },
+  scanner: { height: 380, borderRadius: 16, overflow: 'hidden' },
+  pasteInput: { minHeight: 88, maxHeight: 160, textAlignVertical: 'top' },
+  advanced: { alignItems: 'center' },
 });
