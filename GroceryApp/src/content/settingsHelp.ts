@@ -72,6 +72,10 @@ export const SETTINGS_HELP: Record<string, { title: string; body: string }> = {
     title: 'Prices I add myself',
     body: 'Uses the prices you type in when comparing stores.',
   },
+  freshWeight: {
+    title: 'Fresh food by',
+    body: 'Sets the amount used when you add loose fruit, vegetables or meat. Packaged food keeps the size on the pack, and items already on your lists stay as they are.',
+  },
   fsa: {
     title: 'Postal area',
     body: 'The first three characters of your postal code, used to find prices at stores near you.',
@@ -81,8 +85,8 @@ export const SETTINGS_HELP: Record<string, { title: string; body: string }> = {
     body: "Adds a camera button to the Shop tab. Take a photo of a paper flyer and its prices are used to plan your trip.",
   },
   deleteAll: {
-    title: 'Delete All Data',
-    body: "Erases lists and keys from this phone only. Without your 12-word phrase or another family phone, they can't be recovered.",
+    title: 'Erase this phone',
+    body: "Erases lists and keys from this phone only. Without your 12 recovery words or another family phone, they can't be recovered.",
   },
 };
 

@@ -5,6 +5,7 @@
 
 import { findCatalogItem, GROCERY_CATALOG, type CatalogItem } from '../data/groceryCatalog';
 import { parseVoiceText } from '../voice/nlp';
+import { usualAmount } from './freshWeight';
 import { inferCategory } from './inferCategory';
 
 export interface QuickLine {
@@ -17,7 +18,7 @@ export interface QuickLine {
 
 /** A catalog item as a list line, in the amount stores sell it in. */
 export function catalogLine(item: CatalogItem): QuickLine {
-  return { name: item.name, quantity: item.quantity, unit: item.unit, category: item.category };
+  return { name: item.name, ...usualAmount(item), category: item.category };
 }
 
 /** One phrase ("2 dozen eggs", "milk") as a list line, or null when nothing is named. */
@@ -27,11 +28,11 @@ function phraseToLine(phrase: string): QuickLine | null {
   if (!/[\p{L}\p{N}]/u.test(name)) return null;
   const catalog = findCatalogItem(name);
   // No amount given: use how the item is usually sold, so it can be priced.
-  const usual = catalog && parsed.unit === '' && parsed.quantity === 1;
+  const { quantity, unit } = catalog && parsed.unit === '' && parsed.quantity === 1 ? usualAmount(catalog) : parsed;
   return {
     name,
-    quantity: usual ? catalog.quantity : parsed.quantity,
-    unit: usual ? catalog.unit : parsed.unit,
+    quantity,
+    unit,
     category: catalog?.category ?? inferCategory(name),
     ...(parsed.notes ? { notes: parsed.notes } : {}),
   };

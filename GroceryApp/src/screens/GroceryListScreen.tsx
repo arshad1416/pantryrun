@@ -37,7 +37,7 @@ import AddBar, { ADD_BAR_TOTAL_HEIGHT } from '../components/AddBar';
 import ImportListSheet from './ImportListSheet';
 import FlyerScanFlow from '../components/FlyerScanFlow';
 import PriceSetup from '../components/PriceSetup';
-import { isListBackupOn } from '../identity/listBackup';
+import { getRelayToken } from '../identity/enroll';
 import StopOptimizer from '../components/StopOptimizer';
 import UndoToast from '../components/UndoToast';
 import { usePriceStore } from '../pricing/price-store';
@@ -241,7 +241,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
       setPricesReady(false);
       return;
     }
-    isListBackupOn().then(setPricesReady).catch(() => {});
+    getRelayToken().then((token) => setPricesReady(token !== null)).catch(() => {});
   }, [isFocused]);
 
   const [autoSortByRoute, setAutoSortByRoute] = useState<boolean>(() => {

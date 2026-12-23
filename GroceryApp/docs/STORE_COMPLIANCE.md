@@ -4,8 +4,7 @@
 > PantryRun-hosted relay as the default (`wss://relay.pantryrun.app`).
 > **Package:** `com.shiftlogichq.pantryrun`
 > **Privacy policy URL (everywhere):** `https://www.pantryrun.app/privacy`
-> **Support URL:** `https://www.pantryrun.app/support` (page in `site/support/`,
-> deploy it first — it 404s until then)
+> **Support URL:** `https://www.pantryrun.app/support` (page in `site/public/support.html`)
 
 This document contains all declarations needed for Google Play Console and Apple App Store Connect submissions.
 
@@ -77,7 +76,7 @@ Answered conservatively:
 |---|---|
 | Does your app collect or share any of the required user data types? | **Yes** |
 | Is all of the user data collected by your app encrypted in transit? | **Yes** (TLS to `relay.pantryrun.app`, Open Food Facts, USDA; list content additionally E2E) |
-| Do you provide a way for users to request that their data is deleted? | **Yes** — in-app Settings → Delete All Data; relay copies are deleted on request to privacy@pantryrun.app (single updates also expire after 30 days) |
+| Do you provide a way for users to request that their data is deleted? | **Yes** — in-app Settings → Delete the server's copy and Settings → Erase this phone; privacy@pantryrun.app for people who no longer have the app (single updates also expire after 30 days) |
 
 ### Data types to declare
 
@@ -124,7 +123,7 @@ Answered conservatively:
 | Practice | Status |
 |----------|--------|
 | Data is encrypted in transit | ✅ Yes |
-| Users can request data deletion | ✅ Yes (in-app + privacy@pantryrun.app for relay copies) |
+| Users can request data deletion | ✅ Yes (in-app, for this phone and for the relay copy) |
 | Committed to following the Families Policy | ❌ No (not targeted at children) |
 | Independent security review | Optional; not claimed |
 
@@ -327,7 +326,7 @@ that never initializes would be an over-declaration.
 | **Data at rest on server** | Encrypted blobs + routing metadata (30-day retention) | Same — encrypted blobs + routing metadata, 30-day retention |
 | **Flyer photos** | User's relay (+ whatever extractor they configure) | Developer's relay; Ollama on our hardware, or Alibaba Cloud Qwen-VL if `QWEN_API_KEY` is set |
 | **Store data-safety forms** | Would be "no collection" | Declarations in §§1–2 |
-| **Data deletion** | In-app Delete All Data; operator deletes relay data | In-app Delete All Data; relay copies expire in 30 days or on email to privacy@pantryrun.app |
+| **Data deletion** | In-app Erase this phone and Delete the server's copy | In-app Erase this phone and Delete the server's copy; email to privacy@pantryrun.app for people who no longer have the app |
 | **Price scraping toggle** | Available (no sources implemented yet) | Shown, disabled ("Self-host only") |
 | **Crash reporting** | None (no Sentry DSN) | None |
 
@@ -338,7 +337,7 @@ that never initializes would be an over-declaration.
 ### Google Play Console
 - [ ] Data Safety form filled per Section 1 (Photos, Device or other IDs, Approximate location; decide on Other user-generated content)
 - [ ] Export compliance / government regulations answered (see Section 0)
-- [ ] Privacy policy URL: `https://www.pantryrun.app/privacy` — with the updated policy (`site/privacy/index.html`) deployed
+- [ ] Privacy policy URL: `https://www.pantryrun.app/privacy` — with the updated policy (`site/public/privacy.html`) deployed
 - [ ] `INTERNET` permission justified
 - [ ] `READ_EXTERNAL_STORAGE` maxSdkVersion=32 justified
 - [ ] No SYSTEM_ALERT_WINDOW (removed)
@@ -364,12 +363,12 @@ that never initializes would be an over-declaration.
 - [ ] apple-app-site-association deployed at
       `https://pantryrun.app/.well-known/apple-app-site-association` **and**
       `https://www.pantryrun.app/.well-known/apple-app-site-association` with the
-      real Team ID (`site/.well-known/` has the `TEAMID` placeholder)
+      real Team ID (template: `ios/apple-app-site-association`)
 - [ ] Hosted relay live: `curl https://relay.pantryrun.app/health` → `{"status":"ok",…}`
 
 ### In-App
 - [ ] Privacy screen accessible from Settings
-- [ ] Delete All Data flow works (confirmation → wipe → fresh state)
+- [ ] Erase this phone and Delete the server's copy both work (confirmation → wipe → fresh state)
 - [ ] Price lookup opt-in with disclosure works
 - [ ] Barcode lookup consent prompt shows before first scan
 - [ ] Permission rationale modal shows before OS dialog

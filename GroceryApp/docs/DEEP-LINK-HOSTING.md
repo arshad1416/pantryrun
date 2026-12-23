@@ -27,13 +27,12 @@ file, so keep serving `/.well-known/*` directly on both.
 
 ## Files
 
-Ready-to-host copies (no `_comment` key) live in `site/.well-known/` at the repo
-root; deploy steps are in `site/README.md`. The commented templates stay here:
+The site lives in `site/` at the repo root; deploy steps are in `site/README.md`.
 
-| Platform | Template | Ready-to-host copy | Deploy path (both hosts) | Fill in before deploy |
-|----------|----------|--------------------|--------------------------|-----------------------|
-| iOS | `ios/apple-app-site-association` | `site/.well-known/apple-app-site-association` | `/.well-known/apple-app-site-association` | Replace `TEAMID` with your Apple Team ID |
-| Android | `android/assetlinks.json` | `site/.well-known/assetlinks.json` | `/.well-known/assetlinks.json` | Replace the fingerprint with your app signing cert's SHA-256 |
+| Platform | File | Deploy path (both hosts) | State |
+|----------|------|--------------------------|-------|
+| Android | `site/public/.well-known/assetlinks.json` | `/.well-known/assetlinks.json` | Ready, with Play's app signing fingerprint |
+| iOS | `ios/apple-app-site-association` (template) | `/.well-known/apple-app-site-association` | Needs the Apple Team ID, then copy it to `site/public/.well-known/` |
 
 Notes:
 - Serve as `Content-Type: application/json`, over HTTPS, with NO redirects.
@@ -51,9 +50,9 @@ Notes:
   - iOS: install a TestFlight build and tap an `https://pantryrun.app/invite?…`
     link; it should open PantryRun's Pairing screen. Apple caches the file via
     its CDN, so a fix can take a while to show up.
-- `site/invite/index.html` is a fallback page for `/invite` when the app is not
+- `site/public/invite.html` is a fallback page for `/invite` when the app is not
   installed (or the link was opened in a browser): it hands the token to the
-  app via `groceryapp://` and otherwise points at the stores.
+  app via `pantryrun://` and otherwise points at the stores.
 - In-app routing is already wired: the `invite` path is an alias of the
   `Pairing` screen (`src/navigation/deepLinks.ts`), which reads `token` and
   runs the full join flow.

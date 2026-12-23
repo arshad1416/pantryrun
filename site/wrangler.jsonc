@@ -1,0 +1,15 @@
+{
+  // Static site for pantryrun.app and www.pantryrun.app. See README.md.
+  "name": "pantryrun-site",
+  "compatibility_date": "2026-07-25",
+  "routes": [
+    { "pattern": "pantryrun.app", "custom_domain": true },
+    { "pattern": "www.pantryrun.app", "custom_domain": true }
+  ],
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": "./public",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}

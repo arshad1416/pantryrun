@@ -544,6 +544,69 @@ function normalizeClientPublicKey(pem) {
   }
 }
 
+/**
+ * POST /family/delete-copy { evenIfShared } — an enrolled phone deletes the
+ * stored copy of its family's lists. Phones that still sync would store a new
+ * one, so while another phone is enrolled this answers 409 until the caller
+ * says evenIfShared. The caller's own sockets are closed; its enrollment stays,
+ * because store prices need it.
+ */
+function handleDeleteCopy(req, res) {
+  const reply = (status, body) => {
+    res.writeHead(status, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(body));
+  };
+  // Only the app calls this, never a web page.
+  res.removeHeader('Access-Control-Allow-Origin');
+
+  const authHeader = req.headers['authorization'] || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice('Bearer '.length).trim() : '';
+  const enrollment = enrolledDevices.get(token);
+  if (!enrollment || Date.now() > enrollment.expiresAt) return reply(403, { error: 'Invalid relay token' });
+  if (!checkRateLimit(token)) return reply(429, { error: 'Too many requests' });
+
+  collectBody(req, 1024).then((raw) => {
+    if (raw === null) return reply(413, { error: 'Request body too large' });
+    let evenIfShared;
+    try {
+      evenIfShared = JSON.parse(raw)?.evenIfShared === true;
+    } catch {
+      return reply(400, { error: 'Invalid JSON' });
+    }
+
+    const { familyId, deviceId } = enrollment;
+    const shared = [...(familyDeviceTokens.get(familyId) ?? [])].some((other) => {
+      const device = enrolledDevices.get(other);
+      return device && device.deviceId !== deviceId && Date.now() <= device.expiresAt;
+    });
+    if (shared && !evenIfShared) return reply(409, { error: 'Another phone still syncs with this family' });
+
+    // Closed first, so nothing this phone already sent is stored after the delete.
+    for (const [ws, info] of clientInfo) {
+      if (info.familyId === familyId && info.deviceId === deviceId) {
+        removeClient(ws);
+        ws.close(1000, 'Copy deleted');
+      }
+    }
+    let lists;
+    try {
+      lists = require('./encrypted-store').deleteFamily(familyId);
+    } catch (err) {
+      console.error(`[delete-copy] ${err.message}`);
+      return reply(503, { error: 'Stored lists could not be deleted' });
+    }
+    if (!shared) {
+      // Assistant links hold a sealed copy of the family key and would store new items.
+      for (const [accessToken, data] of oauthTokens) {
+        if (data.familyId === familyId) oauthTokens.delete(accessToken);
+      }
+      persistState();
+    }
+    console.log(`[delete-copy] Deleted ${lists} stored lists`);
+    return reply(200, { deleted: true });
+  });
+}
+
 /** Resolve `Authorization: Bearer <token>` to live token data, or null. */
 function bearerTokenData(req) {
   const authHeader = req.headers['authorization'];
@@ -1360,6 +1423,12 @@ const server = createServer((req, res) => {
         res.end(JSON.stringify({ error: 'Invalid JSON' }));
       }
     });
+    return;
+  }
+
+  // Delete the family's stored (encrypted) lists, on request from its phone.
+  if (req.url === '/family/delete-copy' && req.method === 'POST') {
+    handleDeleteCopy(req, res);
     return;
   }
 

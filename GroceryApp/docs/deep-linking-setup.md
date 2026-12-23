@@ -52,20 +52,12 @@ Before deploying:
 
 ### Android — `assetlinks.json`
 
-**File location in repo:** `android/assetlinks.json`
+**File location in repo:** `site/public/.well-known/assetlinks.json`
 
 **Served at:** `https://pantryrun.app/.well-known/assetlinks.json`
 
-Before deploying:
-
-1. Replace `com.shiftlogichq.pantryrun` with your actual Android package name if different
-2. Replace `REPLACE_WITH_RELEASE_CERT_FINGERPRINT` with your app's SHA-256 release certificate
-   fingerprint. You can generate this with:
-   ```bash
-   keytool -list -v -keystore your-release-key.keystore -alias your-key-alias \
-     | grep "SHA256:" | awk '{print $2}'
-   ```
-3. Serve the file with `Content-Type: application/json`
+The file carries the fingerprint of Play's app signing key. See `site/README.md` for
+how to deploy it and when to change it.
 
 ---
 

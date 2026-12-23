@@ -178,6 +178,9 @@ export const FIELD_CONTEXTS = {
 
 export type HostingTier = 'self_hosted' | 'managed';
 
+/** What fresh food is weighed in. */
+export type WeightUnit = 'lb' | 'kg';
+
 export interface AppSettings {
   hostingTier: HostingTier;
   relayUrl: string;
@@ -191,6 +194,8 @@ export interface AppSettings {
   voiceInputEnabled: boolean;
   barcodeScanningEnabled: boolean;
   theme?: 'system' | 'light' | 'dark';
+  /** Fresh food sold by weight is added in this unit (default lb) */
+  weightUnit?: WeightUnit;
   // Price subsystem adapter enable states
   adapterEnabled?: Record<string, boolean>;
   // Instacart API key (encrypted in secure store)

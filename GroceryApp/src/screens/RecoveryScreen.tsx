@@ -25,6 +25,7 @@ import {
   RecoveryOverwriteError,
 } from '../identity/recovery';
 import { getMasterKey } from '../crypto/index';
+import { pickWordPositions, wrongWordPositions } from '../identity/wordCheck';
 import { afterFamilyKeyRecovered, rejoinAfterRecovery, restoreOutcomeCopy } from '../identity/postRecovery';
 import { confirmKeyReplacement } from './confirmKeyReplacement';
 import { updateSettings } from '../config/settings';
@@ -52,6 +53,10 @@ export default function RecoveryScreen({ navigation, route }: Props) {
   const [recovering, setRecovering] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [validationError, setValidationError] = useState('');
+  /** Words being asked back; null while the words are shown. */
+  const [asked, setAsked] = useState<number[] | null>(null);
+  const [answers, setAnswers] = useState<Record<number, string>>({});
+  const [wrong, setWrong] = useState<number[]>([]);
 
   /**
    * Run recovery, surfacing the one failure that is NOT safe to retry blindly.
@@ -208,6 +213,19 @@ export default function RecoveryScreen({ navigation, route }: Props) {
     );
   }, [navigation]);
 
+  const startCheck = useCallback(() => {
+    setAnswers({});
+    setWrong([]);
+    setAsked(pickWordPositions(phrase.split(/\s+/).length));
+  }, [phrase]);
+
+  const checkWords = useCallback(() => {
+    if (!asked) return;
+    const missed = wrongWordPositions(phrase, asked, answers);
+    setWrong(missed);
+    if (missed.length === 0) handleConfirmed();
+  }, [asked, answers, phrase, handleConfirmed]);
+
   // Handle copy to clipboard (with warning)
   const handleCopy = useCallback(async () => {
     Alert.alert(
@@ -244,7 +262,40 @@ export default function RecoveryScreen({ navigation, route }: Props) {
     <View style={[styles.container, { backgroundColor: theme.bg, paddingTop: insets.top }]}>
     <PageHeader title={title} onBack={() => navigation.goBack()} />
     <FormScrollView style={styles.container} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
-      {mode === 'show' ? (
+      {mode === 'show' && asked ? (
+        <PageCard title="Check your copy">
+          <PageText>Type these words from what you wrote down, to be sure they'll work when you need them.</PageText>
+          {asked.map((i) => (
+            <View key={i}>
+              <Text style={[styles.askLabel, { color: theme.text }]}>Word {i + 1}</Text>
+              <PageInput
+                value={answers[i] ?? ''}
+                onChangeText={(text) => {
+                  setAnswers((current) => ({ ...current, [i]: text }));
+                  setWrong((current) => current.filter((n) => n !== i));
+                }}
+                accessibilityLabel={`Word ${i + 1}`}
+                autoComplete="off"
+                invalid={wrong.includes(i)}
+              />
+            </View>
+          ))}
+          {wrong.length > 0 ? (
+            <PageText tone="danger">
+              {wrong.length === 1
+                ? `Word ${wrong[0] + 1} doesn't match. Check what you wrote down.`
+                : `Words ${wrong.map((i) => i + 1).join(' and ')} don't match. Check what you wrote down.`}
+            </PageText>
+          ) : null}
+          <PageButton
+            label={confirmed ? 'Saved' : 'Check my words'}
+            icon={confirmed ? 'checkmark' : undefined}
+            onPress={checkWords}
+            disabled={confirmed || asked.some((i) => !answers[i]?.trim())}
+          />
+          <PageButton label="Show the words again" kind="link" onPress={() => setAsked(null)} />
+        </PageCard>
+      ) : mode === 'show' ? (
         <PageCard title="Write these down">
           <PageText>
             These 12 words, in this order, open your lists on a new phone. Keep them on paper somewhere safe. Nobody at
@@ -261,7 +312,7 @@ export default function RecoveryScreen({ navigation, route }: Props) {
                 ))}
               </View>
               <PageText tone="quiet">Anyone with these words can read your lists, so only share them with your family.</PageText>
-              <PageButton label={confirmed ? 'Saved' : "I've written them down"} icon={confirmed ? 'checkmark' : undefined} onPress={handleConfirmed} disabled={confirmed} />
+              <PageButton label="I've written them down" onPress={startCheck} />
               <PageButton label="Copy instead" kind="link" onPress={handleCopy} />
             </>
           ) : (
@@ -314,5 +365,6 @@ const styles = StyleSheet.create({
   word: { width: '50%', flexDirection: 'row', alignItems: 'baseline', paddingVertical: 7 },
   wordNumber: { width: 28, fontFamily: fonts.semibold, fontSize: 14 },
   wordText: { flexShrink: 1, fontFamily: fonts.bold, fontSize: 18, lineHeight: 24 },
+  askLabel: { fontFamily: fonts.semibold, fontSize: 16, marginBottom: 6 },
   phraseInput: { minHeight: 112, textAlignVertical: 'top' },
 });

@@ -90,6 +90,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   familyKeyBackupEnabled: true,
   poolUrl: '',
   theme: 'system',
+  weightUnit: 'lb',
   brandLearningEnabled: true,
   brandPreferences: {},
   autoSortByRoute: true,

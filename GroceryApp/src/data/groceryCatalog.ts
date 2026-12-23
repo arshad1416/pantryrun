@@ -5,7 +5,7 @@
  *
  * Units, sizes and brands are calibrated against the StopHop scrape (the
  * Turso tables the relay serves: Loblaw banners, Dec 2026): milk by the 2 L
- * carton, onions by the 3 lb bag, produce and meat by weight. A new line can
+ * carton, onions by the 3 lb bag, loose produce and meat by weight. A new line can
  * then be priced against real offers instead of a bare "1 pcs".
  * Every unit here is one src/pricing/quantity.ts understands.
  *
@@ -13,7 +13,7 @@
  * and "Pineapple" must never match "apple".
  */
 
-import type { BuiltInCategory } from '../types';
+import type { BuiltInCategory, WeightUnit } from '../types';
 
 export interface CatalogItem {
   name: string;
@@ -22,6 +22,8 @@ export interface CatalogItem {
   category: BuiltInCategory;
   unit: string;
   quantity: number;
+  /** Fresh food sold by weight: a usual amount in each unit (see utils/freshWeight). */
+  byWeight?: Record<WeightUnit, number>;
   emoji: string;
   /** Brands commonly sold in Canada; empty for loose produce. */
   brands: string[];
@@ -39,38 +41,48 @@ const c = (
   brands: string[] = [],
 ): CatalogItem => ({ name, aliases, category, unit, quantity, emoji, brands });
 
+/** Fresh food sold by weight. Bagged items list no more kilograms than the usual bag holds. */
+const w = (
+  name: string,
+  category: BuiltInCategory,
+  byWeight: Record<WeightUnit, number>,
+  emoji: string,
+  aliases: string[] = [],
+  brands: string[] = [],
+): CatalogItem => ({ ...c(name, category, byWeight.lb, 'lb', emoji, aliases, brands), byWeight });
+
 export const GROCERY_CATALOG: CatalogItem[] = [
   // ─── Produce ───────────────────────────────────────────────────────────
-  c('Apples', 'produce', 4, 'lb', '🍎', ['apple', 'gala', 'mcintosh', 'honeycrisp', 'granny smith']),
-  c('Bananas', 'produce', 2, 'lb', '🍌', ['banana']),
-  c('Oranges', 'produce', 3, 'lb', '🍊', ['orange', 'navel orange']),
+  w('Apples', 'produce', { lb: 4, kg: 1.5 }, '🍎', ['apple', 'gala', 'mcintosh', 'honeycrisp', 'granny smith']),
+  w('Bananas', 'produce', { lb: 2, kg: 1 }, '🍌', ['banana']),
+  w('Oranges', 'produce', { lb: 3, kg: 1 }, '🍊', ['orange', 'navel orange']),
   c('Clementines', 'produce', 1, 'box', '🍊', ['clementine', 'mandarin', 'mandarins', 'cuties']),
-  c('Grapes', 'produce', 2, 'lb', '🍇', ['grape', 'green grapes', 'red grapes']),
+  w('Grapes', 'produce', { lb: 2, kg: 1 }, '🍇', ['grape', 'green grapes', 'red grapes']),
   c('Strawberries', 'produce', 1, 'pack', '🍓', ['strawberry'], ['Driscoll\'s']),
   c('Blueberries', 'produce', 1, 'pack', '🫐', ['blueberry']),
   c('Raspberries', 'produce', 1, 'pack', '🍓', ['raspberry']),
   c('Watermelon', 'produce', 1, 'pcs', '🍉', []),
   c('Lemons', 'produce', 3, 'pcs', '🍋', ['lemon']),
   c('Limes', 'produce', 4, 'pcs', '🍋', ['lime']),
-  c('Pears', 'produce', 2, 'lb', '🍐', ['pear']),
-  c('Peaches', 'produce', 2, 'lb', '🍑', ['peach']),
-  c('Cherries', 'produce', 1, 'lb', '🍒', ['cherry']),
+  w('Pears', 'produce', { lb: 2, kg: 1 }, '🍐', ['pear']),
+  w('Peaches', 'produce', { lb: 2, kg: 1 }, '🍑', ['peach']),
+  w('Cherries', 'produce', { lb: 1, kg: 0.5 }, '🍒', ['cherry']),
   c('Mango', 'produce', 2, 'pcs', '🥭', ['mangoes', 'mangos']),
   c('Pineapple', 'produce', 1, 'pcs', '🍍', ['pineapples']),
   c('Kiwi', 'produce', 1, 'pack', '🥝', ['kiwis', 'kiwifruit']),
   c('Avocados', 'produce', 2, 'pcs', '🥑', ['avocado']),
-  c('Tomatoes', 'produce', 2, 'lb', '🍅', ['tomato', 'roma tomatoes', 'cherry tomatoes', 'tomatoes on the vine']),
-  c('Potatoes', 'produce', 5, 'lb', '🥔', ['potato', 'russet potatoes', 'yellow potatoes']),
-  c('Sweet Potatoes', 'produce', 2, 'lb', '🍠', ['sweet potato', 'yam', 'yams']),
-  c('Onions', 'produce', 3, 'lb', '🧅', ['onion', 'yellow onions', 'red onions', 'cooking onions']),
+  w('Tomatoes', 'produce', { lb: 2, kg: 1 }, '🍅', ['tomato', 'roma tomatoes', 'cherry tomatoes', 'tomatoes on the vine']),
+  w('Potatoes', 'produce', { lb: 5, kg: 2 }, '🥔', ['potato', 'russet potatoes', 'yellow potatoes']),
+  w('Sweet Potatoes', 'produce', { lb: 2, kg: 1 }, '🍠', ['sweet potato', 'yam', 'yams']),
+  w('Onions', 'produce', { lb: 3, kg: 1 }, '🧅', ['onion', 'yellow onions', 'red onions', 'cooking onions']),
   c('Green Onions', 'produce', 1, 'bunch', '🧅', ['green onion', 'scallions', 'scallion']),
   c('Garlic', 'produce', 1, 'pack', '🧄', []),
-  c('Ginger', 'produce', 0.25, 'lb', '🌿', ['ginger root']),
+  w('Ginger', 'produce', { lb: 0.25, kg: 0.1 }, '🌿', ['ginger root']),
   c('Carrots', 'produce', 454, 'g', '🥕', ['carrot', 'baby carrots']),
   c('Celery', 'produce', 1, 'pcs', '🥬', []),
   c('Cucumber', 'produce', 1, 'pcs', '🥒', ['cucumbers', 'english cucumber']),
   c('Bell Peppers', 'produce', 3, 'pcs', '🫑', ['bell pepper', 'red pepper', 'green pepper', 'sweet peppers']),
-  c('Hot Peppers', 'produce', 0.25, 'lb', '🌶️', ['chili', 'chilies', 'jalapeno', 'jalapenos']),
+  w('Hot Peppers', 'produce', { lb: 0.25, kg: 0.1 }, '🌶️', ['chili', 'chilies', 'jalapeno', 'jalapenos']),
   c('Broccoli', 'produce', 1, 'pcs', '🥦', []),
   c('Cauliflower', 'produce', 1, 'pcs', '🥦', []),
   c('Lettuce', 'produce', 1, 'pcs', '🥬', ['romaine', 'iceberg lettuce'], ["President's Choice", "PC Organics", "GoodLeaf", "Inspired Leaves", "Vision Greens"]),
@@ -84,8 +96,8 @@ export const GROCERY_CATALOG: CatalogItem[] = [
   c('Eggplant', 'produce', 1, 'pcs', '🍆', []),
   c('Squash', 'produce', 1, 'pcs', '🎃', ['butternut squash', 'acorn squash', 'pumpkin']),
   c('Asparagus', 'produce', 1, 'bunch', '🌱', []),
-  c('Green Beans', 'produce', 1, 'lb', '🌱', ['peas', 'snap peas', 'snow peas']),
-  c('Beets', 'produce', 2, 'lb', '🥔', ['beet', 'radishes', 'radish', 'turnip', 'turnips']),
+  w('Green Beans', 'produce', { lb: 1, kg: 0.5 }, '🌱', ['peas', 'snap peas', 'snow peas']),
+  w('Beets', 'produce', { lb: 2, kg: 1 }, '🥔', ['beet', 'radishes', 'radish', 'turnip', 'turnips']),
   c('Arugula', 'produce', 1, 'pack', '🥬', []),
   c('Fresh Herbs', 'produce', 1, 'bunch', '🌿', ['herbs', 'basil', 'parsley', 'cilantro', 'dill', 'mint', 'rosemary', 'thyme']),
 
@@ -102,21 +114,21 @@ export const GROCERY_CATALOG: CatalogItem[] = [
   c('Yogurt', 'dairy', 650, 'g', '🥣', ['yoghurt', 'greek yogurt'], ['Oikos', 'Liberté', 'Astro', 'Activia', 'iÖGO', 'Danone', 'Olympic', ...HOUSE]),
 
   // ─── Meat & seafood ────────────────────────────────────────────────────
-  c('Chicken Breast', 'meat', 1, 'kg', '🍗', ['chicken breasts', 'chicken'], ["President's Choice", "Maple Leaf", "PC Blue Menu", "No Name", "Sufra", "Watson Ridge", "Olymel", "Yorkshire Valley Farms"]),
-  c('Chicken Thighs', 'meat', 1, 'kg', '🍗', ['chicken thigh']),
-  c('Chicken Wings', 'meat', 1, 'kg', '🍗', ['wings', 'chicken wing']),
+  w('Chicken Breast', 'meat', { lb: 2, kg: 1 }, '🍗', ['chicken breasts', 'chicken'], ["President's Choice", "Maple Leaf", "PC Blue Menu", "No Name", "Sufra", "Watson Ridge", "Olymel", "Yorkshire Valley Farms"]),
+  w('Chicken Thighs', 'meat', { lb: 2, kg: 1 }, '🍗', ['chicken thigh']),
+  w('Chicken Wings', 'meat', { lb: 2, kg: 1 }, '🍗', ['wings', 'chicken wing']),
   c('Whole Chicken', 'meat', 1, 'pcs', '🍗', ['rotisserie chicken', 'roast chicken']),
-  c('Ground Beef', 'meat', 450, 'g', '🥩', ['lean ground beef', 'extra lean ground beef', 'minced beef', 'hamburger meat'], ["Butcher's Choice", "President's Choice", "Fontaine Family", "Silvo", "Shefa"]),
-  c('Steak', 'meat', 500, 'g', '🥩', ['beef steak', 'striploin', 'ribeye', 'sirloin', 'beef']),
-  c('Pork Chops', 'meat', 1, 'kg', '🥩', ['pork chop', 'pork', 'pork loin', 'pork tenderloin']),
-  c('Ground Turkey', 'meat', 454, 'g', '🍗', ['turkey']),
+  w('Ground Beef', 'meat', { lb: 1, kg: 0.5 }, '🥩', ['lean ground beef', 'extra lean ground beef', 'minced beef', 'hamburger meat'], ["Butcher's Choice", "President's Choice", "Fontaine Family", "Silvo", "Shefa"]),
+  w('Steak', 'meat', { lb: 1, kg: 0.5 }, '🥩', ['beef steak', 'striploin', 'ribeye', 'sirloin', 'beef']),
+  w('Pork Chops', 'meat', { lb: 2, kg: 1 }, '🥩', ['pork chop', 'pork', 'pork loin', 'pork tenderloin']),
+  w('Ground Turkey', 'meat', { lb: 1, kg: 0.5 }, '🍗', ['turkey']),
   c('Burgers', 'meat', 1, 'box', '🍔', ['burger', 'hamburgers', 'burger patties', 'veggie burgers'], ['Schneiders', 'Beyond Meat', ...HOUSE]),
-  c('Ribs', 'meat', 1, 'kg', '🍖', ['back ribs', 'short ribs']),
+  w('Ribs', 'meat', { lb: 2, kg: 1 }, '🍖', ['back ribs', 'short ribs']),
   c('Bacon', 'meat', 375, 'g', '🥓', [], ["President's Choice", "Schneiders", "Maple Leaf", "No Name", "Maple Lodge Farms", "Hormel", "Lafleur", "Mitchell's Gourmet Foods"]),
   c('Ham', 'meat', 175, 'g', '🥓', ['sliced ham', 'deli ham', 'deli meat', 'cold cuts'], ['Maple Leaf', 'Schneiders', 'Olymel', 'Piller\'s']),
   c('Sausages', 'meat', 500, 'g', '🌭', ['sausage', 'italian sausage', 'breakfast sausage'], ['Schneiders', 'Maple Leaf', 'Piller\'s', "Johnsonville"]),
   c('Hot Dogs', 'meat', 450, 'g', '🌭', ['hot dog', 'wieners', 'wiener', 'franks'], ['Schneiders', 'Maple Leaf', 'Shopsy\'s']),
-  c('Salmon', 'meat', 450, 'g', '🐟', ['salmon fillet', 'salmon fillets', 'atlantic salmon'], ["President's Choice", "Seaquest", "High Liner", "No Name", "Nanuk", "PC Blue Menu"]),
+  w('Salmon', 'meat', { lb: 1, kg: 0.5 }, '🐟', ['salmon fillet', 'salmon fillets', 'atlantic salmon'], ["President's Choice", "Seaquest", "High Liner", "No Name", "Nanuk", "PC Blue Menu"]),
   c('Fish Fillets', 'meat', 400, 'g', '🐟', ['fish', 'tilapia', 'cod', 'haddock', 'basa', 'trout'], ['High Liner', ...HOUSE]),
   c('Shrimp', 'meat', 340, 'g', '🦐', ['prawns', 'prawn'], ['Clearwater', 'High Liner', ...HOUSE]),
   c('Tofu', 'meat', 454, 'g', '🧊', [], ['Sunrise', 'Soyganic', 'Unisoya']),

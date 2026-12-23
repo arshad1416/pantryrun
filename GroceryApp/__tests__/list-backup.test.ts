@@ -1,5 +1,6 @@
 /**
- * Backing up lists without inviting anyone (listBackup.ts), and a phone
+ * Backing up lists without inviting anyone (listBackup.ts), prices without a
+ * backup, deleting the server's copy (serverCopy.ts), and a phone
  * signing itself back in after its server sign-in lapsed (serverConnection.ts).
  * Real identity / enroll / settings code; only fetch and sync start are faked.
  */
@@ -11,7 +12,7 @@ import { keyBackupMock } from '../__mocks__/expo-modules-core';
 import { initSettings, getSettings, updateSettings } from '../src/config/settings';
 import { initCrypto } from '../src/crypto';
 import { clearDeviceIdentity, getDeviceKeypair, initDeviceIdentity } from '../src/identity/device';
-import { clearRelayCredentials, getRelayToken } from '../src/identity/enroll';
+import { clearRelayCredentials, getRelayToken, getSyncToken } from '../src/identity/enroll';
 import { clearFamilyMembership, ensureFamilyMembership, getFamilyId } from '../src/identity/family';
 import { __resetKeyBackupForTests, readBackedUpFamilyKey } from '../src/identity/keyBackup';
 import {
@@ -25,13 +26,19 @@ import { createFamilyInviteLink } from '../src/identity/invite-link';
 import { generateRecoveryPhrase } from '../src/identity/recovery';
 import {
   __resetServerConnectionForTests,
+  connectForPrices,
   connectToServer,
   renewServerConnection,
 } from '../src/identity/serverConnection';
+import { deleteServerCopy } from '../src/identity/serverCopy';
+import { relayGetJson } from '../src/pricing/relay-client';
 import { FakeRelay } from './fixtures/fakeRelay';
 
 const mockBootstrap = jest.fn(async () => 'connected');
 jest.mock('../src/sync/bootstrap', () => ({ bootstrapSync: () => mockBootstrap() }));
+
+const mockDisconnect = jest.fn(async () => {});
+jest.mock('../src/sync/sync-manager', () => ({ syncManager: { disconnect: () => mockDisconnect() } }));
 
 let relay: FakeRelay;
 
@@ -44,7 +51,7 @@ beforeEach(async () => {
   await initDeviceIdentity();
   await ensureFamilyMembership(getDeviceKeypair());
   await initSettings();
-  await updateSettings({ listBackupRequested: undefined });
+  await updateSettings({ listBackupRequested: undefined, listBackupDeclined: undefined });
   await generateRecoveryPhrase();
   relay = new FakeRelay();
   (globalThis as any).fetch = relay.fetch;
@@ -53,6 +60,7 @@ beforeEach(async () => {
   __resetListBackupForTests();
   __resetServerConnectionForTests();
   mockBootstrap.mockClear();
+  mockDisconnect.mockClear();
 });
 
 afterEach(() => {
@@ -117,5 +125,89 @@ describe('a lapsed sign-in', () => {
     expect(await renewServerConnection()).toBe(false);
     await clearRelayCredentials();
     expect(await connectToServer()).toBe('failed');
+  });
+});
+
+describe('prices without a backup', () => {
+  it('signs in but never starts syncing or calls the lists backed up', async () => {
+    expect(await connectForPrices()).toBe('connected');
+    expect(await getRelayToken()).toBeTruthy();
+    expect(await getSyncToken()).toBeNull();
+    expect(await isListBackupOn()).toBe(false);
+    expect(mockBootstrap).not.toHaveBeenCalled();
+    expect((await readBackedUpFamilyKey())?.server).toBeUndefined();
+  });
+
+  it('turning on backup or inviting someone later starts syncing', async () => {
+    await connectForPrices();
+    expect(await turnOnListBackup()).toBe('connected');
+    expect(await isListBackupOn()).toBe(true);
+    expect(mockBootstrap).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not claim a backup that could not reach the server', async () => {
+    await connectForPrices();
+    relay.offline = true;
+    expect(await turnOnListBackup()).toBe('offline');
+    expect(await isListBackupOn()).toBe(false);
+  });
+
+  it('leaves a phone that already syncs as it is', async () => {
+    await connectToServer();
+    expect(await connectForPrices()).toBe('connected');
+    expect(await isListBackupOn()).toBe(true);
+    expect(relay.tokens).toBe(1);
+  });
+
+  it('syncs when backup and prices are asked for at the same moment', async () => {
+    await Promise.all([connectForPrices(), connectToServer()]);
+    expect(await isListBackupOn()).toBe(true);
+  });
+
+  it('renews a lapsed sign-in when prices are refused, and still keeps the lists here', async () => {
+    await connectForPrices();
+    relay.refuse = 'tok-1';
+    expect(await relayGetJson('/api/prices/deals')).toEqual({ ok: true });
+    expect(await getRelayToken()).toBe('tok-2');
+    expect(await isListBackupOn()).toBe(false);
+    expect(mockBootstrap).not.toHaveBeenCalled();
+  });
+});
+
+describe("deleting the server's copy", () => {
+  it('stops syncing first, keeps prices and does not offer a backup again', async () => {
+    await turnOnListBackup();
+    mockBootstrap.mockClear();
+    relay.onDelete = async () => {
+      // By the time the server is asked, this phone can no longer upload.
+      expect(await getSyncToken()).toBeNull();
+      expect(mockDisconnect).toHaveBeenCalled();
+      return 200;
+    };
+    expect(await deleteServerCopy()).toBe('deleted');
+    expect(await isListBackupOn()).toBe(false);
+    expect(await getRelayToken()).toBeTruthy();
+    expect(getSettings().listBackupDeclined).toBe(true);
+    expect((await readBackedUpFamilyKey())?.server).toBeUndefined();
+    expect(mockBootstrap).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [409, 'shared'],
+    [404, 'unsupported'],
+    [503, 'failed'],
+  ])('a %i answer changes nothing on this phone', async (status, outcome) => {
+    await turnOnListBackup();
+    relay.onDelete = async () => status;
+    expect(await deleteServerCopy()).toBe(outcome);
+    expect(await isListBackupOn()).toBe(true);
+    expect(getSettings().listBackupDeclined).toBeUndefined();
+  });
+
+  it('says so when offline', async () => {
+    await turnOnListBackup();
+    relay.offline = true;
+    expect(await deleteServerCopy()).toBe('offline');
+    expect(await isListBackupOn()).toBe(true);
   });
 });

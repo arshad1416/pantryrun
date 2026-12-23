@@ -555,13 +555,17 @@ check('S10: Android App Actions shortcuts.xml is registered and matches its conf
   );
 });
 
-pending('S5: hosted association files carry real IDs, not placeholders', () => {
-  // site/.well-known/* are the ready-to-host copies for the pantryrun-site Worker.
-  // Universal / app links cannot verify until the owner fills these in.
-  const aasa = readDoc('../site/.well-known/apple-app-site-association');
-  const links = readDoc('../site/.well-known/assetlinks.json');
+check('S5: the site\'s Android app-link file names this app and a real signing certificate', () => {
+  const [{ target }] = JSON.parse(readDoc('../site/public/.well-known/assetlinks.json'));
+  assert.equal(target.package_name, 'com.shiftlogichq.pantryrun');
+  assert.ok(target.sha256_cert_fingerprints.length > 0);
+  for (const print of target.sha256_cert_fingerprints) assert.match(print, /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
+});
+
+pending('S5b: the site has the iPhone app-link file', () => {
+  // Universal links can't verify until the owner fills in the Apple Team ID.
+  const aasa = readDoc('../site/public/.well-known/apple-app-site-association');
   assert.ok(!aasa.includes('TEAMID.'), 'apple-app-site-association still has the TEAMID placeholder');
-  assert.ok(!links.includes('REPLACE_WITH_'), 'assetlinks.json still has the SHA-256 placeholder');
 });
 
 let failed = 0;

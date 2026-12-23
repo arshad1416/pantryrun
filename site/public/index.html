@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PantryRun · A shared grocery list for your household</title>
+<meta name="description" content="Add groceries, invite another shopper and check things off together. PantryRun keeps your household on one private list.">
+<link rel="icon" href="/assets/basket.svg"><link rel="stylesheet" href="/assets/site.css"><script defer src="/assets/site.js"></script></head>
+<body><a href="#main" class="skip">Skip to content</a>
+<header class="bar bounds"><a class="brand" href="/" aria-label="PantryRun home"><img src="/assets/basket.svg" alt="" width="42" height="40">PantryRun</a>
+<nav aria-label="Main"><a href="#how">How it works</a><a href="#plans">Plans</a><a href="/privacy">Privacy</a><a href="/support">Support</a></nav>
+</header>
+<main id="main">
+<section class="hero bounds">
+<div class="pitch">
+<h1>Get groceries<br>out of the <br>group chat.</h1>
+<p>Add three lemons to your list from the kitchen. Whoever’s at the store sees them on their phone. Sharing is free.</p>
+<div id="access" tabindex="-1"><a class="primary" href="mailto:support@pantryrun.app?subject=PantryRun%20Android%20testing&amp;body=Hi%21%20Can%20my%20household%20try%20PantryRun%20on%20Android%3F"><span>Request Android access</span></a>
+<button class="watch" type="button" aria-haspopup="dialog"><span aria-hidden="true">▶</span>Nine Lemons (17s)</button></div>
+<small id="status">Android testing only. Opens your email app.</small>
+</div>
+<div class="showcase" role="group" aria-label="Shared grocery list demo">
+<div class="stage" aria-hidden="true">
+<img class="render" width="1440" height="1260" src="/assets/counter.webp" fetchpriority="high" alt=""><div class="device home"><strong>At home</strong>
+<div class="glass"><img class="capture" src="/assets/add.webp" alt="">
+<img class="crop" src="/assets/lemons-row.webp" alt=""><div class="touch"></div>
+<svg viewBox="0 0 48 48" class="tick" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="11" fill="#15803d"/><path d="M11 24l9 9 17-19" stroke="white" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none" pathLength="1"/></svg>
+</div></div><div class="device shop"><strong>In the aisle</strong>
+<div class="glass"><img class="capture" src="/assets/list.webp" alt="">
+<img class="crop" src="/assets/lemons-row.webp" alt=""><div class="touch"></div>
+<svg viewBox="0 0 48 48" class="tick" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="11" fill="#15803d"/><path d="M11 24l9 9 17-19" stroke="white" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none" pathLength="1"/></svg>
+</div></div>
+</div>
+<div class="demoControls">
+<button type="button" id="got" aria-describedby="hint">Add 3 lemons</button>
+<button type="button" id="zoom" aria-haspopup="dialog">Enlarge screens</button>
+</div>
+<div role="status" id="hint">Try adding lemons from home.</div><span class="note">Simulated sync</span>
+
+</div></section>
+<section id="how"><div class="bounds spread">
+<div class="still-life"><img src="/assets/eggs.webp" height="1080" width="1440" alt="" loading="lazy"></div>
+<div class="instructions">
+<h2>From “did you forget the eggs?” <br>to <em>“got everything on PantryRun.”</em></h2>
+<p>You can both add groceries and tick them off as you shop.</p>
+<details name="steps"><summary>Invite another shopper</summary>
+<p>Open <b>Family</b> and tap <b>Add someone</b>. If you’re together, show them the QR code. Otherwise, send them a private invite link.</p>
+<img loading="lazy" width="720" height="408" src="/assets/invite.webp" alt="The Add someone panel in PantryRun, with QR and invite options."></details>
+<details name="steps"><summary>Add an item by voice or by hand</summary><p>Tap <b>Add an item</b> to type, or use the microphone. Set the quantity before you tap <b>Add to list</b>.</p>
+<div class="snippet"><img src="/assets/add.webp" loading="lazy" width="720" height="1600" alt="The quantity picker set to three lemons."></div></details>
+<details name="steps"><summary>See what’s already in the cart</summary><p>Tap the box beside an item as you pick it up. It comes off the list for everyone, even if you’re shopping in different aisles.</p>
+<div class="snippet list"><img src="/assets/checked.webp" loading="lazy" width="720" height="1600" alt="PantryRun showing the confirmation after checking off avocados."></div></details>
+</div></div></section>
+<section id="budget"><div class="bounds spread">
+<div class="trip"><h2>Would you make a second stop for $2?</h2>
+<p>Milk and eggs are each a dollar cheaper across town. Worth it if you’re heading that way. What if it costs you another bus fare?</p>
+<p>Switch to two stops on the sample receipt, then factor in your coupons and travel costs.</p>
+<p>With <a href="#plans">PantryRun Plus</a>, you can compare weekly flyers and plan which groceries to pick up where.</p></div>
+<div class="receipt">
+<h3>Saturday’s groceries</h3>
+<small>Sample receipt &nbsp; / &nbsp; CAD</small>
+<fieldset><legend>Compare trips</legend><label><input type="radio" name="trip" value="one" checked> One store</label><label><input type="radio" name="trip" value="two"> Two stops</label></fieldset>
+<table><thead><tr><th scope="col">Item</th><th scope="col">Store</th><th scope="col">Price</th></tr></thead>
+<tbody><tr><th scope="row">3 lemons</th><td>A</td><td>$2.25</td></tr><tr><th scope="row">Milk, 2 L</th><td id="mstore">A</td><td id="milk">$5.50</td></tr><tr><th scope="row">12 eggs</th><td id="estore">A</td><td id="eggs">$4.75</td></tr></tbody></table>
+<div class="total" aria-live="polite" aria-atomic="true"><strong>Food total <span id="total">$12.50</span></strong><p id="decision">Everything from Store A.</p></div>
+<small>Before coupons and travel costs.</small></div></div></section>
+<section id="plans" class="bounds">
+<h2>What’s included</h2>
+<div class="plan-columns">
+<div><h3 id="free-heading">Free</h3>
+<ul aria-labelledby="free-heading">
+<li>Share grocery lists with your household</li>
+<li>Add items by voice or keyboard</li>
+<li>Check off groceries together as you shop</li>
+<li>Keep shared lists private with end-to-end encryption</li>
+</ul></div>
+<div><h3 id="plus-heading">PantryRun Plus</h3>
+<ul aria-labelledby="plus-heading">
+<li><strong>Everything in Free</strong></li>
+<li>Compare prices in weekly flyers</li>
+<li>Plan a grocery trip across multiple stores</li>
+<li>Use Smart Swap to pick a backup if your usual brand is out of stock</li>
+</ul></div>
+</div>
+</section>
+<section id="support" class="bounds"><h2>Help with PantryRun</h2><a href="/support">Invites, syncing and support</a></section>
+</main>
+<footer class="bounds"><a class="brand" href="/"><img src="/assets/basket.svg" width="36" height="36" alt="">PantryRun</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/support">Support</a></footer>
+<dialog aria-label="Nine Lemons video"><div class="tools"><button id="sound" type="button">Sound on</button><button id="close" aria-label="Close video">Close ×</button></div>
+<video controls muted playsinline preload="none" poster="/assets/poster.webp" aria-label="Nine Lemons. Text messages and music, no speech." src="/assets/lemons.mp4"></video>
+<details><summary>Video transcript</summary><p>Three family members each buy three lemons. Nine lemons! Anyone for lemonade? Get groceries out of the group chat. In PantryRun, add three to one shared list. Everyone sees three. Android preview. Ask about testing at pantryrun.app.</p></details></dialog>
+<dialog id="inspect" aria-label="Full-size app screen">
+<div class="tools"><button type="button" id="switchView">See aisle</button><button type="button" id="dismiss">Close ×</button></div>
+<div id="inspectTitle"></div><img alt="" id="still"><img src="/assets/lemons-row.webp" alt="Lemons, three pieces" id="detail" hidden>
+</dialog></body></html>

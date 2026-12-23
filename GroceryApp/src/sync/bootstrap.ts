@@ -83,13 +83,13 @@ export async function bootstrapSync(): Promise<'no-key' | 'local-only' | 'connec
   if (syncManager.getSessionGeneration() !== session) return 'cancelled';
 
   // 2. Connect the relay if this device is enrolled in a family.
-  const { getRelayToken, getRelayUrl } = await import('../identity/enroll');
+  const { getSyncToken, getRelayUrl } = await import('../identity/enroll');
   const { getFamilyId } = await import('../identity/family');
   const { getDeviceId } = await import('../identity/device');
   const { getSettings } = await import('../config/settings');
 
   const [relayToken, storedRelayUrl, familyId] = await Promise.all([
-    getRelayToken(),
+    getSyncToken(),
     getRelayUrl(),
     getFamilyId(),
   ]);
@@ -100,7 +100,7 @@ export async function bootstrapSync(): Promise<'no-key' | 'local-only' | 'connec
   const baseUrl = storedRelayUrl || settings.relayUrl;
 
   if (!relayToken || !baseUrl || !familyId || !deviceId) {
-    // Not enrolled (or relay not configured) — local-only mode. The Yjs
+    // Not enrolled, enrolled for prices alone, or no relay — local-only mode. The Yjs
     // observer still persists edits to WatermelonDB via the key set above.
     useSyncStore.getState().setSyncState('not_configured');
     // A restore that could not reach the server yet: try once per app run;

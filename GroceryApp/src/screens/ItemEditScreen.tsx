@@ -1,7 +1,8 @@
 /**
  * ItemEditScreen — edit or create a grocery item.
  *
- * Name, amount, aisle, brand, Smart Swap, note and price, all on the theme.
+ * Name, amount and note stay in view. Aisle, brand, Smart Swap and price show
+ * their current value on one row each and open when tapped.
  */
 
 import React, { useState, useCallback, useEffect, useRef } from 'react';
@@ -26,7 +27,7 @@ import { useFamilyStore } from '../state/useFamilyStore';
 import type { RootStackParamList } from '../navigation/deepLinks';
 import { usePriceStore } from '../pricing/price-store';
 import { useListStore } from '../state/useListStore';
-import { canHydrateField, createSubmitGate, dirtyItemChanges, requireEditTarget, stepItemQuantity, type EditableItemField } from '../utils/itemEditDraft';
+import { canHydrateField, createSubmitGate, dirtyItemChanges, parseTypedQuantity, requireEditTarget, stepItemQuantity, type EditableItemField } from '../utils/itemEditDraft';
 import { storeIdFromName } from '../pricing/live-prices';
 import { brandSuggestions, getItemBrand, setItemBrand } from '../pricing/item-brand';
 import { useBrandPreferenceStore } from '../pricing/brand-preferences';
@@ -35,19 +36,17 @@ import { allowsFallback, normalizeSwapMode } from '../pricing/swap-mode';
 import { useTrackedPress, reportPressError } from '../diagnostics/useTrackedPress';
 import PlusPaywall from '../components/PlusPaywall';
 import FormScrollView from '../components/FormScrollView';
-import { Chip, PageButton, PageCard, PageInput, PageText, usePageTheme } from '../components/PageKit';
+import { Chip, FoldRow, PageButton, PageCard, PageInput, usePageTheme } from '../components/PageKit';
 import { formatCents } from '../pricing/quantity';
 import Segmented from '../components/Segmented';
 import { fonts } from '../components/typography';
 import { friendlyError } from '../utils/friendlyError';
+import { aisleLabel } from '../utils/addItemDetail';
+import { unitChoices } from '../utils/freshWeight';
 
 // ─── Props ──────────────────────────────────────────────────────────────────
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ItemEdit'>;
-
-// ─── Common Units ────────────────────────────────────────────────────────────
-
-const COMMON_UNITS = ['pcs', 'oz', 'lb', 'g', 'kg', 'ml', 'L', 'tsp', 'tbsp', 'cup', 'bunch', 'bag', 'box', 'jar'];
 
 // ─── Main Screen ─────────────────────────────────────────────────────────────
 
@@ -208,15 +207,17 @@ export default function ItemEditScreen({ route, navigation }: Props) {
   ]);
   const handleSave = useTrackedPress('itemEdit.save', saveInner);
 
-  // Quantity stepper
-  const incrementQty = useCallback(() => { dirtyFields.current.add('quantity'); setQuantity((q) => stepItemQuantity(q, 1)); }, []);
+  // Quantity stepper. Typed text is kept while the box is in use, so "1." can become "1.5".
+  const [quantityText, setQuantityText] = useState<string | null>(null);
+  const incrementQty = useCallback(() => { dirtyFields.current.add('quantity'); setQuantityText(null); setQuantity((q) => stepItemQuantity(q, 1)); }, []);
   const decrementQty = useCallback(
-    () => { dirtyFields.current.add('quantity'); setQuantity((q) => stepItemQuantity(q, -1)); },
+    () => { dirtyFields.current.add('quantity'); setQuantityText(null); setQuantity((q) => stepItemQuantity(q, -1)); },
     [],
   );
   const handleQtyChange = useCallback((text: string) => {
-    const num = parseInt(text, 10);
-    if (Number.isSafeInteger(num) && num > 0) { dirtyFields.current.add('quantity'); setQuantity(num); }
+    setQuantityText(text);
+    const typed = parseTypedQuantity(text);
+    if (typed !== null) { dirtyFields.current.add('quantity'); setQuantity(typed); }
   }, []);
 
   // Delete handler
@@ -264,7 +265,19 @@ export default function ItemEditScreen({ route, navigation }: Props) {
     }
   }, [activeMemberId, existingItem, priceInput, priceStoreInput, submitCrowdPrice]);
 
-  const units = COMMON_UNITS.includes(unit) ? COMMON_UNITS : [unit, ...COMMON_UNITS];
+  const units = unitChoices(unit);
+
+  // One detail open at a time keeps the page short.
+  const [openRow, setOpenRow] = useState<'aisle' | 'brand' | 'swap' | 'price' | null>(null);
+  const fold = (row: NonNullable<typeof openRow>) => ({
+    open: openRow === row,
+    onToggle: () => setOpenRow((current) => (current === row ? null : row)),
+  });
+  const shownPrice = planned
+    ? { amount: formatCents(planned.costCents), store: planned.storeName }
+    : itemPrice
+      ? { amount: `$${itemPrice.price.toFixed(2)}`, store: itemPrice.source.storeName }
+      : null;
 
   return (
     <View style={[styles.container, { backgroundColor: theme.bg, paddingTop: insets.top }]}>
@@ -319,9 +332,10 @@ export default function ItemEditScreen({ route, navigation }: Props) {
             </TouchableOpacity>
             <TextInput
               style={[styles.qty, { color: theme.text }]}
-              value={String(quantity)}
+              value={quantityText ?? String(quantity)}
               onChangeText={handleQtyChange}
-              keyboardType="numeric"
+              onBlur={() => setQuantityText(null)}
+              keyboardType="decimal-pad"
               selectTextOnFocus
               accessibilityLabel="Quantity"
             />
@@ -355,98 +369,97 @@ export default function ItemEditScreen({ route, navigation }: Props) {
           />
         </PageCard>
 
-        <PageCard title="Aisle">
-          <View style={styles.chips}>
-            {BUILT_IN_CATEGORIES.map((cat) => (
-              <Chip
-                key={cat}
-                label={cat.charAt(0).toUpperCase() + cat.slice(1)}
-                active={category === cat}
-                onPress={() => { markDirty('category'); setCategory(cat); }}
-              />
-            ))}
-          </View>
-        </PageCard>
+        <PageCard>
+          <FoldRow label="Aisle" value={aisleLabel(category)} first {...fold('aisle')}>
+            <View style={styles.chips}>
+              {BUILT_IN_CATEGORIES.map((cat) => (
+                <Chip
+                  key={cat}
+                  label={aisleLabel(cat)}
+                  active={category === cat}
+                  onPress={() => { markDirty('category'); setCategory(cat); }}
+                />
+              ))}
+            </View>
+          </FoldRow>
 
-        <PageCard title="Brand">
-          <PageInput
-            style={suggestedBrands.length ? undefined : styles.lastInput}
-            value={brandInput}
-            onChangeText={(v) => changeBrand(v)}
-            placeholder="Any brand"
-            autoCapitalize="words"
-            accessibilityLabel="Preferred brand"
-          />
-          {suggestedBrands.length > 0 ? <View style={styles.chips}>
-            <Chip label="Any brand" active={!brand} onPress={() => changeBrand(null)} />
-            {suggestedBrands.map((b) => {
-              const active = brand.toLowerCase() === b.toLowerCase();
-              return <Chip key={b} label={b} active={active} onPress={() => changeBrand(active ? null : b)} />;
-            })}
-          </View> : null}
-          {brand ? (
-            <Text style={[styles.hint, { color: theme.secondaryText }]}>Only {brand} prices are used for this item.</Text>
-          ) : null}
-        </PageCard>
-
-        <PageCard title={isPlus ? 'Smart Swap' : 'Smart Swap \u00b7 Plus'}>
-          <Segmented<SwapMode | 'off'>
-            options={SWAP_OPTIONS.map((o) => ({ label: o.label, value: o.value ?? 'off' }))}
-            value={swapMode ?? 'off'}
-            onChange={(v) => chooseSwapMode(v === 'off' ? undefined : v)}
-          />
-          <Text style={[styles.hint, { color: theme.secondaryText }]}>{SWAP_HINTS[swapMode ?? 'off']}</Text>
-          {isPlus && allowsFallback(swapMode) ? (
+          <FoldRow label="Brand" value={brand || 'Any brand'} {...fold('brand')}>
             <PageInput
-              style={styles.backup}
-              value={swapBackup}
-              onChangeText={(v) => { markDirty('swapBackup'); setSwapBackup(v); }}
-              placeholder="Backup if it’s out of stock"
-              autoCapitalize="sentences"
-              accessibilityLabel="Backup if out of stock"
+              style={suggestedBrands.length ? undefined : styles.lastInput}
+              value={brandInput}
+              onChangeText={(v) => changeBrand(v)}
+              placeholder="Any brand"
+              autoCapitalize="words"
+              accessibilityLabel="Preferred brand"
             />
+            {suggestedBrands.length > 0 ? <View style={styles.chips}>
+              <Chip label="Any brand" active={!brand} onPress={() => changeBrand(null)} />
+              {suggestedBrands.map((b) => {
+                const active = brand.toLowerCase() === b.toLowerCase();
+                return <Chip key={b} label={b} active={active} onPress={() => changeBrand(active ? null : b)} />;
+              })}
+            </View> : null}
+            {brand ? (
+              <Text style={[styles.hint, { color: theme.secondaryText }]}>Only {brand} prices are used for this item.</Text>
+            ) : null}
+          </FoldRow>
+
+          <FoldRow
+            label={isPlus ? 'Smart Swap' : 'Smart Swap \u00b7 Plus'}
+            value={SWAP_OPTIONS.find((o) => o.value === swapMode)?.label ?? 'Off'}
+            {...fold('swap')}
+          >
+            <Segmented<SwapMode | 'off'>
+              options={SWAP_OPTIONS.map((o) => ({ label: o.label, value: o.value ?? 'off' }))}
+              value={swapMode ?? 'off'}
+              onChange={(v) => chooseSwapMode(v === 'off' ? undefined : v)}
+            />
+            <Text style={[styles.hint, { color: theme.secondaryText }]}>{SWAP_HINTS[swapMode ?? 'off']}</Text>
+            {isPlus && allowsFallback(swapMode) ? (
+              <PageInput
+                style={styles.backup}
+                value={swapBackup}
+                onChangeText={(v) => { markDirty('swapBackup'); setSwapBackup(v); }}
+                placeholder="Backup if it’s out of stock"
+                autoCapitalize="sentences"
+                accessibilityLabel="Backup if out of stock"
+              />
+            ) : null}
+          </FoldRow>
+
+          {isEditing ? (
+            <FoldRow label="Price" value={shownPrice ? `${shownPrice.amount}, ${shownPrice.store}` : 'No price yet'} {...fold('price')}>
+              {shownPrice ? (
+                <Text style={[styles.price, { color: theme.text }]}>
+                  {shownPrice.amount}
+                  <Text style={[styles.priceStore, { color: theme.secondaryText }]}>  {shownPrice.store}</Text>
+                </Text>
+              ) : null}
+              {showPriceForm ? (
+                <>
+                  <PageInput
+                    value={priceInput}
+                    onChangeText={setPriceInput}
+                    placeholder="4.99"
+                    keyboardType="decimal-pad"
+                    accessibilityLabel="Price you paid"
+                    autoFocus
+                  />
+                  <PageInput
+                    value={priceStoreInput}
+                    onChangeText={setPriceStoreInput}
+                    placeholder="Store name"
+                    autoCapitalize="words"
+                    accessibilityLabel="Store name"
+                  />
+                  <PageButton label="Save price" kind="secondary" onPress={logPrice} />
+                </>
+              ) : (
+                <PageButton label="Add a price I paid" kind="link" onPress={() => setShowPriceForm(true)} />
+              )}
+            </FoldRow>
           ) : null}
         </PageCard>
-
-        {isEditing ? (
-          <PageCard title="Price">
-            {planned ? (
-              <Text style={[styles.price, { color: theme.text }]}>
-                {formatCents(planned.costCents)}
-                <Text style={[styles.priceStore, { color: theme.secondaryText }]}>  {planned.storeName}</Text>
-              </Text>
-            ) : itemPrice ? (
-              <Text style={[styles.price, { color: theme.text }]}>
-                ${itemPrice.price.toFixed(2)}
-                <Text style={[styles.priceStore, { color: theme.secondaryText }]}>  {itemPrice.source.storeName}</Text>
-              </Text>
-            ) : (
-              <PageText tone="quiet">No price yet.</PageText>
-            )}
-            {showPriceForm ? (
-              <>
-                <PageInput
-                  value={priceInput}
-                  onChangeText={setPriceInput}
-                  placeholder="4.99"
-                  keyboardType="decimal-pad"
-                  accessibilityLabel="Price you paid"
-                  autoFocus
-                />
-                <PageInput
-                  value={priceStoreInput}
-                  onChangeText={setPriceStoreInput}
-                  placeholder="Store name"
-                  autoCapitalize="words"
-                  accessibilityLabel="Store name"
-                />
-                <PageButton label="Save price" kind="secondary" onPress={logPrice} />
-              </>
-            ) : (
-              <PageButton label="Add a price I paid" kind="link" onPress={() => setShowPriceForm(true)} />
-            )}
-          </PageCard>
-        ) : null}
 
         {isEditing ? (
           <TouchableOpacity style={styles.delete} onPress={handleDelete} accessibilityRole="button">
