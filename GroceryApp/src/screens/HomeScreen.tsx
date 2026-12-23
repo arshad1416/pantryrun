@@ -752,10 +752,10 @@ export default function HomeScreen({ navigation }: Props) {
     const renderDealsHeader = () => (
       <View style={styles.dealsHeaderContainer}>
         <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 20 }}>
-          <Text style={[styles.title, { color: theme.text }]}>Local Deals</Text>
+          <Text style={[styles.title, { color: theme.text }]}>Deals near you</Text>
           {fsa && (
             <Text style={{ fontFamily: fonts.regular, fontSize: 13, color: theme.secondaryText, marginTop: 2 }}>
-              Weekly flyer offers near you (FSA: <Text style={{ color: theme.link, fontFamily: fonts.bold }}>{fsa}</Text>)
+              This week's flyers near {fsa}
             </Text>
           )}
         </View>
@@ -767,7 +767,7 @@ export default function HomeScreen({ navigation }: Props) {
               style={[styles.dealsSearchInput, { color: theme.text }]}
               value={dealsSearchQuery}
               onChangeText={setDealsSearchQuery}
-              placeholder="Search flyer deals..."
+              placeholder="Search deals"
               placeholderTextColor={theme.secondaryText}
             />
             {dealsSearchQuery.length > 0 && (
@@ -828,7 +828,7 @@ export default function HomeScreen({ navigation }: Props) {
           {renderDealsHeader()}
           <View style={styles.loadingRow}>
             <ActivityIndicator size="small" color={theme.link} />
-            <Text style={[styles.loadingText, { color: theme.secondaryText }]}>Fetching flyer deals...</Text>
+            <Text style={[styles.loadingText, { color: theme.secondaryText }]}>Getting this week's flyers…</Text>
           </View>
         </View>
       );
@@ -841,12 +841,12 @@ export default function HomeScreen({ navigation }: Props) {
           <View style={styles.emptyContainer}>
             <Ionicons name="pricetag-outline" size={48} color={theme.secondaryText} />
             <Text style={[styles.emptyTitle, { color: theme.text, marginTop: 12 }]}>
-              Flyers Unconfigured
+              See deals near you
             </Text>
             <Text style={[styles.emptySubtitle, { color: theme.secondaryText, textAlign: 'center', marginBottom: 20 }]}>
               {!fsa
-                ? 'Please configure your FSA (postal code prefix) in settings to see local grocery flyers.'
-                : 'Set up your relay in Settings to see this week\'s flyer deals.'}
+                ? 'Add the first 3 characters of your postal code in Settings to see this week\'s flyers.'
+                : 'Turn on syncing in Settings to see this week\'s flyers.'}
             </Text>
             <TouchableOpacity
               style={[styles.createBtn, { backgroundColor: theme.primary }]}

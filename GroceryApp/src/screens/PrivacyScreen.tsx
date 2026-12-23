@@ -1,134 +1,22 @@
 /**
- * Privacy Screen — In-app privacy controls and data transparency.
- *
- * Accessible from Settings → Privacy.
- * Provides:
- *  - Summary of data practices
- *  - Feedback & diagnostics disclosure
- *  - Price lookup opt-in with disclosure
- *  - Link to full privacy policy
- *  - Data deletion instructions
- *  - Links to Terms of Service
+ * Privacy: what stays on the phone, what is sent and to whom, and the two
+ * lookups people can switch on or off.
  */
 
-import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  Switch,
-  ScrollView,
-  StyleSheet,
-  Linking,
-} from 'react-native';
-import { Alert } from '../components/dialog/dialogStore';
+import React, { useEffect, useState } from 'react';
+import { Linking, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getSettings, updateSettings } from '../config/settings';
-import { useActiveTheme } from '../state/useThemeStore';
 import type { AppSettings } from '../types';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/deepLinks';
-
-import { themeColors } from '../components/groceryTheme';
+import { PageCard, PageHeader, PageText, usePageTheme } from '../components/PageKit';
 import { fonts } from '../components/typography';
 
-// ─── Section Component ───────────────────────────────────────────────────────
-
-interface SectionProps {
-  title: string;
-  children: React.ReactNode;
-  theme: typeof themeColors.light;
-}
-
-function Section({ title, children, theme }: SectionProps) {
-  return (
-    <View style={[styles.section, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-      <Text style={[styles.sectionTitle, { color: theme.text }]}>{title}</Text>
-      {children}
-    </View>
-  );
-}
-
-// ─── Info Row ────────────────────────────────────────────────────────────────
-
-interface InfoRowProps {
-  icon: string;
-  label: string;
-  description: string;
-  theme: typeof themeColors.light;
-}
-
-function InfoRow({ icon, label, description, theme }: InfoRowProps) {
-  return (
-    <View style={styles.infoRow}>
-      <Text style={styles.infoIcon}>{icon}</Text>
-      <View style={styles.infoContent}>
-        <Text style={[styles.infoLabel, { color: theme.text }]}>{label}</Text>
-        <Text style={[styles.infoDescription, { color: theme.secondaryText }]}>
-          {description}
-        </Text>
-      </View>
-    </View>
-  );
-}
-
-// ─── Toggle Row ──────────────────────────────────────────────────────────────
-
-interface ToggleRowProps {
-  label: string;
-  description?: string;
-  value: boolean;
-  onValueChange: (value: boolean) => void;
-  theme: typeof themeColors.light;
-}
-
-function ToggleRow({ label, description, value, onValueChange, theme }: ToggleRowProps) {
-  return (
-    <View style={styles.toggleRow}>
-      <View style={styles.toggleTextContainer}>
-        <Text style={[styles.toggleLabel, { color: theme.text }]}>{label}</Text>
-        {description && (
-          <Text style={[styles.toggleDescription, { color: theme.secondaryText }]}>
-            {description}
-          </Text>
-        )}
-      </View>
-      <Switch
-        value={value}
-        onValueChange={onValueChange}
-        trackColor={{ false: theme.border, true: theme.primary }}
-        thumbColor={value ? '#fff' : '#f4f3f4'}
-      />
-    </View>
-  );
-}
-
-// ─── Link Row ────────────────────────────────────────────────────────────────
-
-interface LinkRowProps {
-  icon: string;
-  label: string;
-  onPress: () => void;
-  theme: typeof themeColors.light;
-  danger?: boolean;
-}
-
-function LinkRow({ icon, label, onPress, theme, danger }: LinkRowProps) {
-  return (
-    <TouchableOpacity style={styles.linkRow} onPress={onPress}>
-      <Text style={styles.infoIcon}>{icon}</Text>
-      <Text style={[styles.linkLabel, { color: danger ? theme.danger : theme.text }]}>
-        {label}
-      </Text>
-      <Text style={[styles.linkArrow, { color: theme.secondaryText }]}>›</Text>
-    </TouchableOpacity>
-  );
-}
-
-// ─── Main Screen ─────────────────────────────────────────────────────────────
-
 type Props = NativeStackScreenProps<RootStackParamList, 'Privacy'>;
+type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 const PRIVACY_URL = 'https://www.pantryrun.app/privacy';
 const TERMS_URL = 'https://www.pantryrun.app/terms';
@@ -148,363 +36,167 @@ function getFallbackAppVersion(): string {
 
 const FALLBACK_APP_VERSION = getFallbackAppVersion();
 
-export default function PrivacyScreen({ navigation }: Props) {
-  const [settings, setSettings] = useState<AppSettings | null>(null);
-  const [loaded, setLoaded] = useState(false);
-  const [appVersion, setAppVersion] = useState<string>(FALLBACK_APP_VERSION);
+function Fact({ icon, title, children }: { icon: IconName; title: string; children: string }) {
+  const theme = usePageTheme();
+  return (
+    <View style={styles.fact}>
+      <View style={[styles.factIcon, { backgroundColor: theme.sectionBg }]}>
+        <Ionicons name={icon} size={20} color={theme.title} />
+      </View>
+      <View style={styles.flex}>
+        <Text style={[styles.factTitle, { color: theme.text }]}>{title}</Text>
+        <Text style={[styles.factText, { color: theme.secondaryText }]}>{children}</Text>
+      </View>
+    </View>
+  );
+}
 
-  const activeTheme = useActiveTheme();
-  const isDark = activeTheme === 'dark';
-  const theme = isDark ? themeColors.dark : themeColors.light;
+interface LookupProps {
+  label: string;
+  description: string;
+  value: boolean;
+  onChange: (value: boolean) => void;
+}
+
+function Lookup({ label, description, value, onChange }: LookupProps) {
+  const theme = usePageTheme();
+  return (
+    <View style={styles.lookup}>
+      <View style={styles.flex}>
+        <Text style={[styles.factTitle, { color: theme.text }]}>{label}</Text>
+        <Text style={[styles.factText, { color: theme.secondaryText }]}>{description}</Text>
+      </View>
+      <Switch
+        value={value}
+        onValueChange={onChange}
+        trackColor={{ false: theme.border, true: theme.primary }}
+        thumbColor="#FFFFFF"
+        accessibilityLabel={label}
+      />
+    </View>
+  );
+}
+
+function LinkRow({ icon, label, url }: { icon: IconName; label: string; url: string }) {
+  const theme = usePageTheme();
+  return (
+    <TouchableOpacity style={styles.link} onPress={() => Linking.openURL(url).catch(() => {})} accessibilityRole="link">
+      <Ionicons name={icon} size={22} color={theme.link} />
+      <Text style={[styles.linkText, { color: theme.text }]}>{label}</Text>
+      <Ionicons name="open-outline" size={18} color={theme.secondaryText} />
+    </TouchableOpacity>
+  );
+}
+
+export default function PrivacyScreen({ navigation }: Props) {
+  const theme = usePageTheme();
   const insets = useSafeAreaInsets();
+  const [settings, setSettings] = useState<AppSettings>(getSettings);
+  const [appVersion, setAppVersion] = useState(FALLBACK_APP_VERSION);
 
   useEffect(() => {
-    const s = getSettings();
-    setSettings(s);
-    setLoaded(true);
-
     let active = true;
     import('expo-application')
-      .then((Application) => {
-        if (active && typeof Application.nativeApplicationVersion === 'string' && Application.nativeApplicationVersion.length > 0) {
-          setAppVersion(Application.nativeApplicationVersion);
-        }
+      .then(({ nativeApplicationVersion }) => {
+        if (active && nativeApplicationVersion) setAppVersion(nativeApplicationVersion);
       })
-      .catch(() => {
-        // Keep app.json fallback version
-      });
+      .catch(() => {}); // Keep the version from app.json.
     return () => {
       active = false;
     };
   }, []);
 
-  const handleUpdate = async (partial: Partial<AppSettings>) => {
-    const updated = await updateSettings(partial);
-    setSettings(updated);
-  };
-
-  if (!loaded || !settings) {
-    return (
-      <View style={[styles.container, { backgroundColor: theme.bg }]}>
-        <Text style={[styles.loadingText, { color: theme.secondaryText }]}>Loading...</Text>
-      </View>
-    );
-  }
+  const change = async (partial: Partial<AppSettings>) => setSettings(await updateSettings(partial));
 
   return (
     <View style={[styles.container, { backgroundColor: theme.bg, paddingTop: insets.top }]}>
-    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
-      {/* ── Header ──────────────────────────────────────────────────── */}
-      <View style={styles.headerBar}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Text style={[styles.backText, { color: theme.link }]}>← Back</Text>
-        </TouchableOpacity>
-        <Text style={[styles.title, { color: theme.text }]}>Privacy</Text>
-      </View>
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
+        <PageHeader title="Privacy" onBack={() => navigation.goBack()} />
 
-      <Text style={[styles.tagline, { color: theme.secondaryText }]}>
-        PantryRun is privacy-first. Your data stays on your device.
-      </Text>
+        <PageCard title="The short version">
+          <Fact icon="person-outline" title="No account">
+            {'No name, email or phone number. No ads.'}
+          </Fact>
+          <Fact icon="lock-closed-outline" title="We can't read your lists">
+            {'They are locked on your phone before they sync, and only your family has the key.'}
+          </Fact>
+          <Fact icon="phone-portrait-outline" title="Prices are matched on your phone">
+            {'To find prices and deals, the app sends the first 3 characters of your postal code, never your items.'}
+          </Fact>
+        </PageCard>
 
-      {/* ── Data Practices Summary ──────────────────────────────────── */}
-      <Section title="How Your Data Is Handled" theme={theme}>
-        <InfoRow
-          icon="🔒"
-          label="Encrypted Storage"
-          description="Sensitive list and item text is encrypted with XChaCha20-Poly1305. Quantities, categories, timestamps, and notification history remain readable in the local database, protected by your device's storage security."
-          theme={theme}
-        />
-        <InfoRow
-          icon="👨‍👩‍👧‍👦"
-          label="Family Sync"
-          description="Syncs through the free PantryRun relay by default, or your own if you self-host. List data is end-to-end encrypted — the relay can't read it. Single encrypted updates are deleted after 30 days. The latest encrypted copy of each list stays on the server so a new or restored phone can get it back."
-          theme={theme}
-        />
-        <InfoRow
-          icon="🗞️"
-          label="Flyer Scanning"
-          description="Optional. Flyer photos you choose to scan are sent (with location metadata removed) to the sync relay (PantryRun's by default, or your own if you self-host) for AI price extraction, then discarded. Unlike list sync, flyer photos are not end-to-end encrypted — self-host your relay to keep them on your own network."
-          theme={theme}
-        />
-        <InfoRow
-          icon="🚫"
-          label="No Accounts, Ads, or Tracking"
-          description="PantryRun requires no account, email, or phone number, and contains no ads or analytics. The PantryRun relay cannot read your encrypted lists — or you can self-host your own relay."
-          theme={theme}
-        />
-        <InfoRow
-          icon="🔑"
-          label="Secure Keys"
-          description="Encryption keys and pairing codes are stored through the operating system's secure credential storage (Keychain on iOS and Keystore-backed storage on Android)."
-          theme={theme}
-        />
-      </Section>
+        <PageCard title="You choose">
+          <Lookup
+            label="Barcode names"
+            description="Sends only the barcode number to Open Food Facts, a public database, to get the product's name."
+            value={settings.barcodeScanningEnabled ?? false}
+            onChange={(barcodeScanningEnabled) => void change({ barcodeScanningEnabled })}
+          />
+          <Lookup
+            label="Prices and deals"
+            description="Sends only the first 3 characters of your postal code to get store prices and flyers near you."
+            value={settings.pricingOptedIn ?? false}
+            onChange={(pricingOptedIn) => void change({ pricingOptedIn })}
+          />
+          <PageText tone="quiet">
+            Crash reports and feedback have their own switch in Settings, “Share feedback & diagnostics”. They never include
+            item names.
+          </PageText>
+        </PageCard>
 
-      {/* ── Voice Assistants ────────────────────────────────────────── */}
-      <Section title="Voice assistants (optional)" theme={theme}>
-        <Text style={[styles.bodyText, { color: theme.secondaryText }]}>
-          If you link a voice assistant, PantryRun's voice service receives a copy of your family's encryption key so it can add items you speak. It is only used to add items. If you never link a voice assistant, no server can read your lists.
-        </Text>
-      </Section>
+        <PageCard title="What leaves your phone">
+          <Fact icon="sync-outline" title="Your lists, locked">
+            {'They sync through PantryRun\'s server, or your own if you run one. Each change is deleted after 30 days. The latest locked copy stays so a new phone can get your lists back.'}
+          </Fact>
+          <Fact icon="newspaper-outline" title="Flyer photos you scan">
+            {'The server has to see the photo to read its prices, so it isn\'t locked like your lists. Location details are removed first, and the photo is thrown away afterwards.'}
+          </Fact>
+          <Fact icon="mic-outline" title="Alexa, if you connect it">
+            {'PantryRun\'s voice service gets a copy of your family\'s key so it can add what you say. It is used only for that.'}
+          </Fact>
+          <Fact icon="key-outline" title="A spare key for a new phone">
+            {'Your recovery words are saved, locked, to your phone\'s own Google or Apple account, never to us. You can turn this off in Settings → Advanced.'}
+          </Fact>
+        </PageCard>
 
-      {/* ── Automatic key backup ─────────────────────────────────────── */}
-      <Section title="Automatic key backup" theme={theme}>
-        <Text style={[styles.bodyText, { color: theme.secondaryText }]}>
-          So you can get your lists back on a new phone, PantryRun saves a locked copy of your family's recovery words to your phone's own account: iCloud Keychain on iPhone, Google's Block Store on Android. Apple and Google encrypt it end to end, and anyone signed in to that account on a new phone can use it to restore your lists. It never goes to PantryRun's servers. On Android it only leaves the phone when a screen lock is set. Turn it off in Settings → Advanced → Security; that deletes the copy, and you will then need your recovery words.
-        </Text>
-      </Section>
+        <PageCard title="What stays on your phone">
+          <PageText tone="quiet">
+            List and item names are encrypted. Amounts, categories, times and past notifications are not, and rely on your
+            phone's screen lock. The camera is used only while you scan.
+          </PageText>
+        </PageCard>
 
-      {/* ── Permissions ─────────────────────────────────────────────── */}
-      <Section title="Device Permissions" theme={theme}>
-        <InfoRow
-          icon="📷"
-          label="Camera"
-          description="Used for barcode scanning, QR pairing, and optional flyer photos. Barcode/QR frames are processed in real-time and discarded; flyer photos are sent to the sync relay (PantryRun's by default, or your own if you self-host) for extraction, then discarded."
-          theme={theme}
-        />
-        <InfoRow
-          icon="🔔"
-          label="Notifications"
-          description="Used for local shopping reminders only. No remote push notifications."
-          theme={theme}
-        />
-      </Section>
+        <PageCard title="Deleting your data">
+          <PageText tone="quiet">
+            Settings → Delete All Data clears this phone. Some secure-storage entries may remain after deletion or uninstalling.
+            Copies on other family devices or your relay are not erased.
+          </PageText>
+          <PageText tone="quiet">
+            To remove the locked copy on PantryRun's server too, write to privacy@pantryrun.app.
+          </PageText>
+        </PageCard>
 
-      {/* ── Opt-In Controls ─────────────────────────────────────────── */}
-      <Section title="Privacy Controls" theme={theme}>
-        <InfoRow
-          icon="📊"
-          label="Share Feedback & Diagnostics (opt-in)"
-          description="Off by default in store builds. When you turn on “Share feedback & diagnostics” in Settings, the app sends crash reports, interaction diagnostics (screen names, control IDs, timings and app version) and any feedback or screenshot you choose to send to the PantryRun relay and a private issue tracker. It never sends item names or list contents. Tester builds have it on by default with a one-time notice, and you can turn it off anytime."
-          theme={theme}
-        />
+        <PageCard>
+          <LinkRow icon="document-text-outline" label="Full privacy policy" url={PRIVACY_URL} />
+          <LinkRow icon="reader-outline" label="Terms of service" url={TERMS_URL} />
+          <LinkRow icon="mail-outline" label="privacy@pantryrun.app" url="mailto:privacy@pantryrun.app" />
+        </PageCard>
 
-        <ToggleRow
-          label="Barcode Lookups"
-          description="When on, scanning a barcode sends the barcode number — and nothing else — to the Open Food Facts public database to fetch the product name."
-          value={(settings as any).barcodeScanningEnabled ?? false}
-          onValueChange={async (v) => {
-            await handleUpdate({ barcodeScanningEnabled: v } as any);
-          }}
-          theme={theme}
-        />
-
-        <ToggleRow
-          label="Price Lookups"
-          description="Matches your list on-device against local prices (flyers you scan and prices you enter) and optional regional deals. If you set a 3-character postal prefix (FSA), only that region code is sent to fetch deals — your item names never leave this device."
-          value={settings.pricingOptedIn ?? false}
-          onValueChange={async (v) => {
-            if (v) {
-              Alert.alert(
-                'Enable Price Lookups?',
-                'Price lookups match your grocery list on this device against local prices (from flyers you scan and prices you enter) and optional regional deals. If you enter a 3-character postal prefix (FSA), only that region code is sent to the sync relay to fetch regional deals — your item names never leave this device. You can disable this anytime.',
-                [
-                  { text: 'Cancel', style: 'cancel' },
-                  {
-                    text: 'Enable',
-                    onPress: () => handleUpdate({ pricingOptedIn: true }),
-                  },
-                ],
-              );
-            } else {
-              await handleUpdate({ pricingOptedIn: false });
-            }
-          }}
-          theme={theme}
-        />
-      </Section>
-
-      {/* ── Data Deletion ───────────────────────────────────────────── */}
-      <Section title="Data Deletion" theme={theme}>
-        <Text style={[styles.bodyText, { color: theme.secondaryText }]}>
-          Since PantryRun stores data locally on your device:
-        </Text>
-        <View style={styles.bulletList}>
-          <Text style={[styles.bulletItem, { color: theme.secondaryText }]}>
-            • <Text style={{ fontFamily: fonts.semibold, color: theme.text }}>Delete local data:</Text> Settings → Delete All Data. Some secure-storage entries may remain after deletion or uninstalling. Copies on other family devices or your relay are not erased.
-          </Text>
-          <Text style={[styles.bulletItem, { color: theme.secondaryText }]}>
-            • <Text style={{ fontFamily: fonts.semibold, color: theme.text }}>Clear price data:</Text> Settings → Advanced → Clear saved prices
-          </Text>
-          <Text style={[styles.bulletItem, { color: theme.secondaryText }]}>
-            • <Text style={{ fontFamily: fonts.semibold, color: theme.text }}>Leave family:</Text> Settings → Advanced → Leave this family. The last encrypted copy of your lists stays on the server until you ask privacy@pantryrun.app to remove it
-          </Text>
-        </View>
-      </Section>
-
-      {/* ── Links ───────────────────────────────────────────────────── */}
-      <Section title="Legal" theme={theme}>
-        <LinkRow
-          icon="📄"
-          label="Full Privacy Policy"
-          onPress={() => Linking.openURL(PRIVACY_URL)}
-          theme={theme}
-        />
-        <LinkRow
-          icon="📜"
-          label="Terms of Service"
-          onPress={() => Linking.openURL(TERMS_URL)}
-          theme={theme}
-        />
-        <LinkRow
-          icon="✉️"
-          label="Contact: privacy@pantryrun.app"
-          onPress={() => Linking.openURL('mailto:privacy@pantryrun.app')}
-          theme={theme}
-        />
-      </Section>
-
-      {/* ── Version Info ────────────────────────────────────────────── */}
-      <View style={styles.versionContainer}>
-        <Text style={[styles.versionText, { color: theme.secondaryText }]}>
-          PantryRun v{appVersion} · Privacy-first grocery lists
-        </Text>
-      </View>
-
-      <View style={styles.bottomSpacer} />
-    </ScrollView>
+        <Text style={[styles.version, { color: theme.secondaryText }]}>PantryRun {appVersion}</Text>
+      </ScrollView>
     </View>
   );
 }
 
-// ─── Styles ──────────────────────────────────────────────────────────────────
-
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  loadingText: {
-    fontFamily: fonts.regular,
-    fontSize: 16,
-    textAlign: 'center',
-    marginTop: 40,
-  },
-  headerBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 4,
-  },
-  backBtn: {
-    paddingRight: 8,
-    paddingVertical: 4,
-  },
-  backText: {
-    fontSize: 16,
-    fontFamily: fonts.semibold,
-  },
-  title: {
-    fontSize: 28,
-    fontFamily: fonts.bold,
-  },
-  tagline: {
-    fontFamily: fonts.regular,
-    fontSize: 14,
-    paddingHorizontal: 20,
-    paddingBottom: 12,
-    lineHeight: 20,
-  },
-  section: {
-    margin: 12,
-    marginTop: 4,
-    borderRadius: 12,
-    padding: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontFamily: fonts.semibold,
-    marginBottom: 12,
-  },
-  infoRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 14,
-  },
-  infoIcon: {
-    fontFamily: fonts.regular,
-    fontSize: 20,
-    marginRight: 12,
-    marginTop: 1,
-  },
-  infoContent: {
-    flex: 1,
-  },
-  infoLabel: {
-    fontSize: 14,
-    fontFamily: fonts.semibold,
-    marginBottom: 2,
-  },
-  infoDescription: {
-    fontFamily: fonts.regular,
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  toggleRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 10,
-  },
-  toggleTextContainer: {
-    flex: 1,
-    marginRight: 12,
-  },
-  toggleLabel: {
-    fontSize: 15,
-    fontFamily: fonts.semibold,
-  },
-  toggleDescription: {
-    fontFamily: fonts.regular,
-    fontSize: 12,
-    lineHeight: 16,
-    marginTop: 2,
-  },
-  linkRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E2E8F0',
-  },
-  linkLabel: {
-    flex: 1,
-    fontSize: 15,
-    fontFamily: fonts.semibold,
-  },
-  linkArrow: {
-    fontSize: 20,
-    fontFamily: fonts.regular,
-  },
-  bodyText: {
-    fontFamily: fonts.regular,
-    fontSize: 14,
-    lineHeight: 20,
-    marginBottom: 10,
-  },
-  bulletList: {
-    paddingLeft: 4,
-  },
-  bulletItem: {
-    fontFamily: fonts.regular,
-    fontSize: 13,
-    lineHeight: 20,
-    marginBottom: 6,
-  },
-  versionContainer: {
-    alignItems: 'center',
-    paddingTop: 16,
-  },
-  versionText: {
-    fontFamily: fonts.regular,
-    fontSize: 12,
-  },
-  bottomSpacer: {
-    height: 40,
-  },
+  container: { flex: 1 },
+  flex: { flex: 1 },
+  fact: { flexDirection: 'row', gap: 14, paddingVertical: 10 },
+  factIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  factTitle: { fontFamily: fonts.bold, fontSize: 16, lineHeight: 22 },
+  factText: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, marginTop: 2 },
+  lookup: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
+  link: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 52 },
+  linkText: { flex: 1, fontFamily: fonts.semibold, fontSize: 16 },
+  version: { fontFamily: fonts.regular, fontSize: 13, textAlign: 'center', marginTop: 4 },
 });

@@ -292,20 +292,20 @@ function App() {
           if (!shouldProcessVoiceLinkUrl(url)) return;
           Alert.alert(
             'Connect Alexa to PantryRun?',
-            'Tap Allow to securely link your Alexa voice assistant to your family’s shopping list. Items you ask Alexa to add will automatically sync to all connected devices.\n\nPrivacy: this seals a copy of your family key for the voice assistant webhook so it can add items. The relay still cannot read your lists.',
+            'Then you can say “Alexa, ask PantryRun to add milk” and it shows up on everyone’s phone.\n\nTo do that, PantryRun’s voice service gets a copy of your family’s key. It is used only to add what you say.',
             [
               { text: 'Cancel', style: 'cancel' },
               {
-                text: 'Allow & Connect',
+                text: 'Connect',
                 onPress: () => {
                   void linkVoiceAssistantWithCode(linkReq.code).then((res) => {
                     if (res.ok) {
                       Alert.alert(
-                        'Alexa Connected',
-                        'Return to the Alexa app to finish — you can now ask Alexa to add items to PantryRun.',
+                        'Alexa is connected',
+                        'Go back to the Alexa app to finish.',
                       );
                     } else {
-                      Alert.alert('Could Not Link Alexa', res.error);
+                      Alert.alert("Couldn't connect Alexa", res.error);
                     }
                   });
                 },

@@ -690,11 +690,11 @@ export default function GroceryListScreen({ route, navigation }: Props) {
     }
     Alert.alert(
       'Turn on price lookups to scan flyers?',
-      'Flyer scanning reads prices from your photo into your local price list. The photo (with location metadata removed) is sent to your sync relay (PantryRun’s, or your own if you self-host) for extraction and then discarded — your item names and shopping habits never leave this device. You can turn this off anytime in Settings.',
+      'Your flyer photo goes to PantryRun’s server (or your own, if you run one) to read its prices, then it’s thrown away. Location details are removed first, and your list is never sent. You can turn this off in Settings.',
       [
         { text: 'Not now', style: 'cancel' },
         {
-          text: 'Turn on & scan',
+          text: 'Turn on and scan',
           onPress: async () => {
             try {
               await updateSettings({ pricingOptedIn: true });
@@ -1094,7 +1094,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={theme.link} />
           <Text style={[styles.loadingText, { color: theme.secondaryText, marginTop: 12 }]}>
-            Matching flyer deals...
+            Checking this week's flyers…
           </Text>
         </View>
       );
@@ -1105,12 +1105,12 @@ export default function GroceryListScreen({ route, navigation }: Props) {
         <View style={styles.emptyContainer}>
           <Ionicons name="pricetag-outline" size={48} color={theme.secondaryText} />
           <Text style={[styles.emptyTitle, { color: theme.text, marginTop: 12 }]}>
-            Flyer Matching Unconfigured
+            See deals for your list
           </Text>
           <Text style={[styles.emptySubtitle, { color: theme.secondaryText, textAlign: 'center', marginBottom: 20 }]}>
             {!fsa
-              ? 'Please configure your FSA (postal code prefix) in settings to match list items with flyer deals.'
-              : 'Set up your relay in Settings to match list items with this week\'s flyer deals.'}
+              ? 'Add the first 3 characters of your postal code in Settings to see which items are on sale.'
+              : 'Turn on syncing in Settings to see which items are on sale.'}
           </Text>
           <TouchableOpacity
             style={[styles.createBtn, { backgroundColor: theme.primary }]}
@@ -1145,10 +1145,10 @@ export default function GroceryListScreen({ route, navigation }: Props) {
         <View style={styles.emptyContainer}>
           <Ionicons name="pricetags-outline" size={48} color={theme.secondaryText} />
           <Text style={[styles.emptyTitle, { color: theme.text, marginTop: 12 }]}>
-            No deals matched
+            No deals this week
           </Text>
           <Text style={[styles.emptySubtitle, { color: theme.secondaryText, textAlign: 'center' }]}>
-            We couldn't find any flyer deals in your area (FSA: {fsa}) for the items on your list.
+            Nothing on your list is in this week's flyers near {fsa}.
           </Text>
         </View>
       );
@@ -1160,7 +1160,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
         <View style={{ paddingHorizontal: 20, paddingVertical: 12 }}>
           <Text style={{ fontFamily: fonts.regular, fontSize: 13, color: theme.secondaryText }}>
-            Matched flyer deals for your shopping list items (FSA: <Text style={{ color: theme.link, fontFamily: fonts.bold }}>{fsa}</Text>)
+            On your list and on sale near {fsa}
           </Text>
           {!isPlus && (
             <TouchableOpacity
