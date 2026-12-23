@@ -22,6 +22,7 @@ import {
 import { Alert } from '../components/dialog/dialogStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useIsFocused } from '@react-navigation/native';
 import { useListStore } from '../state/useListStore';
 import { useFamilyStore } from '../state/useFamilyStore';
 import { syncManager } from '../sync/sync-manager';
@@ -74,6 +75,10 @@ export default function HomeScreen({ navigation }: Props) {
   const theme = isDark ? themeColors.dark : themeColors.light;
 
   const lists = useListStore((s) => s.lists);
+  // The cards count items as they draw, so draw again on return from a list
+  // and whenever an item changes while Home is showing.
+  const isFocused = useIsFocused();
+  useGroceryStore((s) => (isFocused ? s.items : null));
   const isLoading = useListStore((s) => s.isLoading);
   const loadLists = useListStore((s) => s.loadLists);
   const createList = useListStore((s) => s.createList);

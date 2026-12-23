@@ -958,7 +958,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
         { text: 'Cancel', style: 'cancel' },
       ]);
     },
-    [handleSwipeDelete, navigation, listId, isPlus, openOutOfStock],
+    [handleSwipeDelete, navigation, listId, isPlus, openOutOfStock, plannedPrice],
   );
 
   const handleSettings = useCallback(() => {
