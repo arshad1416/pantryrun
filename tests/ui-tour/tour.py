@@ -121,6 +121,7 @@ def tabs():
         t.type(items)
         t.enter()
         t.tap("Done adding")
+        t.gone("Done adding")
         t.back()
     t.tap("Cottage weekend")
     for _ in range(3):

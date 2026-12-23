@@ -68,6 +68,13 @@ class Tour:
             time.sleep(0.25)
         return None
 
+    def gone(self, label, timeout=6):
+        """Wait for a closing sheet: Back pressed too soon only closes the sheet."""
+        end = time.time() + timeout
+        while self._find(label) is not None and time.time() < end:
+            time.sleep(0.25)
+        time.sleep(1)
+
     def count_items(self):
         """The 14 in "3 of 14 in the cart"."""
         return int(self.find("in the cart").info["contentDescription"].split(" of ")[1].split()[0])
