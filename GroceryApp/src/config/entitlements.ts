@@ -34,7 +34,7 @@ import { create } from 'zustand';
 import { Q } from '@nozbe/watermelondb';
 import { getDatabase } from '../storage/database';
 import { getDoc } from '../sync/yjs-adapter';
-import { PLUS_UNLOCKED_FOR_TESTING } from './plusTesting';
+import { PLUS_FREE_EARLY_ACCESS } from './earlyAccess';
 
 // ─── Product constants ───────────────────────────────────────────────────────
 // Same SKU on both stores. Products are created by the owner in App Store
@@ -107,7 +107,7 @@ export interface EntitlementState {
 // ─── Store ───────────────────────────────────────────────────────────────────
 
 export const useEntitlementStore = create<EntitlementState>(() => ({
-  isPlus: false,
+  isPlus: PLUS_FREE_EARLY_ACCESS,
   record: null,
   resolution: 'unresolved',
   busy: false,
@@ -169,7 +169,7 @@ function computeIsPlus(record: PlusEntitlement | null): boolean {
  *  resolve and on foreground; call it after leaving/joining a family to apply
  *  the change immediately. */
 export async function refreshFamilyScope(): Promise<void> {
-  if (isTestingUnlockActive()) return;
+  if (isPlusUnlockedWithoutPurchase()) return;
   gatingFamilyId = await currentFamilyId();
   const { record, isPlus } = useEntitlementStore.getState();
   const next = computeIsPlus(record);
@@ -383,20 +383,18 @@ export function isPlusTestUnlockBuild(env?: Record<string, string | undefined>):
   return (env ? env.EXPO_PUBLIC_PLUS_TEST_UNLOCK : PLUS_TEST_UNLOCK_FLAG) === '1';
 }
 
-export { PLUS_UNLOCKED_FOR_TESTING };
-
 /**
- * True when Plus is unlocked without a purchase (testing period, QA build or
- * the preview env flag). Every path that sets isPlus must check this first:
+ * True when Plus is unlocked without a purchase (free early access, QA build
+ * or the preview env flag). Every path that sets isPlus must check this first:
  * the foreground family-scope refresh used to recompute from the (empty)
  * purchase record and re-lock Plus seconds after launch.
  */
-export function isTestingUnlockActive(): boolean {
-  return PLUS_UNLOCKED_FOR_TESTING || isQaBetaBuild() || isPlusTestUnlockBuild();
+export function isPlusUnlockedWithoutPurchase(): boolean {
+  return PLUS_FREE_EARLY_ACCESS || isQaBetaBuild() || isPlusTestUnlockBuild();
 }
 
 export async function resolveEntitlement(): Promise<boolean> {
-  if (isTestingUnlockActive()) {
+  if (isPlusUnlockedWithoutPurchase()) {
     useEntitlementStore.setState({ isPlus: true, resolution: 'resolved' });
     return true;
   }
@@ -1183,7 +1181,7 @@ let lifecycleStarted = false;
  *     returns from the background.
  */
 export async function startEntitlementLifecycle(): Promise<void> {
-  if (isTestingUnlockActive()) {
+  if (isPlusUnlockedWithoutPurchase()) {
     useEntitlementStore.setState({ isPlus: true, resolution: 'resolved' });
     return;
   }

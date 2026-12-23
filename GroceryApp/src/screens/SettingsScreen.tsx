@@ -56,6 +56,7 @@ import ContributeConsentModal from '../components/ContributeConsentModal';
 import { friendlyError } from '../utils/friendlyError';
 import { useThemeStore, useActiveTheme } from '../state/useThemeStore';
 import { useEntitlementStore } from '../config/entitlements';
+import { PLUS_FREE_EARLY_ACCESS } from '../config/earlyAccess';
 import PlusPaywall, { usePlusPriceLabel, openManageSubscriptions } from '../components/PlusPaywall';
 import {
   useBrandPreferenceStore,
@@ -752,13 +753,13 @@ export default function SettingsScreen({ navigation }: Props) {
           info="plus"
           theme={theme}
           last
-          onPress={() => (isPlus ? openManageSubscriptions() : setShowPlusPaywall(true))}
+          onPress={() => (isPlus && !PLUS_FREE_EARLY_ACCESS ? openManageSubscriptions() : setShowPlusPaywall(true))}
           disabled={plusBusy}
         >
           <View style={[styles.statusPill, { backgroundColor: isPlus ? theme.savingsBg : theme.chipBg }]}>
             {isPlus ? <Feather name="check" size={14} color={theme.savingsText} /> : null}
             <Text style={[styles.statusPillText, { color: isPlus ? theme.savingsText : theme.primary }]}>
-              {isPlus ? 'Active' : plusPriceLabel}
+              {PLUS_FREE_EARLY_ACCESS ? 'Free for now' : isPlus ? 'Active' : plusPriceLabel}
             </Text>
           </View>
           <Feather name="chevron-right" size={22} color={theme.text} />

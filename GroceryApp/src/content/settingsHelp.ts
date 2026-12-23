@@ -62,7 +62,7 @@ export const SETTINGS_HELP: Record<string, { title: string; body: string }> = {
   },
   plus: {
     title: 'PantryRun Plus',
-    body: 'Paid extras for the whole family. Restore brings back a purchase you already made.',
+    body: 'Extra tools for saving money: trip planning, price comparison, cheaper brands and flyer scanning. Free for everyone right now. You are never charged unless you choose to subscribe.',
   },
   recoveryPhrase: {
     title: 'Recovery words',

@@ -49,6 +49,8 @@ import {
   TERMS_OF_USE_URL,
   PRIVACY_POLICY_URL,
 } from '../config/plus-paywall';
+import { PLUS_FREE_EARLY_ACCESS } from '../config/earlyAccess';
+import PlusFreeSheet from './PlusFreeSheet';
 import { fonts } from './typography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTrackedPress, reportPressError } from '../diagnostics/useTrackedPress';
@@ -78,7 +80,12 @@ interface PlusPaywallProps {
   onClose: () => void;
 }
 
-export default function PlusPaywall({ visible, onClose }: PlusPaywallProps) {
+/** The paywall, or the "free for now" explainer while Plus is free for everyone. */
+export default function PlusPaywall(props: PlusPaywallProps) {
+  return PLUS_FREE_EARLY_ACCESS ? <PlusFreeSheet {...props} /> : <PurchasePaywall {...props} />;
+}
+
+function PurchasePaywall({ visible, onClose }: PlusPaywallProps) {
   const activeTheme = useActiveTheme();
   const isDark = activeTheme === 'dark';
   const theme = isDark ? themeColors.dark : themeColors.light;

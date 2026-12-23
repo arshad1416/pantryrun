@@ -2,12 +2,15 @@ import * as fs from 'fs';
 import * as path from 'path';
 import {
   isPlusTestUnlockBuild,
-  PLUS_UNLOCKED_FOR_TESTING,
   refreshFamilyScope,
   resolveEntitlement,
   startEntitlementLifecycle,
   useEntitlementStore,
 } from '../src/config/entitlements';
+import { PLUS_EARLY_ACCESS_PROMISE, PLUS_FREE_EARLY_ACCESS } from '../src/config/earlyAccess';
+
+const mockInitConnection = jest.fn();
+jest.mock('react-native-iap', () => ({ initConnection: mockInitConnection }));
 
 const eas = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'eas.json'), 'utf8'));
 
@@ -29,15 +32,16 @@ describe('Plus test unlock', () => {
     expect(wf).not.toContain('EXPO_PUBLIC_PLUS_TEST_UNLOCK');
   });
 
-  it('exposes the testing-period switch as a boolean', () => {
-    expect(typeof PLUS_UNLOCKED_FOR_TESTING).toBe('boolean');
+  it('is free for everyone at launch, with a promise about charging later', () => {
+    expect(PLUS_FREE_EARLY_ACCESS).toBe(true);
+    expect(PLUS_EARLY_ACCESS_PROMISE).toMatch(/never be charged unless you choose/);
   });
 
-  it('stays unlocked through the lifecycle and foreground refresh while testing', async () => {
-    if (!PLUS_UNLOCKED_FOR_TESTING) return;
+  it('stays unlocked through the lifecycle and foreground refresh, without contacting the store', async () => {
     await resolveEntitlement();
     await startEntitlementLifecycle();
     await refreshFamilyScope();
     expect(useEntitlementStore.getState().isPlus).toBe(true);
+    expect(mockInitConnection).not.toHaveBeenCalled();
   });
 });

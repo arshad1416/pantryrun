@@ -23,6 +23,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useActiveTheme } from '../state/useThemeStore';
 import { themeColors } from '../components/groceryTheme';
 import type { RootStackParamList } from '../navigation/deepLinks';
+import { PLUS_EARLY_ACCESS_PROMISE, PLUS_FREE_EARLY_ACCESS } from '../config/earlyAccess';
 import { SUPPORT_EMAIL, SUPPORT_URL, buildSupportMailto } from '../config/support';
 import { fonts } from '../components/typography';
 
@@ -31,7 +32,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Help'>;
 const FAQ: ReadonlyArray<{ q: string; a: string }> = [
   {
     q: 'How do I share my list with family?',
-    a: 'Go to Settings > Family > Show family QR. The other person taps Join a Family and scans it.',
+    a: 'Open the Family tab and tap Show QR code. On the other phone, tap Join a family and scan it. Not together? Tap Send invite link.',
   },
   {
     q: 'I got a new phone, how do I get my lists back?',
@@ -46,8 +47,10 @@ const FAQ: ReadonlyArray<{ q: string; a: string }> = [
     a: "Lists are encrypted on your phone and only your family's phones can read them. If you link a voice assistant, PantryRun's voice service gets a key so it can add items you speak.",
   },
   {
-    q: 'How do I cancel Plus?',
-    a: 'Cancel through the subscriptions page in Google Play or the App Store.',
+    q: 'What does PantryRun cost?',
+    a: PLUS_FREE_EARLY_ACCESS
+      ? `Nothing. ${PLUS_EARLY_ACCESS_PROMISE}`
+      : 'Lists and family sharing are free. Plus is a yearly subscription: cancel any time on the subscriptions page in Google Play or the App Store.',
   },
 ];
 
