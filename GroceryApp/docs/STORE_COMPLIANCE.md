@@ -77,7 +77,7 @@ Answered conservatively:
 |---|---|
 | Does your app collect or share any of the required user data types? | **Yes** |
 | Is all of the user data collected by your app encrypted in transit? | **Yes** (TLS to `relay.pantryrun.app`, Open Food Facts, USDA; list content additionally E2E) |
-| Do you provide a way for users to request that their data is deleted? | **Yes** — in-app Settings → Danger Zone → Delete All Data; relay copies are deleted on request to privacy@pantryrun.app (single updates also expire after 30 days) |
+| Do you provide a way for users to request that their data is deleted? | **Yes** — in-app Settings → Delete All Data; relay copies are deleted on request to privacy@pantryrun.app (single updates also expire after 30 days) |
 
 ### Data types to declare
 
