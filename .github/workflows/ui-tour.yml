@@ -99,7 +99,7 @@ jobs:
           ram-size: 4096M
           disk-size: 4G
           disable-animations: false
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back virtualscene
+          emulator-options: -read-only -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back virtualscene
           script: bash tests/ui-tour/run.sh "$RUNNER_TEMP/app.apk"
 
       - uses: actions/upload-artifact@v4

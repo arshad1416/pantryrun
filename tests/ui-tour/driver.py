@@ -11,23 +11,32 @@ import uiautomator2 as u2
 PKG = "com.shiftlogichq.pantryrun"
 
 
-def adb(*args, timeout=60):
-    return subprocess.run(["adb", *args], capture_output=True, text=True, timeout=timeout).stdout
-
-
 class Tour:
-    def __init__(self, out):
+    def __init__(self, out, serial="emulator-5554", tag=""):
         self.out = Path(out)
         self.out.mkdir(parents=True, exist_ok=True)
-        self.d = u2.connect()
+        self.serial = serial
+        self.tag = tag
+        self.d = u2.connect(serial)
         self.d.settings["wait_timeout"] = 6
         self.n = 0
         self.problems = []
 
+    def adb(self, *args, timeout=60):
+        return subprocess.run(["adb", "-s", self.serial, *args], capture_output=True, text=True, timeout=timeout).stdout
+
+    def clean_status_bar(self):
+        """Full battery, full signal, 10:00 and no icons, as in store pictures."""
+        self.adb("shell", "settings", "put", "global", "sysui_demo_allowed", "1")
+        for extra in ("enter", "clock -e hhmm 1000", "notifications -e visible false",
+                      "battery -e level 100 -e plugged false", "network -e wifi show -e level 4 -e fully true",
+                      "network -e mobile show -e datatype none -e level 4 -e fully true"):
+            self.adb("shell", "am", "broadcast", "-a", "com.android.systemui.demo", "-e", "command", *extra.split())
+
     def shot(self, name, wait=0.7, tree=True):
         time.sleep(wait)
         self.n += 1
-        base = f"{self.n:03d}-{name}"
+        base = f"{self.tag}{self.n:03d}-{name}"
         self.d.screenshot(str(self.out / f"{base}.png"))
         if tree:
             (self.out / f"{base}.xml").write_text(self.d.dump_hierarchy())
@@ -79,10 +88,10 @@ class Tour:
 
     def type(self, text):
         # Real key events, so onChangeText fires as it does for a person.
-        adb("shell", "input", "text", text.replace(" ", "%s").replace("'", "\\'"))
+        self.adb("shell", "input", "text", text.replace(" ", "%s").replace("'", "\\'"))
 
     def enter(self):
-        adb("shell", "input", "keyevent", "66")
+        self.adb("shell", "input", "keyevent", "66")
 
     def reach(self, label, tries=8):
         """Scroll down until label is clearly above the tab bar."""
@@ -116,8 +125,8 @@ class Tour:
 
     def record(self, name, action, seconds=8):
         """Record the screen while action() runs."""
-        dev = f"/sdcard/{name}.mp4"
-        t = threading.Thread(target=lambda: adb(
+        dev = f"/sdcard/{self.tag}{name}.mp4"
+        t = threading.Thread(target=lambda: self.adb(
             "shell", "screenrecord", "--bit-rate", "12000000",
             "--time-limit", str(seconds), dev, timeout=seconds + 30))
         t.start()
@@ -126,7 +135,7 @@ class Tour:
             action()
         finally:
             t.join()
-            adb("pull", dev, str(self.out / f"{name}.mp4"))
+            self.adb("pull", dev, str(self.out / f"{self.tag}{name}.mp4"))
 
     def launch(self):
         self.d.app_start(PKG)
@@ -135,5 +144,5 @@ class Tour:
         self.d.app_stop(PKG)
 
     def finish(self):
-        (self.out / "problems.json").write_text(json.dumps(self.problems, indent=1))
+        (self.out / f"{self.tag}problems.json").write_text(json.dumps(self.problems, indent=1))
         print("problems:", self.problems)

@@ -1,7 +1,7 @@
 import sys
 import time
 
-from driver import PKG, Tour, adb
+from driver import PKG, Tour
 
 t = Tour(sys.argv[1])
 SERVER = "ws://10.0.2.2"
@@ -25,6 +25,7 @@ def pages(name, n):
 
 
 def first_run():
+    t.clean_status_bar()
     t.record("splash", lambda: (t.launch(), time.sleep(8)), 11)
     t.shot("welcome-1")
     t.tap("Got it", timeout=2, optional=True)
@@ -45,7 +46,7 @@ def add_items():
     t.type("mil")
     t.shot("add-suggestions", 1)
     for _ in range(3):
-        adb("shell", "input", "keyevent", "67")
+        t.adb("shell", "input", "keyevent", "67")
     for text in ("milk", "eggs, bananas and bread", "2 kg chicken breast", "butter", "cheddar cheese",
                  "baby spinach", "basmati rice", "tomatoes", "coffee", "birthday candles"):
         t.type(text)
@@ -106,6 +107,16 @@ def tabs():
     t.tap("Family")
     pages("family", 3)
     t.tap("Lists")
+    for name, items in (("Costco", "paper towels, olive oil, frozen berries"), ("Cottage weekend", "burgers, corn, marshmallows")):
+        t.tap("New list")
+        time.sleep(1)
+        t.type(name)
+        t.tap("Create list")
+        t.tap("Add an item")
+        t.type(items)
+        t.enter()
+        t.tap("Done adding")
+        t.back()
     t.shot("home", 1.5)
 
 
@@ -190,7 +201,7 @@ def settings():
 
 def looks():
     """Dark mode, then large text, then a cold start with everything kept."""
-    adb("shell", "cmd", "uimode", "night", "yes")
+    t.adb("shell", "cmd", "uimode", "night", "yes")
     t.stop(); t.launch()
     t.shot("dark-list", 5)
     editor("dark-")
@@ -204,8 +215,8 @@ def looks():
     t.shot("dark-home", 1)
     t.tap("Settings")
     pages("dark-settings", 3)
-    adb("shell", "cmd", "uimode", "night", "no")
-    adb("shell", "settings", "put", "system", "font_scale", "1.5")
+    t.adb("shell", "cmd", "uimode", "night", "no")
+    t.adb("shell", "settings", "put", "system", "font_scale", "1.5")
     t.stop(); t.launch()
     t.shot("large-list", 5)
     t.tap("Add an item")
@@ -216,7 +227,7 @@ def looks():
     t.scroll(); t.shot("large-shop-2")
     t.tap("Family")
     pages("large-family", 3)
-    adb("shell", "settings", "put", "system", "font_scale", "1.0")
+    t.adb("shell", "settings", "put", "system", "font_scale", "1.0")
 
 
 def cold_start():
@@ -224,8 +235,8 @@ def cold_start():
     t.record("cold-start", lambda: (t.launch(), time.sleep(5)), 8)
     t.shot("cold-start-end")
     (t.out / "start-time.txt").write_text(
-        adb("shell", "am", "force-stop", PKG) + adb("shell", "am", "start", "-W", f"{PKG}/.MainActivity"))
-    (t.out / "gfxinfo.txt").write_text(adb("shell", "dumpsys", "gfxinfo", PKG)[:4000])
+        t.adb("shell", "am", "force-stop", PKG) + t.adb("shell", "am", "start", "-W", f"{PKG}/.MainActivity"))
+    (t.out / "gfxinfo.txt").write_text(t.adb("shell", "dumpsys", "gfxinfo", PKG)[:4000])
 
 
 for f in (first_run, add_items, use_list, editor, other_ways_to_add, tabs, connect_server, backup, shop, settings, looks, cold_start):
