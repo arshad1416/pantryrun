@@ -2203,6 +2203,13 @@ const server = createServer((req, res) => {
           return;
         }
 
+        // Unlinked while the body was still arriving, so nothing more is stored.
+        if (oauthTokens.get(accessToken) !== tokenData) {
+          res.writeHead(401, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Invalid or expired access token' }));
+          return;
+        }
+
         const { addUpdate } = require('./encrypted-store');
         const stored = addUpdate(familyId, listId, payload);
 

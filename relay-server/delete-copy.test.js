@@ -3,6 +3,7 @@
 const { spawn } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
+const http = require('http');
 const os = require('os');
 const path = require('path');
 const nacl = require('tweetnacl');
@@ -74,7 +75,7 @@ beforeAll(async () => {
   directory = fs.mkdtempSync(path.join(os.tmpdir(), 'pantryrun-delete-test-'));
   const stateFile = path.join(directory, 'state.json');
   fs.writeFileSync(stateFile, JSON.stringify({
-    oauthTokens: { mine: assistantLink('fam-alone'), theirs: assistantLink('fam-other'), ours: assistantLink('fam-both') },
+    oauthTokens: { mine: assistantLink('fam-alone'), theirs: assistantLink('fam-other'), ours: assistantLink('fam-both'), late: assistantLink('fam-late') },
   }));
   child = spawn(process.execPath, ['server.js'], {
     cwd: __dirname,
@@ -157,6 +158,26 @@ test('an assistant that has not collected its link yet cannot collect it after t
 
   expect((await deleteCopy(token)).status).toBe(200);
   expect((await post('/api/link/claim', { pairingCode, claimSecret })).status).toBe(404);
+});
+
+test('an assistant update still arriving during the delete is not stored', async () => {
+  const mine = await phone('fam-late', nacl.sign.keyPair());
+  const update = JSON.stringify({ listId: 'list-1', payload: { ciphertext: 'c', iv: 'i', tag: 't' } });
+  const req = http.request(`${BASE}/api/assistant/submit-update`, {
+    method: 'POST',
+    // The relay answers Expect with 100 Continue as it starts on the request.
+    headers: { Authorization: 'Bearer late', 'Content-Length': update.length, Expect: '100-continue' },
+  });
+  const status = new Promise((resolve, reject) => {
+    req.on('response', (res) => { res.resume(); resolve(res.statusCode); });
+    req.on('error', reject);
+  });
+  await new Promise((resolve) => { req.once('continue', resolve); req.flushHeaders(); });
+
+  expect((await deleteCopy(mine.token)).status).toBe(200);
+  req.end(update);
+  expect(await status).toBe(401);
+  expect((await connect(mine)).stored).toBe(0);
 });
 
 test('needs a signed-in phone and a readable request', async () => {
