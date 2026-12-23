@@ -133,6 +133,8 @@ def tabs():
     t.shot("cleared-undone", 1.5)
     t.back()
     t.shot("home", 1.5)
+    if t.find("Nothing on it yet", 1):
+        t.miss("Home counts are out of date")
     # Shop and the next launches use the list touched last: make it the full one.
     t.tap("This week")
     t.tap("Add an item")
