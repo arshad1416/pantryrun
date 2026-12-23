@@ -26,8 +26,8 @@ export class RelayRequestError extends Error {
   }
 }
 
-/** One authenticated request, or RelayRequestError when it can't be sent or is refused. */
-async function relayFetch(path: string, init: RequestInit, timeoutMs: number, renew = true): Promise<Response> {
+/** One authenticated request's JSON reply, or RelayRequestError when it can't be sent or is refused. */
+async function relayJson<T>(path: string, init: RequestInit, timeoutMs: number, renew = true): Promise<T> {
   const baseUrl = getRelayHttpBaseUrl();
   if (!baseUrl) throw new RelayRequestError('Relay not configured');
   const relayToken = await getRelayToken();
@@ -42,18 +42,19 @@ async function relayFetch(path: string, init: RequestInit, timeoutMs: number, re
       headers: { ...init.headers, Authorization: `Bearer ${relayToken}` },
       signal: controller.signal,
     });
+    // Read before the timer is cleared: a reply can also stall halfway.
+    if (response.ok) return (await response.json()) as T;
   } catch {
-    throw new RelayRequestError('Relay unreachable');
+    throw new RelayRequestError('Relay unreachable or sent an unreadable reply');
   } finally {
     clearTimeout(timer);
   }
-  if (response.ok) return response;
   // A sign-in lapses after 30 days. Sync renews its own; a prices-only phone
   // never syncs, so its sign-in is renewed here.
   if (renew && (response.status === 401 || response.status === 403) && !(await getSyncToken())) {
     const { renewServerConnection } = await import('../identity/serverConnection');
     const renewed = (await renewServerConnection()) || (await getRelayToken()) !== relayToken;
-    if (renewed) return relayFetch(path, init, timeoutMs, false);
+    if (renewed) return relayJson<T>(path, init, timeoutMs, false);
   }
   throw new RelayRequestError(`Relay responded ${response.status}`, response.status);
 }
@@ -64,19 +65,12 @@ async function relayFetch(path: string, init: RequestInit, timeoutMs: number, re
  * fails — callers decide what a failure means for the data they hold.
  */
 export const relayGetJson = <T>(pathAndQuery: string, timeoutMs = 15_000): Promise<T> =>
-  readJson<T>(relayFetch(pathAndQuery, {}, timeoutMs));
+  relayJson<T>(pathAndQuery, {}, timeoutMs);
 
 /** POST JSON to an authenticated relay route. Fails like relayGetJson. */
 export const relayPostJson = <T>(path: string, body: unknown, timeoutMs = 15_000): Promise<T> =>
-  readJson<T>(
-    relayFetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, timeoutMs),
+  relayJson<T>(
+    path,
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
+    timeoutMs,
   );
-
-async function readJson<T>(request: Promise<Response>): Promise<T> {
-  const response = await request;
-  try {
-    return (await response.json()) as T;
-  } catch {
-    throw new RelayRequestError('Relay sent an unreadable reply');
-  }
-}

@@ -603,6 +603,10 @@ function handleDeleteCopy(req, res) {
       for (const [accessToken, data] of oauthTokens) {
         if (data.familyId === familyId) oauthTokens.delete(accessToken);
       }
+      // So would a link that is approved but not collected yet.
+      for (const [code, session] of oauthSessions) {
+        if (session.familyId === familyId) oauthSessions.delete(code);
+      }
     }
     persistState();
     console.log(`[delete-copy] Deleted ${lists} stored lists`);

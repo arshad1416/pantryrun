@@ -78,7 +78,7 @@ beforeAll(async () => {
   }));
   child = spawn(process.execPath, ['server.js'], {
     cwd: __dirname,
-    env: { ...process.env, PORT: String(PORT), RELAY_PORT: String(PORT), POOL_PORT: String(PORT + 1), RELAY_DATA_DIR: directory, RELAY_STATE_FILE: stateFile },
+    env: { ...process.env, PORT: String(PORT), RELAY_PORT: String(PORT), POOL_PORT: String(PORT + 1), RELAY_DATA_DIR: directory, RELAY_STATE_FILE: stateFile, ASSISTANT_INTEGRATION: 'true' },
     stdio: 'ignore',
   });
   for (let i = 0; i < 100; i++) {
@@ -141,6 +141,22 @@ test('the last phone to stop syncing takes the assistant link with it', async ()
 
   expect((await deleteCopy(second.token)).status).toBe(200);
   await until(() => !savedLinks().includes('ours'));
+});
+
+test('an assistant that has not collected its link yet cannot collect it after the delete', async () => {
+  const post = (url, body) => fetch(`${BASE}${url}`, { method: 'POST', body: JSON.stringify(body) });
+  const { publicKey } = crypto.generateKeyPairSync('rsa', {
+    modulusLength: 2048,
+    publicKeyEncoding: { type: 'spki', format: 'pem' },
+    privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+  });
+  const { token } = await phone('fam-pending', nacl.sign.keyPair());
+  const { pairingCode, claimSecret } = await (await post('/api/link/start', { publicKey, name: 'Home' })).json();
+  const paired = await post('/api/oauth/pair', { pairingCode, familyId: 'fam-pending', encryptedMasterKey: 'sealed' });
+  expect(paired.status).toBe(200);
+
+  expect((await deleteCopy(token)).status).toBe(200);
+  expect((await post('/api/link/claim', { pairingCode, claimSecret })).status).toBe(404);
 });
 
 test('needs a signed-in phone and a readable request', async () => {

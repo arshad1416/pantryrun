@@ -211,3 +211,16 @@ describe("deleting the server's copy", () => {
     expect(await isListBackupOn()).toBe(true);
   });
 });
+
+describe('a server reply that stalls halfway', () => {
+  it('times out instead of waiting forever', async () => {
+    await turnOnListBackup();
+    (globalThis as any).fetch = async (_url: string, init: RequestInit) => ({
+      ok: true,
+      status: 200,
+      json: () =>
+        new Promise((_resolve, reject) => init.signal!.addEventListener('abort', () => reject(new Error('aborted')))),
+    });
+    await expect(relayGetJson('/api/prices', 20)).rejects.toThrow('Relay unreachable');
+  });
+});
