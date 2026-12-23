@@ -1,6 +1,6 @@
 # Google Play listing
 
-The "Play Store page" workflow puts these words and the pictures in assets/screenshots/play into Play Console; run it by hand with mode set to apply, then send the change from Publishing overview. To paste them yourself, open Play Console → Grow → Store presence → Main store listing.
+The "Play Store page" workflow puts these words and the pictures in assets/screenshots/play into Play Console; run it by hand with mode set to apply. That sends the page to Google for review. To paste them yourself, open Play Console → Grow → Store presence → Main store listing.
 
 **App name** (30 of 30 characters)
 

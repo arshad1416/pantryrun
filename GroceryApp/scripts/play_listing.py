@@ -4,7 +4,7 @@ The words come from the code blocks in docs/PLAY_LISTING.md and the pictures
 from assets/screenshots/play, so the repo is the source of the store page.
 
     play_listing.py show    print what Play Console holds now (changes nothing)
-    play_listing.py apply   replace it, held in Play Console for someone to send
+    play_listing.py apply   replace it, which also sends it to Google for review
 
 Needs PLAY_KEY, the JSON key of the Play service account, and
 `pip install google-auth requests`.
@@ -77,9 +77,9 @@ def main(mode):
             kind_of_file = "image/png" if name.endswith("png") else "image/jpeg"
             call("POST", f"{listing}/{kind}", upload=True, params={"uploadType": "media"},
                  headers={"Content-Type": kind_of_file}, data=(PICTURES / name).read_bytes())
-    # Held in Publishing overview, so a person decides when Google reviews it.
-    call("POST", f"{edit}:commit", params={"changesNotSentForReview": "true"})
-    print(f"Saved the {language} store page. Send it from Publishing overview.")
+    # Play refuses to hold this app's changes back: a commit goes to review.
+    call("POST", f"{edit}:commit")
+    print(f"Sent the {language} store page to Google for review.")
 
 
 if __name__ == "__main__":
