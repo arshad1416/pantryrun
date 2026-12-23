@@ -55,6 +55,7 @@ import {
   parseFamilyKeyBackupPayload,
   reconcileFamilyKeyBackup,
 } from '../src/identity/keyBackup';
+import { connectForPrices } from '../src/identity/serverConnection';
 import { initSettings, getSettings } from '../src/config/settings';
 import { FakeRelay } from './fixtures/fakeRelay';
 
@@ -355,6 +356,16 @@ describe('rejoinRecoveredFamily', () => {
     expect(await getFamilyId()).toBe(familyId);
     expect(await getStoredRecoveryPhrase()).toBe(phrase);
     expect(relay.fetch).not.toHaveBeenCalled();
+  });
+
+  it('forgets a prices sign-in made for the family the phone had before the restore', async () => {
+    const { phrase, familyId } = await freshInstall();
+    await backUpFamilyKey();
+    const backup = keyBackupMock.value!;
+    await newPhoneRestored(phrase, backup);
+    expect(await connectForPrices()).toBe('connected');
+    expect(await rejoinRecoveredFamily({ phrase, familyId, server: null })).toBe('not-synced');
+    expect(await getRelayToken()).toBeNull();
   });
 
   it('Leave Family / Delete All Data (clearRelayCredentials) forget the pending rejoin and registration', async () => {

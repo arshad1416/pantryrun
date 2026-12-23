@@ -202,14 +202,18 @@ export async function rejoinRecoveredFamily(input: {
   familyId: string | null;
   server: string | null;
 }): Promise<RejoinOutcome> {
-  const { getSyncToken, setPendingRejoin } = await import('./enroll');
+  const { clearRelayCredentials, getSyncToken, setPendingRejoin } = await import('./enroll');
   // Already enrolled (e.g. typed words right after joining by invite): the
   // device is in the family it chose; adopting another would undo that.
   if (await getSyncToken()) return 'already-connected';
   if (!input.familyId) return 'family-unknown';
 
+  const { getFamilyId } = await import('./family');
+  const previousFamilyId = await getFamilyId();
   const { adoptRecoveredFamily } = await import('./recovery');
   if (!(await adoptRecoveredFamily(input.phrase, input.familyId))) return 'family-unknown';
+  // A sign-in for prices belongs to the family this phone had until now.
+  if (previousFamilyId !== input.familyId) await clearRelayCredentials();
 
   if (!input.server || !isValidServerUrl(input.server)) return 'not-synced';
 
