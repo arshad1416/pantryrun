@@ -80,6 +80,15 @@ jobs:
             -PreactNativeArchitectures=x86_64 | grep -vE '^w: |^warning|UP-TO-DATE$|NO-SOURCE$' | tail -60
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/app.apk"
 
+      # The tour uses its own relay. It must never reach PantryRun's real one.
+      - name: Block the live relay
+        run: |
+          for ip in $(getent ahostsv4 relay.pantryrun.app | awk '{print $1}' | sort -u); do
+            sudo iptables -I OUTPUT -d "$ip" -j REJECT
+          done
+          sudo ip6tables -I OUTPUT -p tcp --dport 443 -j REJECT
+          ! curl -sS -m 8 -o /dev/null https://relay.pantryrun.app/health
+
       - name: Walk through the app
         uses: reactivecircus/android-emulator-runner@v2
         with:

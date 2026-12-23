@@ -5,6 +5,7 @@ from driver import PKG, Tour, adb
 
 t = Tour(sys.argv[1])
 SERVER = "ws://10.0.2.2"
+connected = False
 
 
 def part(fn):
@@ -27,8 +28,11 @@ def first_run():
     t.record("splash", lambda: (t.launch(), time.sleep(8)), 11)
     t.shot("welcome-1")
     t.tap("Got it", timeout=2, optional=True)
-    t.record("welcome-next", lambda: (t.tap("Next"), time.sleep(1.5), t.tap("Next"), time.sleep(1.5), t.tap("Next", optional=True), time.sleep(1.5)), 9)
-    t.shot("welcome-last")
+    def swipe_pages():
+        for i in (2, 3, 4):
+            t.page_left()
+            t.shot(f"welcome-{i}", 2.5)
+    t.record("welcome-pages", swipe_pages, 14)
     t.tap("Start a family list")
     t.shot("backup-offer", 1.5)
     t.tap("Keep them only on this phone")
@@ -57,27 +61,24 @@ def add_items():
 
 def use_list():
     def check():
-        for name in ("Milk", "Eggs", "Bananas"):
-            t.tap(f"Check {name}", timeout=2, optional=True) or t.tap(name)
+        for name in ("Bananas", "Baby Spinach"):
+            t.tap(f"{name}, not checked")
             time.sleep(1.2)
     t.record("check-items", check, 9)
     t.shot("checked")
     t.tap("In the cart", optional=True)
     t.shot("cart-open", 1)
     t.tap("In the cart", optional=True)
-    t.record("swipe", lambda: (t.swipe_left("Butter"), time.sleep(3)), 7)
+    t.record("swipe", lambda: (t.swipe_left("=Butter"), time.sleep(3)), 7)
     t.shot("after-swipe")
     t.tap("Undo", timeout=2, optional=True)
-    t.long("Tomatoes")
+    t.long("=Tomatoes")
     t.shot("item-menu", 1)
-    t.back()
-    t.tap("Bread")
-    t.shot("item-open", 1.5)
     t.back()
 
 
 def editor(prefix=""):
-    t.long("Tomatoes")
+    t.long("=Tomatoes")
     t.tap("Edit")
     pages(f"{prefix}edit-item", 3)
     t.back()
@@ -109,34 +110,46 @@ def tabs():
 
 
 def connect_server():
+    """Point the app at the local relay. Backup and prices need a server, so
+    those steps run only once this one is confirmed."""
+    global connected
     t.tap("Family")
-    t.scroll(); t.scroll(-0.5)
+    t.reach("Join a family")
     t.tap("Join a family")
     pages("join", 2)
-    t.scroll(0.6)
+    t.reach("I run my own server")
     t.tap("I run my own server")
-    t.scroll(0.6)
-    if t.tap("Server address"):
-        t.type(SERVER)
-        t.enter()
-    t.scroll(0.4)
+    t.reach("Server address")
+    t.tap("Server address")
+    t.type(SERVER)
+    t.enter()
+    t.reach("Connect")
     t.tap("Connect")
     t.shot("server-connected", 3)
+    connected = t.find("Connected to your server", 3) is not None
+    t.tap("OK", timeout=1, optional=True)
     t.back()
-    if t.find("Join a family", 1) is None:
-        t.back()
-    t.scroll(0.6); t.scroll(0.6)
+
+
+def backup():
+    if not connected:
+        return t.miss("backup skipped: not on the local relay")
+    t.launch()
+    t.tap("Family")
+    t.reach("Back up my lists")
     t.shot("backup-off")
     t.tap("Back up my lists")
     t.shot("backup-result", 4)
     t.tap("OK", optional=True)
     t.shot("backup-on", 1)
-    t.tap("recovery words", optional=True)
+    t.tap("Save recovery words", optional=True)
     t.shot("recovery-words", 1.5)
     t.back()
 
 
 def shop():
+    if not connected:
+        return t.miss("shop skipped: not on the local relay")
     t.tap("Lists")
     time.sleep(1)
     t.tap("Groceries", optional=True)
@@ -215,6 +228,6 @@ def cold_start():
     (t.out / "gfxinfo.txt").write_text(adb("shell", "dumpsys", "gfxinfo", PKG)[:4000])
 
 
-for f in (first_run, add_items, use_list, editor, other_ways_to_add, tabs, connect_server, shop, settings, looks, cold_start):
+for f in (first_run, add_items, use_list, editor, other_ways_to_add, tabs, connect_server, backup, shop, settings, looks, cold_start):
     part(f)
 t.finish()

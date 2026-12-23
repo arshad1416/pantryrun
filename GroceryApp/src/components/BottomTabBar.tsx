@@ -97,7 +97,8 @@ export default function BottomTabBar({ activeTab, onTabPress }: BottomTabBarProp
             accessibilityState={{ selected: isActive }}
             accessibilityLabel={tab.label}
           >
-            <View style={[styles.tabContent, isActive && { backgroundColor: theme.sectionBg }]}>
+            {/* Keyed so Android redraws the corners when the fill appears. */}
+            <View key={isActive ? 'on' : 'off'} style={[styles.tabContent, isActive && { backgroundColor: theme.sectionBg }]}>
               <Ionicons name={iconName as any} size={24} color={iconColor} />
               <Text
                 style={[

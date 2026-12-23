@@ -755,7 +755,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
         visible: true,
         message: wasChecked
           ? `${item.name} is back on the list`
-          : `${item.name} is in the cart`,
+          : `${item.name} in the cart`,
         toastKey: ++toastCounterRef.current,
         undoAction: {
           kind: 'setChecked',

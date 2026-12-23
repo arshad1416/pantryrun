@@ -2,7 +2,7 @@
  * UndoToast — Slide-up toast with Undo button and auto-dismiss.
  *
  * Props:
- *  - message: display text (e.g. "Milk is in the cart")
+ *  - message: display text (e.g. "Milk in the cart")
  *  - onUndo: called when user taps Undo
  *  - duration: auto-dismiss timeout in ms (default 5000)
  *  - onDismiss: called when toast disappears (auto or manual)

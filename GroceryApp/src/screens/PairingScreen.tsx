@@ -232,6 +232,12 @@ export default function PairingScreen({ navigation, route }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inviteToken]);
 
+  // The status card is at the top; the buttons that change it may not be.
+  const page = useRef<ScrollView>(null);
+  useEffect(() => {
+    if (statusMessage) page.current?.scrollTo({ y: 0, animated: true });
+  }, [statusMessage]);
+
   // Handle manual test connection
   const handleManualTest = useCallback(async () => {
     if (!manualUrl) {
@@ -264,7 +270,7 @@ export default function PairingScreen({ navigation, route }: Props) {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.bg, paddingTop: insets.top }]}>
-    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled">
+    <ScrollView ref={page} style={styles.container} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled">
       <PageHeader title="Join a family" onBack={() => navigation.goBack()} />
 
       {statusMessage ? (

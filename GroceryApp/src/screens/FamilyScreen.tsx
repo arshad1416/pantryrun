@@ -136,6 +136,11 @@ export default function FamilyScreen({ navigation }: Props) {
 
   const view = resolveFamilyView(Object.values(members), activeMemberId, familyId);
   const hasOthers = view.others.length > 0;
+  const nameOf = (m: FamilyMember) => {
+    if (m.id !== activeMemberId) return m.displayName || '?';
+    // Until they pick a name, the record holds this phone's model.
+    return myName ? `${myName} (you)` : 'You';
+  };
   const joinedLabel = (m: FamilyMember) =>
     m.joinedAt ? `Joined ${new Date(m.joinedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : null;
 
@@ -145,6 +150,217 @@ export default function FamilyScreen({ navigation }: Props) {
   const primaryBtn = [styles.btn, { backgroundColor: theme.primary }];
   const outlineBtn = [styles.btn, styles.btnOutline, { borderColor: theme.primary }];
 
+  // ── Who's in (mockup s5: one card of member rows) ──
+  const whosIn = (
+    <View style={card} accessibilityLabel="Who's in">
+      {inFamily === null ? (
+        <ActivityIndicator color={theme.link} style={{ paddingVertical: 16 }} />
+      ) : !inFamily ? (
+        <Text style={[...body, styles.cardPad]}>This phone is not in a family yet. Add someone below or join one.</Text>
+      ) : (
+        <>
+          {hasOthers && !view.iAmOwner && view.owner ? (
+            <Text style={[styles.familyOf, { color: theme.text }]}>
+              {`You're in ${view.owner.displayName}'s family`}
+            </Text>
+          ) : null}
+
+          {(hasOthers
+            ? view.iAmOwner && view.self
+              ? [view.self, ...view.others]
+              : view.all
+            : view.self
+              ? [view.self]
+              : []
+          ).map((m, i, arr) => {
+            const isSelf = m.id === activeMemberId;
+            const isOwner = !view.iAmOwner && view.owner?.id === m.id;
+            const sub = isSelf
+              ? hasOthers
+                ? 'This phone'
+                : m.role === 'member'
+                  ? 'The others appear once their phones are online'
+                  : 'Just you so far'
+              : m.nameIsSet === false
+                ? 'Name not set yet'
+                : isOwner
+                  ? 'Started the family'
+                  : joinedLabel(m);
+            return (
+              <View
+                key={m.id}
+                style={[
+                  styles.memberRow,
+                  i < arr.length - 1 && { borderBottomWidth: 1, borderBottomColor: theme.divider },
+                ]}
+              >
+                <View style={[styles.avatar, { backgroundColor: AVATAR_COLORS[i % AVATAR_COLORS.length] }]}>
+                  <Text style={styles.avatarText}>{nameOf(m).charAt(0).toUpperCase()}</Text>
+                </View>
+                <View style={styles.flex}>
+                  <Text style={[styles.memberName, { color: theme.text }]} numberOfLines={1}>
+                    {nameOf(m)}
+                  </Text>
+                  {sub ? (
+                    <View style={styles.row}>
+                      {!isSelf && m.nameIsSet !== false ? (
+                        <Ionicons name="checkmark-circle" size={18} color={theme.link} style={{ marginRight: 4 }} />
+                      ) : null}
+                      <Text style={[styles.memberSub, { color: theme.secondaryText }]} numberOfLines={1}>
+                        {sub}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              </View>
+            );
+          })}
+
+          {/* ── Your name ── */}
+          {myName && !editingName ? (
+            <View style={[styles.row, styles.nameRow]}>
+              <Text style={[styles.memberSub, styles.flex, { color: theme.secondaryText }]}>
+                {`Your family sees you as ${myName}`}
+              </Text>
+              <TouchableOpacity
+                style={styles.linkBtn}
+                onPress={() => {
+                  setNameDraft(myName);
+                  setEditingName(true);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Edit your name"
+              >
+                <Text style={[styles.linkText, { color: theme.link }]}>Edit</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View style={[styles.nameRow, styles.cardPad]}>
+              <Text style={[styles.step, { color: theme.text }]}>What should your family call you?</Text>
+              <TextInput
+                style={[
+                  styles.input,
+                  { color: theme.text, borderColor: theme.border, backgroundColor: theme.inputBg },
+                ]}
+                value={nameDraft}
+                onChangeText={setNameDraft}
+                placeholder="Your name"
+                placeholderTextColor={theme.secondaryText}
+                autoCapitalize="words"
+                maxLength={40}
+                returnKeyType="done"
+                onSubmitEditing={() => void saveName()}
+                accessibilityLabel="Your name"
+              />
+              <TouchableOpacity
+                style={[...primaryBtn, (!nameDraft.trim() || savingName) && styles.btnDisabled]}
+                onPress={() => void saveName()}
+                disabled={!nameDraft.trim() || savingName}
+                accessibilityRole="button"
+              >
+                <Text style={styles.btnText}>Save name</Text>
+              </TouchableOpacity>
+              <Text style={[styles.memberSub, { color: theme.secondaryText }]}>
+                Only your family can see this.
+              </Text>
+            </View>
+          )}
+        </>
+      )}
+    </View>
+  );
+
+  // ── Add someone ──
+  const addSomeone = (
+    <View style={[...card, styles.cardPad]}>
+      <View style={[styles.row, { marginBottom: 14 }]}>
+        <Ionicons name="person-add" size={28} color={theme.link} style={{ marginRight: 12 }} />
+        <Text style={[...cardTitle, { marginBottom: 0 }]}>Add someone</Text>
+      </View>
+
+      {invite.hasInvite && invite.showFamilyQr ? (
+        <View style={styles.qrBlock}>
+          <View style={styles.row}>
+            <Text style={[styles.body, styles.flex, { color: theme.secondaryText, marginBottom: 0 }]}>
+              Scan in PantryRun → Family → Join a family
+            </Text>
+            <InfoButton helpKey="familyQr" />
+          </View>
+          <View style={{ marginTop: 12, alignItems: 'center' }}>
+            <QRCode data={invite.qrData} size={220} testID="pairing-qr-code" />
+          </View>
+          <TouchableOpacity
+            style={outlineBtn}
+            onPress={invite.hideFamilyQr}
+            accessibilityRole="button"
+            accessibilityLabel="Hide family QR code"
+          >
+            <Text style={[styles.btnText, { color: theme.link }]}>Hide</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <View style={styles.addRow}>
+          <TouchableOpacity
+            style={[styles.addBtn, { backgroundColor: theme.primary }]}
+            onPress={async () => {
+              if (!invite.hasInvite && !(await invite.generateInvite({ quiet: true }))) return;
+              invite.revealFamilyQr();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Show family QR code"
+          >
+            <Ionicons name="qr-code-outline" size={28} color="#fff" />
+            <Text style={styles.addBtnText}>{'Show QR code\n(in person)'}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.addBtn, { backgroundColor: theme.btnBg }]}
+            onPress={async () => {
+              if (invite.hasInvite) {
+                await invite.shareInviteLink();
+                return;
+              }
+              const token = await invite.generateInvite({ quiet: true });
+              if (token) await invite.shareInviteLink(token);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Send invite link"
+          >
+            <Ionicons name="share-social-outline" size={28} color={theme.btnText} />
+            <Text style={[styles.addBtnText, { color: theme.btnText }]}>{'Send invite\nlink'}</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      <View style={[styles.row, { marginTop: 10 }]}>
+        <Text style={[styles.memberSub, styles.flex, { color: theme.secondaryText }]}>
+          Only show the QR code to people you trust.
+        </Text>
+        <InfoButton helpKey="shareInvite" />
+      </View>
+
+      <View style={[styles.row, styles.secondaryLinks]}>
+        <TouchableOpacity
+          style={styles.linkBtn}
+          onPress={() => navigation.navigate('Pairing')}
+          accessibilityRole="button"
+          accessibilityLabel="Join a family (scan QR or paste invite)"
+        >
+          <Text style={[styles.linkText, { color: theme.link }]}>Join a family</Text>
+        </TouchableOpacity>
+        <InfoButton helpKey="joinFamily" />
+        {invite.hasInvite ? (
+          <TouchableOpacity
+            style={[styles.linkBtn, { marginLeft: 'auto' }]}
+            onPress={() => void invite.generateInvite()}
+            accessibilityRole="button"
+          >
+            <Text style={[styles.linkText, { color: theme.link }]}>Make a new invite</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+    </View>
+  );
+
   return (
     <View style={[styles.container, { backgroundColor: theme.bg }]}>
       <ScreenHeader
@@ -153,217 +369,9 @@ export default function FamilyScreen({ navigation }: Props) {
       />
 
       <ScrollView contentContainerStyle={styles.content}>
-        {/* ── Who's in (mockup s5: one card of member rows) ── */}
-        <View style={card} accessibilityLabel="Who's in">
-          {inFamily === null ? (
-            <ActivityIndicator color={theme.link} style={{ paddingVertical: 16 }} />
-          ) : !inFamily ? (
-            <Text style={[...body, styles.cardPad]}>This phone is not in a family yet. Add someone below or join one.</Text>
-          ) : (
-            <>
-              {hasOthers && !view.iAmOwner && view.owner ? (
-                <Text style={[styles.familyOf, { color: theme.text }]}>
-                  {`You're in ${view.owner.displayName}'s family`}
-                </Text>
-              ) : null}
-
-              {(hasOthers
-                ? view.iAmOwner && view.self
-                  ? [view.self, ...view.others]
-                  : view.all
-                : view.self
-                  ? [view.self]
-                  : []
-              ).map((m, i, arr) => {
-                const isSelf = m.id === activeMemberId;
-                const isOwner = !view.iAmOwner && view.owner?.id === m.id;
-                const sub = isSelf
-                  ? hasOthers
-                    ? 'This phone'
-                    : 'This phone · no one else has joined yet'
-                  : m.nameIsSet === false
-                    ? 'Name not set yet'
-                    : isOwner
-                      ? 'Started the family'
-                      : joinedLabel(m);
-                return (
-                  <View
-                    key={m.id}
-                    style={[
-                      styles.memberRow,
-                      i < arr.length - 1 && { borderBottomWidth: 1, borderBottomColor: theme.divider },
-                    ]}
-                  >
-                    <View style={[styles.avatar, { backgroundColor: AVATAR_COLORS[i % AVATAR_COLORS.length] }]}>
-                      <Text style={styles.avatarText}>{(m.displayName || '?').charAt(0).toUpperCase()}</Text>
-                    </View>
-                    <View style={styles.flex}>
-                      <Text style={[styles.memberName, { color: theme.text }]} numberOfLines={1}>
-                        {isSelf ? `${m.displayName} (you)` : m.displayName}
-                      </Text>
-                      {sub ? (
-                        <View style={styles.row}>
-                          {!isSelf && m.nameIsSet !== false ? (
-                            <Ionicons name="checkmark-circle" size={18} color={theme.link} style={{ marginRight: 4 }} />
-                          ) : null}
-                          <Text style={[styles.memberSub, { color: theme.secondaryText }]} numberOfLines={1}>
-                            {sub}
-                          </Text>
-                        </View>
-                      ) : null}
-                    </View>
-                  </View>
-                );
-              })}
-
-              {!hasOthers ? (
-                <Text style={[styles.memberSub, styles.cardPad, { color: theme.secondaryText }]}>
-                  If someone already joined, they'll appear here once their phone has the latest PantryRun update and opens the app.
-                </Text>
-              ) : null}
-
-              {/* ── Your name ── */}
-              {myName && !editingName ? (
-                <View style={[styles.row, styles.nameRow]}>
-                  <Text style={[styles.memberSub, styles.flex, { color: theme.secondaryText }]}>
-                    {`Your family sees you as ${myName}`}
-                  </Text>
-                  <TouchableOpacity
-                    style={styles.linkBtn}
-                    onPress={() => {
-                      setNameDraft(myName);
-                      setEditingName(true);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel="Edit your name"
-                  >
-                    <Text style={[styles.linkText, { color: theme.link }]}>Edit</Text>
-                  </TouchableOpacity>
-                </View>
-              ) : (
-                <View style={[styles.nameRow, styles.cardPad]}>
-                  <Text style={[styles.step, { color: theme.text }]}>What should your family call you?</Text>
-                  <TextInput
-                    style={[
-                      styles.input,
-                      { color: theme.text, borderColor: theme.border, backgroundColor: theme.inputBg },
-                    ]}
-                    value={nameDraft}
-                    onChangeText={setNameDraft}
-                    placeholder="Your name"
-                    placeholderTextColor={theme.secondaryText}
-                    autoCapitalize="words"
-                    maxLength={40}
-                    returnKeyType="done"
-                    onSubmitEditing={() => void saveName()}
-                    accessibilityLabel="Your name"
-                  />
-                  <TouchableOpacity
-                    style={[...primaryBtn, (!nameDraft.trim() || savingName) && styles.btnDisabled]}
-                    onPress={() => void saveName()}
-                    disabled={!nameDraft.trim() || savingName}
-                    accessibilityRole="button"
-                  >
-                    <Text style={styles.btnText}>Save name</Text>
-                  </TouchableOpacity>
-                  <Text style={[styles.memberSub, { color: theme.secondaryText }]}>
-                    Only your family can see this — it's end-to-end encrypted.
-                  </Text>
-                </View>
-              )}
-            </>
-          )}
-        </View>
-
-        {/* ── Add someone ── */}
-        <View style={[...card, styles.cardPad]}>
-          <View style={[styles.row, { marginBottom: 14 }]}>
-            <Ionicons name="person-add" size={28} color={theme.link} style={{ marginRight: 12 }} />
-            <Text style={[...cardTitle, { marginBottom: 0 }]}>Add someone</Text>
-          </View>
-
-          {invite.hasInvite && invite.showFamilyQr ? (
-            <View style={styles.qrBlock}>
-              <View style={styles.row}>
-                <Text style={[styles.body, styles.flex, { color: theme.secondaryText, marginBottom: 0 }]}>
-                  Scan in PantryRun → Family → Join a family
-                </Text>
-                <InfoButton helpKey="familyQr" />
-              </View>
-              <View style={{ marginTop: 12, alignItems: 'center' }}>
-                <QRCode data={invite.qrData} size={220} testID="pairing-qr-code" />
-              </View>
-              <TouchableOpacity
-                style={outlineBtn}
-                onPress={invite.hideFamilyQr}
-                accessibilityRole="button"
-                accessibilityLabel="Hide family QR code"
-              >
-                <Text style={[styles.btnText, { color: theme.link }]}>Hide</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <View style={styles.addRow}>
-              <TouchableOpacity
-                style={[styles.addBtn, { backgroundColor: theme.primary }]}
-                onPress={async () => {
-                  if (!invite.hasInvite && !(await invite.generateInvite({ quiet: true }))) return;
-                  invite.revealFamilyQr();
-                }}
-                accessibilityRole="button"
-                accessibilityLabel="Show family QR code"
-              >
-                <Ionicons name="qr-code-outline" size={28} color="#fff" />
-                <Text style={styles.addBtnText}>{'Show QR code\n(in person)'}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.addBtn, { backgroundColor: theme.btnBg }]}
-                onPress={async () => {
-                  if (invite.hasInvite) {
-                    await invite.shareInviteLink();
-                    return;
-                  }
-                  const token = await invite.generateInvite({ quiet: true });
-                  if (token) await invite.shareInviteLink(token);
-                }}
-                accessibilityRole="button"
-                accessibilityLabel="Send invite link"
-              >
-                <Ionicons name="share-social-outline" size={28} color={theme.btnText} />
-                <Text style={[styles.addBtnText, { color: theme.btnText }]}>{'Send invite\nlink'}</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-
-          <View style={[styles.row, { marginTop: 10 }]}>
-            <Ionicons name="information-circle-outline" size={18} color={theme.secondaryText} style={{ marginRight: 6 }} />
-            <Text style={[styles.memberSub, styles.flex, { color: theme.secondaryText }]}>
-              Only show the QR code to people you trust.
-            </Text>
-            <InfoButton helpKey="shareInvite" />
-          </View>
-
-          <View style={[styles.row, styles.secondaryLinks]}>
-            <TouchableOpacity
-              style={styles.linkBtn}
-              onPress={() => navigation.navigate('Pairing')}
-              accessibilityRole="button"
-              accessibilityLabel="Join a family (scan QR or paste invite)"
-            >
-              <Text style={[styles.linkText, { color: theme.link }]}>Join a family</Text>
-            </TouchableOpacity>
-            <InfoButton helpKey="joinFamily" />
-            {invite.hasInvite ? (
-              <TouchableOpacity
-                style={[styles.linkBtn, { marginLeft: 'auto' }]}
-                onPress={() => void invite.generateInvite()}
-                accessibilityRole="button"
-              >
-                <Text style={[styles.linkText, { color: theme.link }]}>Make a new invite</Text>
-              </TouchableOpacity>
-            ) : null}
-          </View>
-        </View>
+        {/* On your own, adding people comes first; in a family, who's in does. */}
+        {hasOthers ? whosIn : addSomeone}
+        {hasOthers ? addSomeone : whosIn}
 
         {/* ── Link Alexa ── */}
         {VOICE_ASSISTANT_LINKING_ENABLED && (
@@ -378,7 +386,7 @@ export default function FamilyScreen({ navigation }: Props) {
                   <InfoButton helpKey="voiceAssistant" />
                 </View>
                 <Text style={[styles.memberSub, { color: theme.secondaryText }]}>
-                  Link Alexa or Home Assistant to PantryRun.
+                  Add things by asking Alexa or Home Assistant.
                 </Text>
               </View>
               <TouchableOpacity
@@ -395,15 +403,8 @@ export default function FamilyScreen({ navigation }: Props) {
             {voiceOpen && (
               <View style={{ marginTop: 12 }}>
                 <Text style={body}>
-                  Use the pairing code from your voice assistant to link PantryRun.
-                </Text>
-
-                <Text style={[styles.step, { color: theme.text }]}>Type the pairing code</Text>
-                <Text style={body}>
-                  Using Alexa or Home Assistant? Type the code your voice assistant shows you.
-                </Text>
-                <Text style={body}>
-                  Privacy: cloud voice linking seals a copy of your family key for the voice assistant so it can decrypt and append items. Your server still cannot read your lists.
+                  Type the code Alexa or Home Assistant gives you. To add what you say, PantryRun's voice service gets a copy of
+                  your family's key and uses it only for that.
                 </Text>
                 <TextInput
                   style={[

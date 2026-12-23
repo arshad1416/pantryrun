@@ -612,7 +612,7 @@ export default function SettingsScreen({ navigation }: Props) {
 
       {/* ── Everyday options: one grouped card of rows ─────────────────── */}
       <View style={[styles.groupCard, { backgroundColor: theme.cardBg }]} accessibilityLabel="Everyday">
-        <ListRow icon={<Feather name="bell" size={22} color={theme.link} />} label="Notifications" info="notifications" theme={theme}>
+        <ListRow icon={<Feather name="bell" size={22} color={theme.link} />} label="Notifications" theme={theme}>
           <Switch
             value={notificationStatus === 'granted'}
             onValueChange={(on) => {
@@ -634,7 +634,7 @@ export default function SettingsScreen({ navigation }: Props) {
             accessibilityLabel="Notifications"
           />
         </ListRow>
-        <ListRow icon={<Feather name="moon" size={22} color={theme.link} />} label="Appearance" info="appearance" theme={theme}>
+        <ListRow icon={<Feather name="moon" size={22} color={theme.link} />} label="Appearance" theme={theme}>
           <MiniSegmented
             options={[
               { label: 'Light', value: 'light' },
@@ -661,13 +661,13 @@ export default function SettingsScreen({ navigation }: Props) {
             accessibilityLabel="Learn favourite brands"
           />
         </ListRow>
-        <ListRow icon={<Feather name="map-pin" size={22} color={theme.link} />} label="Flyer deals near me" info="flipp" theme={theme}>
+        <ListRow icon={<Feather name="camera" size={22} color={theme.link} />} label="Scan store flyers" info="flipp" theme={theme}>
           <Switch
             value={settings.flyerScanEnabled ?? false}
             onValueChange={(v) => handleUpdate({ flyerScanEnabled: v })}
             trackColor={{ false: theme.border, true: theme.primary }}
             thumbColor="#fff"
-            accessibilityLabel="Flyer deals near me"
+            accessibilityLabel="Scan store flyers"
           />
         </ListRow>
         <ListRow
@@ -706,7 +706,6 @@ export default function SettingsScreen({ navigation }: Props) {
         <ListRow
           icon={<MaterialCommunityIcons name="crown-outline" size={24} color={theme.coral} />}
           label="PantryRun Plus"
-          info="plus"
           theme={theme}
           last
           onPress={() => (isPlus && !PLUS_FREE_EARLY_ACCESS ? openManageSubscriptions() : setShowPlusPaywall(true))}
@@ -748,7 +747,6 @@ export default function SettingsScreen({ navigation }: Props) {
         <ListRow
           icon={<MaterialCommunityIcons name="shield-check-outline" size={24} color={theme.link} />}
           label="Privacy & your data"
-          info="privacy"
           theme={theme}
           last
           onPress={() => navigation.navigate('Privacy')}

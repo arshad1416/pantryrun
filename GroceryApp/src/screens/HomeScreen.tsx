@@ -31,7 +31,7 @@ import type { RootStackParamList } from '../navigation/deepLinks';
 import { useListBackup } from '../hooks/useListBackup';
 import { useFamilyInvite } from '../hooks/useFamilyInvite';
 import { useActiveTheme } from '../state/useThemeStore';
-import SwipeableListCard from '../components/SwipeableListCard';
+import SwipeableListCard, { type ListPreview } from '../components/SwipeableListCard';
 import ContextMenu, { type MenuAnchor } from '../components/ContextMenu';
 import DeleteConfirmationModal from '../components/DeleteConfirmationModal';
 import UndoToast from '../components/UndoToast';
@@ -658,6 +658,21 @@ export default function HomeScreen({ navigation }: Props) {
         ? theme.primary
         : syncStatus.color;
 
+  // Read fresh each render, like search: items change on other screens.
+  const previewOf = (listId: string): ListPreview => {
+    try {
+      const items = extractItems(listId).filter((i) => !i.isDeleted);
+      const toGet = items.filter((i) => !i.isChecked);
+      return {
+        toGet: toGet.length,
+        inCart: items.length - toGet.length,
+        names: [...new Set(toGet.map((i) => i.name))].slice(0, 5),
+      };
+    } catch {
+      return { toGet: 0, inCart: 0, names: [] };
+    }
+  };
+
   const renderListsView = () => {
     if (!loaded || isLoading) {
       return (
@@ -713,6 +728,7 @@ export default function HomeScreen({ navigation }: Props) {
           <View key={list.id}>
             <SwipeableListCard
               list={list}
+              items={previewOf(list.id)}
               onPress={() => handleListPress(list)}
               onDelete={() => handleDeleteInitiated(list)}
               onMenuPress={(anchor) => setContextMenu({ visible: true, list, anchor })}
@@ -739,7 +755,7 @@ export default function HomeScreen({ navigation }: Props) {
           activeOpacity={0.7}
         >
           <Ionicons name="add-circle-outline" size={24} color={theme.link} />
-          <Text style={[styles.createListText, { color: theme.link }]}>New List</Text>
+          <Text style={[styles.createListText, { color: theme.link }]}>New list</Text>
         </TouchableOpacity>
       </ScrollView>
     );
@@ -1396,8 +1412,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
+    borderRadius: 20,
+    borderWidth: 1.5,
     borderStyle: 'dashed',
     gap: 8,
   },

@@ -32,7 +32,7 @@ export default function EmptyList({ onAdd }: { onAdd: (item: CatalogItem) => voi
             accessibilityLabel={`Add ${item.name}`}
           >
             <ItemIcon name={item.name} tileColor="transparent" />
-            <Text style={[styles.name, { color: theme.text }]} numberOfLines={1} adjustsFontSizeToFit>
+            <Text style={[styles.name, { color: theme.text }]} numberOfLines={2}>
               {item.name}
             </Text>
             <Ionicons name="add-circle" size={24} color={theme.link} />
@@ -59,5 +59,5 @@ const styles = StyleSheet.create({
     paddingLeft: 8,
     paddingRight: 12,
   },
-  name: { flex: 1, fontFamily: fonts.semibold, fontSize: 16 },
+  name: { flex: 1, fontFamily: fonts.semibold, fontSize: 16, lineHeight: 20 },
 });

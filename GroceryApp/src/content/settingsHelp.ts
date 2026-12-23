@@ -8,10 +8,6 @@ export const SETTINGS_HELP: Record<string, { title: string; body: string }> = {
     title: 'Server',
     body: "Choose who passes your lists between family phones: PantryRun's free service (recommended) or your own home server.",
   },
-  appearance: {
-    title: 'Appearance',
-    body: "Pick light or dark colours, or follow your phone's setting.",
-  },
   deviceId: {
     title: 'Device ID',
     body: 'A random name for this phone. You only need it if support asks for it.',
@@ -48,10 +44,6 @@ export const SETTINGS_HELP: Record<string, { title: string; body: string }> = {
     title: 'Learn preferred brands',
     body: 'Remembers the brands your family usually buys so deals for them show first.',
   },
-  plus: {
-    title: 'PantryRun Plus',
-    body: 'Extra tools for saving money: trip planning, price comparison, cheaper brands and flyer scanning. Free for everyone right now. You are never charged unless you choose to subscribe.',
-  },
   keyBackupApple: {
     title: 'Back up to your Apple account',
     body: 'Keeps a locked copy of the key to your lists in your Apple account. Anyone signed in to it on a new phone can restore them. PantryRun never sees it. Turning off deletes it; then you need your recovery words.',
@@ -63,10 +55,6 @@ export const SETTINGS_HELP: Record<string, { title: string; body: string }> = {
   recoveryWords: {
     title: 'Recovery words',
     body: "Twelve words that bring your lists back if you lose this phone. Write them on paper and keep them private. Nobody at PantryRun can reset them for you.",
-  },
-  privacy: {
-    title: 'Privacy',
-    body: 'See what PantryRun keeps, what it never sees, and how to read the privacy policy and terms.',
   },
   leaveFamily: {
     title: 'Leave Family',
@@ -86,15 +74,11 @@ export const SETTINGS_HELP: Record<string, { title: string; body: string }> = {
   },
   fsa: {
     title: 'Postal area',
-    body: 'The first three characters of your postal code, used to find flyers for nearby stores.',
+    body: 'The first three characters of your postal code, used to find prices at stores near you.',
   },
   flipp: {
-    title: 'Flyer deals',
-    body: "Shows this week's local flyer deals that match your list.",
-  },
-  notifications: {
-    title: 'Notifications',
-    body: 'Alerts you when a family member adds items. They arrive when the app is open or was used recently.',
+    title: 'Scan store flyers',
+    body: "Adds a camera button to the Shop tab. Take a photo of a paper flyer and its prices are used to plan your trip.",
   },
   deleteAll: {
     title: 'Delete All Data',

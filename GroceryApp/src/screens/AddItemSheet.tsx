@@ -298,6 +298,8 @@ export default function AddItemSheet({
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
+      statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={draft ? closeDetail : onClose}
     >
       <KeyboardAvoidingView

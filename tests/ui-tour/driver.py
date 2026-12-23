@@ -35,6 +35,9 @@ class Tour:
 
     def _find(self, label):
         d = self.d
+        if label.startswith("="):  # visible text only, e.g. an item's name in its row
+            el = d(textStartsWith=label[1:])
+            return el[0] if el.exists else None
         for sel in (
             d(description=label), d(text=label),
             d(descriptionStartsWith=label), d(textStartsWith=label),
@@ -80,6 +83,20 @@ class Tour:
 
     def enter(self):
         adb("shell", "input", "keyevent", "66")
+
+    def reach(self, label, tries=8):
+        """Scroll down until label is clearly above the tab bar."""
+        _, h = self.d.window_size()
+        for _ in range(tries):
+            el = self.find(label, 0.8)
+            if el is not None and el.center()[1] < h * 0.8:
+                return True
+            self.scroll(0.3)
+        return self.miss(f"reach {label}")
+
+    def page_left(self):
+        w, h = self.d.window_size()
+        self.d.swipe(w * 0.85, h * 0.4, w * 0.15, h * 0.4, 0.15)
 
     def back(self):
         self.d.press("back")
