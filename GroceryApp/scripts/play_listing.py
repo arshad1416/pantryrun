@@ -3,7 +3,8 @@
 The words come from the code blocks in docs/PLAY_LISTING.md and the pictures
 from assets/screenshots/play, so the repo is the source of the store page.
 
-    play_listing.py show    print what Play Console holds now (changes nothing)
+    play_listing.py show    print what Play Console holds now, and in which
+                            countries (changes nothing)
     play_listing.py apply   replace it, which also sends it to Google for review
 
 Needs PLAY_KEY, the JSON key of the Play service account, and
@@ -66,6 +67,8 @@ def main(mode):
         print(json.dumps({"details": details, "listings": listings}, indent=2))
         for kind in IMAGES:
             print(kind, len(call("GET", f"{listing}/{kind}").get("images", [])))
+        for track in ("alpha", "production"):
+            print(track, json.dumps(call("GET", f"{edit}/countryAvailability/{track}")))
         call("DELETE", edit)
         return
 

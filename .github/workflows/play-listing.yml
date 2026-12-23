@@ -15,7 +15,7 @@ on:
         options: [show, apply]
   push:
     branches: [claude/project-thread-qk6kf0]
-    paths: ['.github/workflows/play-listing.yml']
+    paths: ['.github/workflows/play-listing.yml', 'GroceryApp/scripts/play_listing.py']
 
 permissions:
   contents: read
