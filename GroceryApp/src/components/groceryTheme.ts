@@ -9,16 +9,16 @@ export const themeColors = {
     bg: '#FAF7F2',
     cardBg: '#FFFFFF',
     text: '#1C2E24',
-    secondaryText: '#5F6F66',
+    secondaryText: '#56665D',
     border: '#E6DFD3',
     primary: '#15803D',
-    link: '#15803D',             // Green for text and icons
+    link: '#11703A',             // Green for text and icons
     sale: '#B3402A',             // Sale prices
     headerBg: '#FAF7F2',
     inputBg: '#EEF3EB',
     divider: '#E6DFD3',
     accent: '#F97362',
-    danger: '#DC2626',
+    danger: '#B91C1C',
     dangerFill: '#DC2626',       // Behind white text
     warning: '#F59E0B',
     info: '#3B82F6',
@@ -30,7 +30,7 @@ export const themeColors = {
     tabActiveBg: '#15803D',
     tabInactiveBg: '#EEF3EB',
     tabActiveText: '#FFFFFF',
-    tabInactiveText: '#5F6F66',
+    tabInactiveText: '#56665D',
     modalOverlay: 'rgba(28, 46, 36, 0.4)',
     voiceBtnBg: '#15803D',
     savingsBg: '#DCFCE7',

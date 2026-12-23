@@ -121,7 +121,7 @@ export default function PrivacyScreen({ navigation }: Props) {
             {'They are locked on your phone before they sync, and only your family has the key.'}
           </Fact>
           <Fact icon="phone-portrait-outline" title="Prices are matched on your phone">
-            {'To find prices and deals, the app sends the first 3 characters of your postal code, never your items.'}
+            {'To find prices, the app sends the first 3 characters of your postal code, never your items.'}
           </Fact>
         </PageCard>
 
@@ -133,8 +133,8 @@ export default function PrivacyScreen({ navigation }: Props) {
             onChange={(barcodeScanningEnabled) => void change({ barcodeScanningEnabled })}
           />
           <Lookup
-            label="Prices and deals"
-            description="Sends only the first 3 characters of your postal code to get store prices and flyers near you."
+            label="Store prices"
+            description="Sends only the first 3 characters of your postal code to get prices from stores near you."
             value={settings.pricingOptedIn ?? false}
             onChange={(pricingOptedIn) => void change({ pricingOptedIn })}
           />

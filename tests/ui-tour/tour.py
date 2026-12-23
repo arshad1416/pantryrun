@@ -76,6 +76,28 @@ def use_list():
     t.back()
 
 
+def editor(prefix=""):
+    t.long("Tomatoes")
+    t.tap("Edit")
+    pages(f"{prefix}edit-item", 3)
+    t.back()
+
+
+def other_ways_to_add(prefix=""):
+    t.tap("Add an item")
+    t.tap("Paste a list")
+    t.shot(f"{prefix}paste-list", 1.5)
+    t.back()
+    if t.find("Add an item", 2) is None:
+        t.back()
+    t.tap("Add an item")
+    t.tap("Scan barcode")
+    t.tap("While using the app", timeout=4, optional=True)
+    t.shot(f"{prefix}scanner", 2.5)
+    t.tap("Close camera", optional=True)
+    t.tap("Done adding", optional=True)
+
+
 def tabs():
     t.launch()
     t.tap("Shop")
@@ -143,6 +165,13 @@ def settings():
     pages("settings", 8)
     t.tap("Help", optional=True)
     pages("help", 2)
+    t.back()
+    for _ in range(5):
+        if t.find("Privacy & your data", 0.6):
+            break
+        t.scroll(-0.4)
+    t.tap("Privacy & your data")
+    pages("privacy", 4)
     t.back(); t.back()
 
 
@@ -151,6 +180,8 @@ def looks():
     adb("shell", "cmd", "uimode", "night", "yes")
     t.stop(); t.launch()
     t.shot("dark-list", 5)
+    editor("dark-")
+    other_ways_to_add("dark-")
     t.tap("Shop")
     t.shot("dark-shop", 3)
     t.scroll(); t.shot("dark-shop-2")
@@ -184,6 +215,6 @@ def cold_start():
     (t.out / "gfxinfo.txt").write_text(adb("shell", "dumpsys", "gfxinfo", PKG)[:4000])
 
 
-for f in (first_run, add_items, use_list, tabs, connect_server, shop, settings, looks, cold_start):
+for f in (first_run, add_items, use_list, editor, other_ways_to_add, tabs, connect_server, shop, settings, looks, cold_start):
     part(f)
 t.finish()

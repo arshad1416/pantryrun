@@ -14,7 +14,7 @@ PantryRun: Family Grocery List
 One shared grocery list for the whole family. Private, with no account to make.
 ```
 
-**Full description** (1472 of 4,000 characters)
+**Full description** (1478 of 4,000 characters)
 
 ```
 PantryRun keeps your family's grocery list on every phone at once. Someone at home adds milk, and it shows up on the phone of whoever is already at the store.
@@ -32,7 +32,7 @@ SHOP WITHOUT DOUBLING BACK
 PLAN A CHEAPER TRIP
 • Compare what your whole list costs at stores near you, where prices are available
 • Pick one store or split the trip across two or three
-• See this week's flyer deals that match your list
+• Scan a store flyer, and its prices join the comparison
 
 PRIVATE BY DESIGN
 • No account, no email, no phone number, no ads
