@@ -81,6 +81,8 @@ export interface GroceryState {
   updateItem: (id: string, changes: Partial<GroceryItem>) => Promise<void>;
   toggleChecked: (id: string) => Promise<void>;
   deleteItem: (id: string) => Promise<void>;
+  /** Takes bought items off the list together. Quiet: one tap shouldn't buzz the family once per item. */
+  clearItems: (listId: string, ids: string[]) => void;
   restoreItem: (id: string) => Promise<void>;
   reorderItem: (id: string, direction: 'up' | 'down', listId: string) => Promise<void>;
   removeItem: (id: string) => void;
@@ -275,6 +277,25 @@ export const useGroceryStore = create<GroceryState>((set, get) => ({
     } catch {
       // Notification system not available — non-critical
     }
+  },
+
+  clearItems: (listId, ids) => {
+    const now = Date.now();
+    const cleared: Record<string, GroceryItem> = {};
+    for (const id of ids) {
+      const existing = get().items[id];
+      if (!existing || existing.isDeleted || existing.listId !== listId) continue;
+      yjsDeleteItem(listId, id);
+      cleared[id] = {
+        ...existing,
+        isDeleted: true,
+        deletedAt: now,
+        syncStatus: 'deleted' as SyncStatus,
+        version: existing.version + 1,
+        updatedAt: now,
+      };
+    }
+    set((state) => ({ items: { ...state.items, ...cleared } }));
   },
 
   restoreItem: async (id) => {

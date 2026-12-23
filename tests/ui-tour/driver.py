@@ -68,6 +68,10 @@ class Tour:
             time.sleep(0.25)
         return None
 
+    def count_items(self):
+        """The 14 in "3 of 14 in the cart"."""
+        return int(self.find("in the cart").info["contentDescription"].split(" of ")[1].split()[0])
+
     def miss(self, what):
         self.problems.append(what)
         print("MISS", what, flush=True)

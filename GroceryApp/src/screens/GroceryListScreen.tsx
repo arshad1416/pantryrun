@@ -63,6 +63,8 @@ import MemberAvatars from '../components/MemberAvatars';
 import ItemRow from '../components/ItemRow';
 import CategoryHeader from '../components/CategoryHeader';
 import GotItHeader from '../components/GotItHeader';
+import { PageButton } from '../components/PageKit';
+import ShoppingDone from '../components/ShoppingDone';
 import ListProgress from '../components/ListProgress';
 import EmptyList from '../components/EmptyList';
 import type { CatalogItem } from '../data/groceryCatalog';
@@ -110,7 +112,7 @@ interface ListSection {
 }
 type ToastUndoAction =
   | { kind: 'setChecked'; itemId: string; targetChecked: boolean }
-  | { kind: 'restoreDeleted'; itemId: string }
+  | { kind: 'restoreDeleted'; itemIds: string[] }
   | { kind: 'deleteImported'; itemIds: string[] };
 
 export default function GroceryListScreen({ route, navigation }: Props) {
@@ -804,11 +806,29 @@ export default function GroceryListScreen({ route, navigation }: Props) {
         visible: true,
         message: `Deleted ${name}`,
         toastKey: ++toastCounterRef.current,
-        undoAction: { kind: 'restoreDeleted', itemId: id },
+        undoAction: { kind: 'restoreDeleted', itemIds: [id] },
       });
     },
     [deleteItem],
   );
+
+  // Done shopping: everything in the cart leaves the list, with one Undo.
+  const handleClearCart = useCallback(() => {
+    const { items: now, clearItems } = useGroceryStore.getState();
+    const ids = Object.values(now)
+      .filter((i) => i.listId === listId && i.isChecked && !i.isDeleted)
+      .map((i) => i.id);
+    if (ids.length === 0) return;
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    clearItems(listId, ids);
+    setGotItExpanded(false);
+    setToastState({
+      visible: true,
+      message: `Cleared ${ids.length} ${ids.length === 1 ? 'item' : 'items'}`,
+      toastKey: ++toastCounterRef.current,
+      undoAction: { kind: 'restoreDeleted', itemIds: ids },
+    });
+  }, [listId]);
 
   // One-tap add from an empty list.
   const addStarterInner = useCallback(
@@ -832,7 +852,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
     if (action.kind === 'deleteImported') {
       undo = Promise.all(action.itemIds.map((id) => deleteItem(id)));
     } else if (action.kind === 'restoreDeleted') {
-      undo = restoreItem(action.itemId);
+      undo = Promise.all(action.itemIds.map((id) => restoreItem(id)));
     } else {
       const current = useGroceryStore.getState().items[action.itemId];
       undo =
@@ -1546,6 +1566,16 @@ export default function GroceryListScreen({ route, navigation }: Props) {
                     />
                   );
                 }}
+                ListHeaderComponent={
+                  !searchQuery && cartCount === totalItems ? (
+                    <ShoppingDone count={cartCount} onClear={handleClearCart} />
+                  ) : null
+                }
+                ListFooterComponent={
+                  !searchQuery && gotItExpanded && cartCount > 0 && cartCount < totalItems ? (
+                    <PageButton label="Clear the cart" kind="link" onPress={handleClearCart} />
+                  ) : null
+                }
                 contentContainerStyle={styles.listContent}
                 stickySectionHeadersEnabled={false}
                 showsVerticalScrollIndicator={false}

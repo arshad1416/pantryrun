@@ -79,6 +79,7 @@ def shop_together():
 def offline():
     """The second phone loses its connection, adds something, and comes back."""
     b.adb("shell", "cmd", "connectivity", "airplane-mode", "enable")
+    before = a.count_items()
     b.tap("Add an item")
     time.sleep(2)
     b.type("ice cream")
@@ -86,7 +87,7 @@ def offline():
     b.tap("Done adding")
     b.shot("offline", 4)
     b.adb("shell", "cmd", "connectivity", "airplane-mode", "disable")
-    timed("item added offline reaches the first phone", a, "of 15 in the cart", 60)
+    timed("item added offline reaches the first phone", a, f"of {before + 1} in the cart", 60)
     a.shot("after-offline", 1)
 
 
