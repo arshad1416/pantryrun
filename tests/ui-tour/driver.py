@@ -19,6 +19,9 @@ class Tour:
         self.tag = tag
         self.d = u2.connect(serial)
         self.d.settings["wait_timeout"] = 6
+        # The emulator's own launcher can freeze and cover the app with a dialog.
+        # Freezes in PantryRun still show in logcat.txt.
+        self.adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
         self.n = 0
         self.problems = []
 
