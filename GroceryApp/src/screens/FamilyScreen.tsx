@@ -195,7 +195,11 @@ export default function FamilyScreen({ navigation }: Props) {
                 ]}
               >
                 <View style={[styles.avatar, { backgroundColor: AVATAR_COLORS[i % AVATAR_COLORS.length] }]}>
-                  <Text style={styles.avatarText}>{nameOf(m).charAt(0).toUpperCase()}</Text>
+                  {isSelf && !myName ? (
+                    <Ionicons name="person" size={26} color="#fff" />
+                  ) : (
+                    <Text style={styles.avatarText}>{(isSelf && myName ? myName : nameOf(m)).charAt(0).toUpperCase()}</Text>
+                  )}
                 </View>
                 <View style={styles.flex}>
                   <Text style={[styles.memberName, { color: theme.text }]} numberOfLines={1}>
@@ -463,7 +467,7 @@ export default function FamilyScreen({ navigation }: Props) {
               </Text>
             </View>
           </View>
-          <Text style={[...body, { marginTop: 10, marginBottom: 8 }]}>
+          <Text textBreakStrategy="simple" style={[...body, { marginTop: 10, marginBottom: 8 }]}>
             {listsBackedUp
               ? howToGetListsBack(account)
               : 'If this phone is lost, your lists go with it. Back them up and you can bring them back on a new one. They are locked before they leave your phone, so only you and your family can read them.'}

@@ -137,6 +137,18 @@ class Tour:
             t.join()
             self.adb("pull", dev, str(self.out / f"{self.tag}{name}.mp4"))
 
+    def burst(self, name, action, seconds):
+        """Stills one after another while action() runs. The screen recorder
+        stalls during a cold start on the emulator; this does not."""
+        t = threading.Thread(target=action)
+        t.start()
+        end, i = time.time() + seconds, 0
+        while time.time() < end:
+            png = subprocess.run(["adb", "-s", self.serial, "exec-out", "screencap", "-p"], capture_output=True).stdout
+            (self.out / f"{self.tag}{name}-{i:02d}.png").write_bytes(png)
+            i += 1
+        t.join()
+
     def launch(self):
         self.d.app_start(PKG)
 

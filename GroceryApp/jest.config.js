@@ -20,7 +20,6 @@ module.exports = {
     '^@nozbe/watermelondb$': '<rootDir>/__mocks__/watermelondb.ts',
     '^@nozbe/watermelondb/(.*)$': '<rootDir>/__mocks__/watermelondb.ts',
     '\\.(png|jpg|jpeg)$': '<rootDir>/__mocks__/file-stub.js',
-    '^lottie-react-native$': '<rootDir>/__mocks__/lottie-react-native.js',
     '^react-native-libsodium$': '<rootDir>/__mocks__/react-native-libsodium.js',
   },
 };

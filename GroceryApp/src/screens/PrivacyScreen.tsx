@@ -45,7 +45,7 @@ function Fact({ icon, title, children }: { icon: IconName; title: string; childr
       </View>
       <View style={styles.flex}>
         <Text style={[styles.factTitle, { color: theme.text }]}>{title}</Text>
-        <Text style={[styles.factText, { color: theme.secondaryText }]}>{children}</Text>
+        <Text textBreakStrategy="simple" style={[styles.factText, { color: theme.secondaryText }]}>{children}</Text>
       </View>
     </View>
   );
@@ -64,7 +64,7 @@ function Lookup({ label, description, value, onChange }: LookupProps) {
     <View style={styles.lookup}>
       <View style={styles.flex}>
         <Text style={[styles.factTitle, { color: theme.text }]}>{label}</Text>
-        <Text style={[styles.factText, { color: theme.secondaryText }]}>{description}</Text>
+        <Text textBreakStrategy="simple" style={[styles.factText, { color: theme.secondaryText }]}>{description}</Text>
       </View>
       <Switch
         value={value}

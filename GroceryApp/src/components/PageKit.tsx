@@ -49,7 +49,7 @@ export function PageText({ children, tone = 'text' }: { children: React.ReactNod
   const theme = usePageTheme();
   const color = tone === 'quiet' ? theme.secondaryText : tone === 'danger' ? theme.danger : theme.text;
   return (
-    <Text style={[styles.text, { color }]} accessibilityLiveRegion={tone === 'danger' ? 'polite' : 'none'}>
+    <Text textBreakStrategy="simple" style={[styles.text, { color }]} accessibilityLiveRegion={tone === 'danger' ? 'polite' : 'none'}>
       {children}
     </Text>
   );

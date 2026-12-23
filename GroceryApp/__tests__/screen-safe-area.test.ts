@@ -33,7 +33,7 @@ describe('safe areas', () => {
     const src = read(file);
     // The status-bar strip belongs to a non-scrolling wrapper, so scrolled
     // content can never slide under it.
-    expect(src).toMatch(/<View style=\{\[styles\.container, \{[^}]*paddingTop: insets\.top \}\]\}>\s*<ScrollView/);
+    expect(src).toMatch(/<View style=\{\[styles\.container, \{[^}]*paddingTop: insets\.top \}\]\}>[\s\S]*?<ScrollView/);
     expect(src).not.toMatch(/<ScrollView[^>]*paddingTop: insets\.top/);
     expect(src).toMatch(/contentContainerStyle=\{\{ paddingBottom: insets\.bottom \+ 24 \}\}/);
   });

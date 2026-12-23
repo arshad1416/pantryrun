@@ -26,7 +26,7 @@ def pages(name, n):
 
 def first_run():
     t.clean_status_bar()
-    t.record("splash", lambda: (t.launch(), time.sleep(8)), 11)
+    t.burst("burst-first-launch", t.launch, 9)
     t.shot("welcome-1")
     t.tap("Got it", timeout=2, optional=True)
     def swipe_pages():
@@ -94,6 +94,8 @@ def other_ways_to_add(prefix=""):
         t.back()
     t.tap("Add an item")
     t.tap("Scan barcode")
+    t.shot(f"{prefix}barcode-consent", 1)
+    t.tap("Turn on & scan", timeout=2, optional=True)
     t.tap("While using the app", timeout=4, optional=True)
     t.shot(f"{prefix}scanner", 2.5)
     t.tap("Close camera", optional=True)
@@ -232,7 +234,7 @@ def looks():
 
 def cold_start():
     t.stop()
-    t.record("cold-start", lambda: (t.launch(), time.sleep(5)), 8)
+    t.burst("burst-cold-start", t.launch, 7)
     t.shot("cold-start-end")
     (t.out / "start-time.txt").write_text(
         t.adb("shell", "am", "force-stop", PKG) + t.adb("shell", "am", "start", "-W", f"{PKG}/.MainActivity"))

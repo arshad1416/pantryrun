@@ -483,7 +483,11 @@ function App() {
           >
             <Stack.Screen name="Welcome" component={Screens.Welcome} options={{ gestureEnabled: false }} />
             <Stack.Screen name="Home" component={Screens.Home} />
-            <Stack.Screen name="GroceryList" component={Screens.GroceryList} />
+            <Stack.Screen
+              name="GroceryList"
+              component={Screens.GroceryList}
+              options={({ route }: { route: any }) => ({ animation: route.params?.atLaunch ? 'none' : 'slide_from_right' })}
+            />
             <Stack.Screen name="ItemEdit" component={Screens.ItemEdit} />
             <Stack.Screen name="Pairing" component={Screens.Pairing} />
             <Stack.Screen name="Settings" component={Screens.Settings} />

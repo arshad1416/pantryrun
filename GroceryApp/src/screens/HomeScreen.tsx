@@ -192,7 +192,7 @@ export default function HomeScreen({ navigation }: Props) {
     if (!loaded || loadError || launchListOpened) return;
     launchListOpened = true;
     const list = pickShopList(lists);
-    if (list && navigation.isFocused()) navigation.navigate('GroceryList', { listId: list.id });
+    if (list && navigation.isFocused()) navigation.navigate('GroceryList', { listId: list.id, atLaunch: true });
   }, [loaded, loadError, lists, navigation]);
 
   // First-run recovery backup prompt. Shown until the user explicitly taps

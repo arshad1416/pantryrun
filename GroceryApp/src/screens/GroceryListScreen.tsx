@@ -123,6 +123,13 @@ interface StoreTotal {
 export default function GroceryListScreen({ route, navigation }: Props) {
   const { listId, initialTab } = route.params;
   const isFocused = useIsFocused();
+  // Opened without a slide under the launch screen; going back slides as usual.
+  const { atLaunch } = route.params;
+  useEffect(() => {
+    if (!atLaunch) return undefined;
+    const t = setTimeout(() => navigation.setParams({ atLaunch: undefined }), 1000);
+    return () => clearTimeout(t);
+  }, [atLaunch, navigation]);
 
   const activeTheme = useActiveTheme();
   const isDark = activeTheme === 'dark';
@@ -862,7 +869,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
       const outOfStock = isPlus && current && allowsFallback(current.swapMode)
         ? [{ text: 'Out of stock', onPress: () => openOutOfStock(id) }]
         : [];
-      Alert.alert(name, 'What would you like to do?', [
+      Alert.alert(name, undefined, [
         {
           text: 'Edit',
           onPress: () => {

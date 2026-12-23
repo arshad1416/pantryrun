@@ -84,7 +84,7 @@ describe('ItemEditScreen Smart Swap section', () => {
   const screen = read('src/screens/ItemEditScreen.tsx');
 
   it('offers Off / Cheaper / Fallback / Both', () => {
-    for (const label of ["label: 'Off'", "label: 'Cheaper'", "label: 'Fallback'", "label: 'Both'"]) {
+    for (const label of ["label: 'Off'", "label: 'Cheaper'", "label: 'Backup'", "label: 'Both'"]) {
       expect(screen).toContain(label);
     }
   });

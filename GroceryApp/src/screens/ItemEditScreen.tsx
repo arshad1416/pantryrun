@@ -52,7 +52,7 @@ const COMMON_UNITS = ['pcs', 'oz', 'lb', 'g', 'kg', 'ml', 'L', 'tsp', 'tbsp', 'c
 const SWAP_OPTIONS: { label: string; value: SwapMode | undefined }[] = [
   { label: 'Off', value: undefined },
   { label: 'Cheaper', value: 'cheaper' },
-  { label: 'Fallback', value: 'fallback' },
+  { label: 'Backup', value: 'fallback' },
   { label: 'Both', value: 'both' },
 ];
 
@@ -266,40 +266,38 @@ export default function ItemEditScreen({ route, navigation }: Props) {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.bg, paddingTop: insets.top }]}>
+      <View style={styles.header}>
+        <TouchableOpacity
+          style={styles.close}
+          onPress={() => { if (!saveGate.current.pending) navigation.goBack(); }}
+          disabled={saving}
+          accessibilityRole="button"
+          accessibilityLabel="Close without saving"
+        >
+          <Ionicons name="close" size={28} color={theme.title} />
+        </TouchableOpacity>
+        <Text style={[styles.headerTitle, { color: theme.title }]} accessibilityRole="header">
+          {isEditing ? 'Edit item' : 'New item'}
+        </Text>
+        <TouchableOpacity
+          style={[styles.save, { backgroundColor: theme.primary }]}
+          onPress={handleSave}
+          disabled={saving}
+          accessibilityRole="button"
+          accessibilityLabel="Save"
+          accessibilityState={{ busy: saving }}
+        >
+          {saving ? (
+            <ActivityIndicator size="small" color={theme.onPrimary} />
+          ) : (
+            <Text style={[styles.saveText, { color: theme.onPrimary }]}>Save</Text>
+          )}
+        </TouchableOpacity>
+      </View>
       <ScrollView
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
         keyboardShouldPersistTaps="handled"
-        stickyHeaderIndices={[0]}
       >
-        <View style={[styles.header, { backgroundColor: theme.bg }]}>
-          <TouchableOpacity
-            style={styles.close}
-            onPress={() => { if (!saveGate.current.pending) navigation.goBack(); }}
-            disabled={saving}
-            accessibilityRole="button"
-            accessibilityLabel="Close without saving"
-          >
-            <Ionicons name="close" size={28} color={theme.title} />
-          </TouchableOpacity>
-          <Text style={[styles.headerTitle, { color: theme.title }]} accessibilityRole="header">
-            {isEditing ? 'Edit item' : 'New item'}
-          </Text>
-          <TouchableOpacity
-            style={[styles.save, { backgroundColor: theme.primary }]}
-            onPress={handleSave}
-            disabled={saving}
-            accessibilityRole="button"
-            accessibilityLabel="Save"
-            accessibilityState={{ busy: saving }}
-          >
-            {saving ? (
-              <ActivityIndicator size="small" color={theme.onPrimary} />
-            ) : (
-              <Text style={[styles.saveText, { color: theme.onPrimary }]}>Save</Text>
-            )}
-          </TouchableOpacity>
-        </View>
-
         <PageCard>
           <PageInput
             style={styles.name}
@@ -365,13 +363,13 @@ export default function ItemEditScreen({ route, navigation }: Props) {
             autoCapitalize="words"
             accessibilityLabel="Preferred brand"
           />
-          <View style={styles.chips}>
+          {suggestedBrands.length > 0 ? <View style={styles.chips}>
             <Chip label="Any brand" active={!brand} onPress={() => changeBrand(null)} />
             {suggestedBrands.map((b) => {
               const active = brand.toLowerCase() === b.toLowerCase();
               return <Chip key={b} label={b} active={active} onPress={() => changeBrand(active ? null : b)} />;
             })}
-          </View>
+          </View> : null}
           {brand ? (
             <Text style={[styles.hint, { color: theme.secondaryText }]}>Only {brand} prices are used for this item.</Text>
           ) : null}

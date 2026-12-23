@@ -24,9 +24,9 @@ import { getSettings, setBarcodeScanningEnabled } from '../config/settings';
 export function barcodeLookupDisclosure(): string {
   const usda = !!process.env.EXPO_PUBLIC_USDA_API_KEY;
   const databases = usda
-    ? 'the Open Food Facts public food database and, when it has no match, the USDA FoodData Central database'
-    : 'the Open Food Facts public food database';
-  return `To name scanned products, PantryRun sends the barcode number — and nothing else — to ${databases}. No account, device ID, or list data is sent with it. You can turn this off anytime in Settings.`;
+    ? 'Open Food Facts and USDA FoodData Central, two public food databases'
+    : 'Open Food Facts, a public food database';
+  return `To name what you scan, PantryRun sends the barcode number, and only that, to ${databases}. You can turn this off any time in Settings, under Privacy.`;
 }
 
 export async function ensureBarcodeLookupConsent(): Promise<boolean> {
