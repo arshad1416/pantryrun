@@ -228,8 +228,8 @@ describe('no other paid or cloud surface is reachable', () => {
     // Moved out of Settings to the Family tab (src/hooks/useVoiceAssistantLink.ts).
     const voiceHook = read('src/hooks/useVoiceAssistantLink.ts');
     expect(voiceHook).toMatch(/^export const VOICE_ASSISTANT_LINKING_ENABLED = true;$/m);
-    expect(voiceHook).toContain('Link Voice Assistant?');
-    expect(voiceHook).toContain('seals a copy of your family encryption key');
+    expect(voiceHook).toContain('Link your voice assistant?');
+    expect(voiceHook).toMatch(/gets a copy of your family\\?'s key/);
     expect(settingsScreen).not.toContain('linkVoiceAssistantWithCode');
   });
 
