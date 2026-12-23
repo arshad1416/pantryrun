@@ -68,11 +68,13 @@ const deleteCopy = (token, body = {}) =>
     body: JSON.stringify(body),
   });
 
+const savedLinks = () => Object.keys(JSON.parse(fs.readFileSync(path.join(directory, 'state.json'), 'utf8')).oauthTokens);
+
 beforeAll(async () => {
   directory = fs.mkdtempSync(path.join(os.tmpdir(), 'pantryrun-delete-test-'));
   const stateFile = path.join(directory, 'state.json');
   fs.writeFileSync(stateFile, JSON.stringify({
-    oauthTokens: { mine: assistantLink('fam-alone'), theirs: assistantLink('fam-other') },
+    oauthTokens: { mine: assistantLink('fam-alone'), theirs: assistantLink('fam-other'), ours: assistantLink('fam-both') },
   }));
   child = spawn(process.execPath, ['server.js'], {
     cwd: __dirname,
@@ -109,9 +111,8 @@ test("deletes only the caller's family, closes its socket and keeps its sign-in"
   expect((await connect(other)).stored).toBe(1);
 
   // The family's assistant link goes with it, nobody else's.
-  const saved = () => Object.keys(JSON.parse(fs.readFileSync(path.join(directory, 'state.json'), 'utf8')).oauthTokens);
-  await until(() => !saved().includes('mine'));
-  expect(saved()).toEqual(['theirs']);
+  await until(() => !savedLinks().includes('mine'));
+  expect(savedLinks()).toContain('theirs');
 });
 
 test('asks before deleting while another phone still shares the lists', async () => {
@@ -124,6 +125,22 @@ test('asks before deleting while another phone still shares the lists', async ()
   expect((await connect(mine)).stored).toBe(1);
   expect((await deleteCopy(mine.token, { evenIfShared: true })).status).toBe(200);
   expect((await connect(mine)).stored).toBe(0);
+});
+
+test('the last phone to stop syncing takes the assistant link with it', async () => {
+  const founder = nacl.sign.keyPair();
+  const first = await phone('fam-both', founder);
+  const second = await phone('fam-both', founder);
+
+  expect((await deleteCopy(first.token, { evenIfShared: true })).status).toBe(200);
+  // Back to syncing: it counts as sharing again.
+  await connect(first);
+  expect((await deleteCopy(second.token)).status).toBe(409);
+  expect((await deleteCopy(first.token, { evenIfShared: true })).status).toBe(200);
+  expect(savedLinks()).toContain('ours');
+
+  expect((await deleteCopy(second.token)).status).toBe(200);
+  await until(() => !savedLinks().includes('ours'));
 });
 
 test('needs a signed-in phone and a readable request', async () => {

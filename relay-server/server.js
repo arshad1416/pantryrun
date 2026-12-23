@@ -547,9 +547,9 @@ function normalizeClientPublicKey(pem) {
 /**
  * POST /family/delete-copy { evenIfShared } — an enrolled phone deletes the
  * stored copy of its family's lists. Phones that still sync would store a new
- * one, so while another phone is enrolled this answers 409 until the caller
+ * one, so while another phone still syncs this answers 409 until the caller
  * says evenIfShared. The caller's own sockets are closed; its enrollment stays,
- * because store prices need it.
+ * because store prices need it, marked stoppedSync until it connects again.
  */
 function handleDeleteCopy(req, res) {
   const reply = (status, body) => {
@@ -575,10 +575,10 @@ function handleDeleteCopy(req, res) {
     }
 
     const { familyId, deviceId } = enrollment;
-    const shared = [...(familyDeviceTokens.get(familyId) ?? [])].some((other) => {
-      const device = enrolledDevices.get(other);
-      return device && device.deviceId !== deviceId && Date.now() <= device.expiresAt;
-    });
+    const family = [...(familyDeviceTokens.get(familyId) ?? [])].map((t) => enrolledDevices.get(t)).filter(Boolean);
+    const shared = family.some(
+      (device) => device.deviceId !== deviceId && !device.stoppedSync && Date.now() <= device.expiresAt,
+    );
     if (shared && !evenIfShared) return reply(409, { error: 'Another phone still syncs with this family' });
 
     // Closed first, so nothing this phone already sent is stored after the delete.
@@ -595,13 +595,16 @@ function handleDeleteCopy(req, res) {
       console.error(`[delete-copy] ${err.message}`);
       return reply(503, { error: 'Stored lists could not be deleted' });
     }
+    for (const device of family) {
+      if (device.deviceId === deviceId) device.stoppedSync = true;
+    }
     if (!shared) {
       // Assistant links hold a sealed copy of the family key and would store new items.
       for (const [accessToken, data] of oauthTokens) {
         if (data.familyId === familyId) oauthTokens.delete(accessToken);
       }
-      persistState();
     }
+    persistState();
     console.log(`[delete-copy] Deleted ${lists} stored lists`);
     return reply(200, { deleted: true });
   });
@@ -2348,6 +2351,8 @@ function handleMessage(sender, message) {
 
       // Sliding-window TTL: refresh expiry on successful auth
       enrollment.expiresAt = Date.now() + TOKEN_TTL_MS;
+      // Only a phone that syncs its lists opens a socket.
+      delete enrollment.stoppedSync;
       persistState();
 
       sender._relayToken = relayToken;
