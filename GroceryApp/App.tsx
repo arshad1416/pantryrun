@@ -46,8 +46,7 @@ function LoadingView() {
   return (
     <SafeAreaProvider>
       <View style={styles.centered}>
-        <ActivityIndicator size="large" color="#7CB342" />
-        <Text style={styles.loadingText}>Loading PantryRun...</Text>
+        <ActivityIndicator size="large" color="#15803D" />
       </View>
     </SafeAreaProvider>
   );
@@ -376,11 +375,16 @@ function App() {
     };
   }, [ready]);
 
-  // Prompt for OS notification permission once the main UI is visible.
+  // Notifications only ever say what family did, so ask once there is a
+  // family to hear from, not on first launch. Joining asks too (PairingScreen).
   useEffect(() => {
     if (!ready || showSplash) return;
-    import('./src/notifications/NotificationManager')
-      .then(({ requestNotificationPermissions }) => requestNotificationPermissions())
+    import('./src/sync/yjs-adapter')
+      .then(async ({ extractFamilyMembers }) => {
+        if (extractFamilyMembers().length < 2) return;
+        const { requestNotificationPermissions } = await import('./src/notifications/NotificationManager');
+        await requestNotificationPermissions();
+      })
       .catch(() => {});
   }, [ready, showSplash]);
 
@@ -392,9 +396,9 @@ function App() {
           <Text style={styles.errorMsg}>
             {keyUnreadable
               ? "Your family's encryption key couldn't be read on this device. " +
-                'Try again in a moment, or restore it with your recovery phrase.'
-              : 'Something went wrong while getting things ready. This is usually ' +
-                'temporary — please try again.'}
+                'Try again in a moment, or restore it with your recovery words.'
+              : 'Something went wrong while getting things ready. Your lists are still ' +
+                'on this phone. Please try again.'}
           </Text>
           <TouchableOpacity
             style={styles.retryBtn}
@@ -403,9 +407,9 @@ function App() {
               runInit();
             }}
             accessibilityRole="button"
-            accessibilityLabel="Retry starting the app"
+            accessibilityLabel="Try again"
           >
-            <Text style={styles.retryBtnText}>Retry</Text>
+            <Text style={styles.retryBtnText}>Try again</Text>
           </TouchableOpacity>
           {keyUnreadable ? (
             <TouchableOpacity
@@ -417,9 +421,9 @@ function App() {
                 setReady(true);
               }}
               accessibilityRole="button"
-              accessibilityLabel="Restore with recovery phrase"
+              accessibilityLabel="Restore with recovery words"
             >
-              <Text style={styles.detailsToggle}>Restore with recovery phrase</Text>
+              <Text style={styles.detailsToggle}>Restore with recovery words</Text>
             </TouchableOpacity>
           ) : null}
           <TouchableOpacity
@@ -440,11 +444,8 @@ function App() {
     );
   }
 
-  // 3D Motion Graphics Splash — shown before any other screen. The motion
-  // sequence LOOPS while `ready` is false: on a first launch that covers the
-  // whole account-creation flow (device keypair, family membership, recovery
-  // phrase — all provisioned inside runInit → bootstrapSync). Once init has
-  // settled the splash exits at its next scene boundary and calls onFinish.
+  // Shown until init has settled: on a first launch that includes creating
+  // the device key, family and recovery words (runInit → bootstrapSync).
   if (showSplash) {
     const SplashScreen = require('./src/screens/SplashScreen').default;
     return (
@@ -503,13 +504,12 @@ function App() {
 }
 
 const styles = StyleSheet.create({
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FDF8F0' },
-  loadingText: { color: '#1A1A1A', fontSize: 16, marginTop: 16 },
-  errorTitle: { color: '#E53935', fontSize: 24, fontWeight: 'bold', marginBottom: 16 },
-  errorMsg: { color: '#1A1A1A', fontSize: 16, textAlign: 'center', paddingHorizontal: 32 },
-  retryBtn: { marginTop: 24, backgroundColor: '#10B981', paddingVertical: 12, paddingHorizontal: 32, borderRadius: 12 },
-  retryBtnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
-  detailsToggle: { color: '#6B7280', fontSize: 13, marginTop: 16, textDecorationLine: 'underline' },
+  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FAF7F2', padding: 24 },
+  errorTitle: { color: '#14532D', fontSize: 26, fontWeight: '800', textAlign: 'center', marginBottom: 12 },
+  errorMsg: { color: '#1C2E24', fontSize: 16, lineHeight: 23, textAlign: 'center' },
+  retryBtn: { marginTop: 24, backgroundColor: '#15803D', minHeight: 52, paddingHorizontal: 32, borderRadius: 26, justifyContent: 'center' },
+  retryBtnText: { color: '#fff', fontSize: 17, fontWeight: '700' },
+  detailsToggle: { color: '#5F6F66', fontSize: 15, marginTop: 16, textDecorationLine: 'underline' },
   errorDetails: { color: '#6B7280', fontSize: 12, textAlign: 'center', paddingHorizontal: 32, marginTop: 8, fontFamily: 'System' },
 });
 

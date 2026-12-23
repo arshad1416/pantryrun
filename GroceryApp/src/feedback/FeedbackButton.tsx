@@ -31,7 +31,7 @@ export const FEEDBACK_BUTTON_DEFAULT_BOTTOM = 96;
 
 const POSITION_KEY = 'pantryrun.feedback.buttonPosition';
 const DRAG_THRESHOLD = 6;
-const BUTTON_COLOR = '#10B981';
+const BUTTON_COLOR = '#15803D';
 
 export interface ButtonPosition {
   left: number;

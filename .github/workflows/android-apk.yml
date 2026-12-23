@@ -18,12 +18,18 @@ name: Android APK
 # Google Cloud service account invited in Play Console with release rights)
 # is set, main builds also produce an AAB and upload it to the internal track,
 # so testers' phones update through the Play Store. The AAB is arm64 only
-# (every current Android phone); add ABIs before a public release.
+# (every current Android phone).
+#
+# Store release: run this workflow by hand on main with "release" set to
+# closed-testing or production. That build has every CPU type, no tester flags
+# and the production update channel, and lands in Play Console as a DRAFT on
+# that track. Nothing reaches the public until someone presses Publish there.
 #
 # Optional, passed to the JS bundle if set: EXPO_PUBLIC_SENTRY_DSN,
 # EXPO_PUBLIC_USDA_API_KEY, EXPO_PUBLIC_AI_CLEANUP_URL, EXPO_PUBLIC_AI_CLEANUP_KEY.
-# CI builds also set EXPO_PUBLIC_PLUS_TEST_UNLOCK=1 so testers get Plus; an
-# internal-track release built with it must not be promoted to production.
+# Tester builds also set EXPO_PUBLIC_PLUS_TEST_UNLOCK=1 and
+# EXPO_PUBLIC_TESTER_BUILD=1, so never promote an internal-track build to
+# production: make a store release instead.
 
 on:
   push:
@@ -40,6 +46,12 @@ on:
       - '.github/workflows/android-apk.yml'
       - 'GroceryApp/android/**'
   workflow_dispatch:
+    inputs:
+      release:
+        description: Store release (saved in Play Console as a draft)
+        type: choice
+        default: 'no'
+        options: ['no', closed-testing, production]
 
 permissions:
   contents: read
@@ -56,6 +68,8 @@ jobs:
     # A cold build compiles every native module's C++ and can pass an hour;
     # warm builds reuse the Gradle cache and are much faster.
     timeout-minutes: 120
+    env:
+      STORE_RELEASE: ${{ (inputs.release == 'closed-testing' || inputs.release == 'production') && 'true' || '' }}
     defaults:
       run:
         working-directory: GroceryApp
@@ -69,6 +83,14 @@ jobs:
           PLAY_KEY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           EVENT: ${{ github.event_name }}
         run: |
+          if [ "$STORE_RELEASE" = "true" ]; then
+            if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+              echo "::error::Store releases are built from main."; exit 1
+            fi
+            if [ -z "${KEYSTORE:-}" ] || [ -z "${PLAY_KEY:-}" ]; then
+              echo "::error::A store release needs the signing and Play secrets."; exit 1
+            fi
+          fi
           if [ "$EVENT" != "pull_request" ] && [ -n "${KEYSTORE:-}" ] && [ -n "${PLAY_KEY:-}" ]; then
             echo "play=true" >> "$GITHUB_OUTPUT"
           fi
@@ -127,10 +149,10 @@ jobs:
           # These builds only go to testers (artifact APKs and the Play internal
           # track), so Plus is unlocked for them. Store releases must be built
           # without this flag (see isPlusTestUnlockBuild in entitlements.ts).
-          EXPO_PUBLIC_PLUS_TEST_UNLOCK: '1'
+          EXPO_PUBLIC_PLUS_TEST_UNLOCK: ${{ env.STORE_RELEASE != 'true' && '1' || '' }}
           # Tester builds collect crash/interaction diagnostics by default
           # (opt-out in Settings → Privacy); store releases leave this unset.
-          EXPO_PUBLIC_TESTER_BUILD: '1'
+          EXPO_PUBLIC_TESTER_BUILD: ${{ env.STORE_RELEASE != 'true' && '1' || '' }}
           STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
@@ -152,9 +174,16 @@ jobs:
           # 16 GB, and the tight heap slows a release build badly.
           TASKS=(:app:assembleRelease)
           if [ "$PLAY" = "true" ]; then TASKS+=(:app:bundleRelease); fi
+          ABIS=arm64-v8a
+          CHANNEL=preview
+          if [ "$STORE_RELEASE" = "true" ]; then
+            ABIS=arm64-v8a,armeabi-v7a,x86_64
+            CHANNEL=production
+          fi
           ./gradlew "${TASKS[@]}" --no-daemon --console=plain \
             -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" \
-            -PreactNativeArchitectures=arm64-v8a \
+            -PreactNativeArchitectures="$ABIS" \
+            -PpantryrunUpdatesChannel="$CHANNEL" \
             -PpantryrunVersionCode=$((1000 + GITHUB_RUN_NUMBER)) \
             "${SIGNING[@]}"
 
@@ -170,8 +199,19 @@ jobs:
           path: GroceryApp/android/app/build/outputs/apk/release/*.apk
           retention-days: 30
 
+      - name: Save the store release as a draft in Play Console
+        if: env.STORE_RELEASE == 'true'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.shiftlogichq.pantryrun
+          releaseFiles: GroceryApp/android/app/build/outputs/bundle/release/app-release.aab
+          track: ${{ inputs.release == 'production' && 'production' || 'alpha' }}
+          status: draft
+          releaseName: ${{ format('{0} ({1})', github.run_number, github.sha) }}
+
       - name: Upload to Play internal testing
-        if: steps.signing.outputs.play == 'true'
+        if: steps.signing.outputs.play == 'true' && env.STORE_RELEASE != 'true'
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}

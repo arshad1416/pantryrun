@@ -37,18 +37,9 @@ export function getLottie(): LottieModule | null {
   return lottieModule;
 }
 
-/** A copy of `json` without the full-frame "Background" layer. */
-export function withoutBackground(json: LottieJson): LottieJson {
-  return {
-    ...json,
-    layers: (json.layers ?? []).filter((layer) => layer.nm !== 'Background'),
-  };
-}
-
 let sharedListSource: LottieJson | null | undefined;
 let stopsPlannerSource: LottieJson | null | undefined;
 let endCardSource: LottieJson | null | undefined;
-let logoSource: LottieJson | null | undefined;
 
 export function getSharedListSource(): LottieJson | null {
   if (sharedListSource === undefined) {
@@ -81,17 +72,4 @@ export function getEndCardSource(): LottieJson | null {
     }
   }
   return endCardSource;
-}
-
-export function getLogoSource(): LottieJson | null {
-  if (logoSource === undefined) {
-    try {
-      logoSource = withoutBackground(
-        require('../../assets/lottie/logo.json') as LottieJson,
-      );
-    } catch {
-      logoSource = null;
-    }
-  }
-  return logoSource;
 }

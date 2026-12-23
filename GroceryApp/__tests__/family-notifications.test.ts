@@ -258,7 +258,7 @@ describe('Family item notifications & icon badges', () => {
         body: '"Whole Milk" was added to Weekly Groceries',
         badge: 1,
         priority: 'high',
-        color: '#10B981',
+        color: '#15803D',
         data: expect.objectContaining({
           listId: 'list-a',
           itemId: 'item-1',

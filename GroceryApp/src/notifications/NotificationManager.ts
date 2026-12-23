@@ -59,7 +59,7 @@ export async function ensureNotificationChannel(): Promise<void> {
       vibrationPattern: [0, 250, 250, 250],
       enableVibrate: true,
       enableLights: true,
-      lightColor: '#10B981',
+      lightColor: '#15803D',
       sound: 'default',
     })
       .then(() => undefined)
@@ -271,7 +271,7 @@ async function deliverLocalNotification(
     badge: nextBadge,
     ...(Platform.OS === 'android' && {
       priority: Notifications.AndroidNotificationPriority?.HIGH ?? ('high' as any),
-      color: '#10B981',
+      color: '#15803D',
     }),
   };
 
@@ -424,7 +424,7 @@ export async function sendTestNotification(): Promise<boolean> {
     badge: badgeCount,
     ...(Platform.OS === 'android' && {
       priority: Notifications.AndroidNotificationPriority?.HIGH ?? ('high' as any),
-      color: '#10B981',
+      color: '#15803D',
     }),
   };
 

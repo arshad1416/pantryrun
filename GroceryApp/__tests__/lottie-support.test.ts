@@ -16,8 +16,6 @@ import {
   getSharedListSource,
   getStopsPlannerSource,
   getEndCardSource,
-  getLogoSource,
-  withoutBackground,
   type LottieJson,
 } from '../src/components/lottieSupport';
 
@@ -29,27 +27,7 @@ const SCENES: Array<[string, number]> = [
   ['shared-list', 420],
   ['stops-planner', 420],
   ['end-card', 420],
-  ['logo', 180],
 ];
-
-describe('withoutBackground', () => {
-  const logo = readJson('assets/lottie/logo.json');
-
-  it('drops only the Background layer', () => {
-    const result = withoutBackground(logo);
-    const before = logo.layers ?? [];
-    const after = result.layers ?? [];
-    expect(before.some((layer) => layer.nm === 'Background')).toBe(true);
-    expect(after.some((layer) => layer.nm === 'Background')).toBe(false);
-    expect(after).toHaveLength(before.length - 1);
-  });
-
-  it('leaves the input untouched', () => {
-    const snapshot = JSON.stringify(logo);
-    withoutBackground(logo);
-    expect(JSON.stringify(logo)).toBe(snapshot);
-  });
-});
 
 describe('bundled scenes', () => {
   it.each(SCENES)('%s is 1080x1920 at 60 fps', (name, op) => {
@@ -81,7 +59,5 @@ describe('optional requires', () => {
     expect(getSharedListSource()).not.toBeNull();
     expect(getStopsPlannerSource()).not.toBeNull();
     expect(getEndCardSource()).not.toBeNull();
-    expect(getLogoSource()).not.toBeNull();
-    expect((getLogoSource()?.layers ?? []).some((l) => l.nm === 'Background')).toBe(false);
   });
 });

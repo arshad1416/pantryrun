@@ -61,6 +61,14 @@ export default function PairingScreen({ navigation, route }: Props) {
    *
    * Legacy bare pairing codes just configure the relay connection.
    */
+  // Family can now add things, so this is when hearing about it makes sense.
+  const seeLists = useCallback(() => {
+    navigation.navigate('Home');
+    import('../notifications/NotificationManager')
+      .then(({ requestNotificationPermissions }) => requestNotificationPermissions())
+      .catch(() => {});
+  }, [navigation]);
+
   const completeJoin = useCallback(
     async (tokenStr: string) => {
       if (joiningRef.current) return;
@@ -165,7 +173,7 @@ export default function PairingScreen({ navigation, route }: Props) {
           Alert.alert(
             "You're in",
             'Your family\'s lists are on their way to this phone.',
-            [{ text: 'See the lists', onPress: () => navigation.navigate('Home') }],
+            [{ text: 'See the lists', onPress: seeLists }],
           );
           return;
         }
@@ -197,7 +205,7 @@ export default function PairingScreen({ navigation, route }: Props) {
           Alert.alert(
             "You're in",
             "Your family's lists are on their way to this phone. If they don't appear, go to Family → Join a family → Use recovery words, and type your family's 12 words.",
-            [{ text: 'See the lists', onPress: () => navigation.navigate('Home') }],
+            [{ text: 'See the lists', onPress: seeLists }],
           );
         }
       } catch (err) {
@@ -213,7 +221,7 @@ export default function PairingScreen({ navigation, route }: Props) {
         setJoining(false);
       }
     },
-    [navigation],
+    [navigation, seeLists],
   );
 
   // Process invite token if present (deep link / share sheet)
