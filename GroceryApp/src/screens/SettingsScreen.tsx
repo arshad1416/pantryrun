@@ -1188,13 +1188,11 @@ const styles = StyleSheet.create({
   advancedRow: { flexDirection: 'row', alignItems: 'center', minHeight: 56, gap: 12 },
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f5f5f5',
   },
   loadingText: {
     marginTop: 12,

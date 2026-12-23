@@ -39,12 +39,12 @@ import { getFamilyId } from '../identity/family';
 import { resolveFamilyView } from '../identity/familyMembersModel';
 import type { FamilyMember } from '../types';
 import { howToGetListsBack } from '../identity/listBackupStatus';
+import { memberColor } from '../utils/memberColor';
 import { fonts } from '../components/typography';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Family'>;
 
 /** Initials avatars cycle through the mockup's member colours. */
-const AVATAR_COLORS = ['#3E7B4F', '#F97362', '#8B3FD9', '#2563EB', '#D97706'];
 
 export default function FamilyScreen({ navigation }: Props) {
   const activeTheme = useActiveTheme();
@@ -103,11 +103,12 @@ export default function FamilyScreen({ navigation }: Props) {
     };
   }, [navigation]);
 
-  const saveName = useCallback(async () => {
+  const saveName = useCallback(async (typed: string = nameDraft) => {
+    if (!typed.trim()) return;
     setSavingName(true);
     try {
       const { setMyDisplayName } = await import('../identity/familyMembers');
-      const saved = await setMyDisplayName(nameDraft);
+      const saved = await setMyDisplayName(typed);
       setMyName(saved);
       setEditingName(false);
     } catch {
@@ -197,7 +198,7 @@ export default function FamilyScreen({ navigation }: Props) {
                   i < arr.length - 1 && { borderBottomWidth: 1, borderBottomColor: theme.divider },
                 ]}
               >
-                <View style={[styles.avatar, { backgroundColor: AVATAR_COLORS[i % AVATAR_COLORS.length] }]}>
+                <View style={[styles.avatar, { backgroundColor: memberColor(m.id, view.all) }]}>
                   {isSelf && !myName ? (
                     <Ionicons name="person" size={26} color="#fff" />
                   ) : (
@@ -213,7 +214,7 @@ export default function FamilyScreen({ navigation }: Props) {
                       {!isSelf && m.nameIsSet !== false ? (
                         <Ionicons name="checkmark-circle" size={18} color={theme.link} style={{ marginRight: 4 }} />
                       ) : null}
-                      <Text style={[styles.memberSub, styles.shrink, { color: theme.secondaryText }]}>
+                      <Text style={[styles.memberSub, styles.flex, { color: theme.secondaryText }]}>
                         {sub}
                       </Text>
                     </View>
@@ -256,7 +257,7 @@ export default function FamilyScreen({ navigation }: Props) {
                 autoCapitalize="words"
                 maxLength={40}
                 returnKeyType="done"
-                onSubmitEditing={() => void saveName()}
+                onSubmitEditing={(e) => void saveName(e.nativeEvent.text)}
                 accessibilityLabel="Your name"
               />
               <TouchableOpacity
@@ -522,7 +523,6 @@ const styles = StyleSheet.create({
   step: { fontSize: 17, fontFamily: fonts.bold, marginTop: 4, marginBottom: 6 },
   row: { flexDirection: 'row', alignItems: 'center' },
   flex: { flex: 1 },
-  shrink: { flexShrink: 1 },
   btn: {
     minHeight: 52,
     borderRadius: 14,

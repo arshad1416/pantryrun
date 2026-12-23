@@ -36,6 +36,7 @@ import {
   shouldClaimHorizontalSwipe,
   SWIPE_ACTION_THRESHOLD,
 } from './swipeGesture';
+import { memberColor } from '../utils/memberColor';
 import { fonts } from './typography';
 import { quantityLabel } from '../utils/quantityLabel';
 
@@ -60,14 +61,6 @@ export interface ItemRowProps {
 }
 
 /** Deep enough that white initials pass 4.5:1 on each. */
-const MEMBER_COLORS = ['#B45309', '#0369A1', '#7E22CE', '#BE185D', '#0F766E', '#4D7C0F'];
-
-function memberColor(id: string): string {
-  let h = 0;
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
-  return MEMBER_COLORS[h % MEMBER_COLORS.length];
-}
-
 /** How long a tapped item shows its tick before moving to "In the cart". */
 const TICK_HOLD_MS = 420;
 /** Then the row closes up, so the rows below glide instead of jumping. */
@@ -92,10 +85,10 @@ const ItemRow = memo(function ItemRow({
   const isDark = activeTheme === 'dark';
   const palette = listRowPalette(isDark);
 
-  // Who added it: shown only when the family has other members to tell apart.
-  const adder = useFamilyStore((st) => st.members[item.addedBy]);
-  const memberCount = useFamilyStore((st) => Object.keys(st.members).length);
-  const addedByName = adder && memberCount > 1 ? adder.displayName : null;
+  // Who added it, when it was someone else.
+  const members = useFamilyStore((st) => st.members);
+  const activeMemberId = useFamilyStore((st) => st.activeMemberId);
+  const addedByName = item.addedBy === activeMemberId ? null : (members[item.addedBy]?.displayName ?? null);
 
   // Animation values
   const translateX = useRef(new Animated.Value(0)).current;
@@ -443,7 +436,23 @@ const ItemRow = memo(function ItemRow({
             }}
             activeOpacity={0.7}
           >
-            <ItemIcon name={item.name} tileColor={palette.tileBg} />
+            <View>
+              <ItemIcon name={item.name} tileColor={palette.tileBg} />
+              {addedByName ? (
+                <View
+                  style={[
+                    styles.memberDot,
+                    { backgroundColor: memberColor(item.addedBy, Object.values(members)), borderColor: theme.cardBg },
+                  ]}
+                  accessible
+                  accessibilityLabel={`Added by ${addedByName}`}
+                >
+                  <Text style={styles.memberInitial} maxFontSizeMultiplier={1}>
+                    {addedByName.trim().charAt(0).toUpperCase()}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
 
             {/* Item info */}
             <View style={styles.itemInfo}>
@@ -487,7 +496,7 @@ const ItemRow = memo(function ItemRow({
               ) : null}
             </View>
 
-            {/* Price, sale label, and who added it */}
+            {/* Price and sale label */}
             <View style={styles.trailing}>
               {line && !priceLoading ? (
                 <View style={styles.priceContainer}>
@@ -514,17 +523,6 @@ const ItemRow = memo(function ItemRow({
                 <View style={[styles.saleChip, { backgroundColor: palette.savings }]}>
                   <Ionicons name="pricetag" size={12} color="#2A0A05" />
                   <Text style={styles.saleChipText}>Sale</Text>
-                </View>
-              ) : null}
-              {addedByName ? (
-                <View
-                  style={[styles.memberDot, { backgroundColor: memberColor(item.addedBy) }]}
-                  accessible
-                  accessibilityLabel={`Added by ${addedByName}`}
-                >
-                  <Text style={styles.memberInitial}>
-                    {addedByName.trim().charAt(0).toUpperCase()}
-                  </Text>
                 </View>
               ) : null}
             </View>
@@ -664,15 +662,20 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bold,
   },
   memberDot: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    position: 'absolute',
+    right: -7,
+    bottom: -5,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
     justifyContent: 'center',
     alignItems: 'center',
   },
   memberInitial: {
     color: '#FFFFFF',
     fontSize: 11,
+    lineHeight: 14,
     fontFamily: fonts.bold,
   },
 });

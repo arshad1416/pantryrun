@@ -30,6 +30,9 @@ interface UndoToastProps {
   bottomOffset?: number;
 }
 
+/** A short rise, so the message never slides across the bar below it. */
+const RISE = 14;
+
 export default function UndoToast({
   message,
   onUndo,
@@ -37,7 +40,7 @@ export default function UndoToast({
   onDismiss,
   bottomOffset,
 }: UndoToastProps) {
-  const slideAnim = useRef(new Animated.Value(100)).current; // off-screen bottom
+  const slideAnim = useRef(new Animated.Value(RISE)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
   const dismissTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const panY = useRef(new Animated.Value(0)).current;
@@ -57,7 +60,7 @@ export default function UndoToast({
     if (dismissTimer.current) clearTimeout(dismissTimer.current);
     Animated.parallel([
       Animated.timing(slideAnim, {
-        toValue: 100,
+        toValue: RISE,
         duration: 250,
         useNativeDriver: true,
       }),
@@ -82,7 +85,7 @@ export default function UndoToast({
     // Animate out immediately
     Animated.parallel([
       Animated.timing(slideAnim, {
-        toValue: 100,
+        toValue: RISE,
         duration: 200,
         useNativeDriver: true,
       }),

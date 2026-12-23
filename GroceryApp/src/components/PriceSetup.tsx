@@ -16,8 +16,8 @@ export default function PriceSetup({ onReady }: { onReady: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const turnOn = async () => {
-    const fsa = normalizeFsa(postalCode);
+  const turnOn = async (typed: string = postalCode) => {
+    const fsa = normalizeFsa(typed);
     if (!fsa) {
       setError('Enter a Canadian postal code, like M5V 2T6.');
       return;
@@ -59,7 +59,7 @@ export default function PriceSetup({ onReady }: { onReady: () => void }) {
           autoCapitalize="characters"
           maxLength={7}
           returnKeyType="done"
-          onSubmitEditing={turnOn}
+          onSubmitEditing={(e) => void turnOn(e.nativeEvent.text)}
           invalid={!!error}
         />
         {error ? <PageText tone="danger">{error}</PageText> : null}
@@ -67,7 +67,7 @@ export default function PriceSetup({ onReady }: { onReady: () => void }) {
           Prices come from PantryRun's server, so this also keeps a locked backup of your lists there. Only your family can
           open it.
         </PageText>
-        <PageButton label={busy ? 'One moment…' : 'Show prices near me'} onPress={turnOn} busy={busy} />
+        <PageButton label={busy ? 'One moment…' : 'Show prices near me'} onPress={() => void turnOn()} busy={busy} />
         <PageText tone="quiet">
           Only the first three characters are used. Your items are matched on this phone and never sent.
         </PageText>

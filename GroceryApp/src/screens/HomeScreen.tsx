@@ -341,10 +341,10 @@ export default function HomeScreen({ navigation }: Props) {
     setNameModal({ mode: 'rename', listId: list.id, value: list.name });
   }, []);
 
-  const handleNameModalSubmit = useCallback(async () => {
+  const handleNameModalSubmit = useCallback(async (typed?: string) => {
     if (!nameModal || !nameSubmitGate.current.begin()) return;
     setNameSaving(true);
-    const name = nameModal.value.trim() || 'My Grocery List';
+    const name = (typed ?? nameModal.value).trim() || 'My Grocery List';
     try {
       if (nameModal.mode === 'create') {
         const firstMember = Object.values(members).find((m) => m.isActive);
@@ -1143,7 +1143,7 @@ export default function HomeScreen({ navigation }: Props) {
                   placeholderTextColor={theme.secondaryText}
                   autoFocus
                   returnKeyType="done"
-                  onSubmitEditing={handleNameModalSubmit}
+                  onSubmitEditing={(e) => void handleNameModalSubmit(e.nativeEvent.text)}
                   maxLength={60}
                   accessibilityLabel="List name"
                 />
@@ -1160,7 +1160,7 @@ export default function HomeScreen({ navigation }: Props) {
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.nameModalBtn, styles.nameModalBtnPrimary, { backgroundColor: theme.primary }]}
-                    onPress={handleNameModalSubmit}
+                    onPress={() => void handleNameModalSubmit()}
                     disabled={nameSaving}
                     accessibilityRole="button"
                     accessibilityLabel={nameModal?.mode === 'rename' ? 'Save name' : 'Create list'}

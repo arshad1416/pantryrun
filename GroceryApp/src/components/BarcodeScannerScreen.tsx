@@ -55,7 +55,7 @@ export default function BarcodeScannerScreen({ onScan, onCancel }: BarcodeScanne
         <PageInput
           value={code}
           onChangeText={(t) => setCode(t.replace(/\D/g, ''))}
-          onSubmitEditing={() => submit(code)}
+          onSubmitEditing={(e) => submit(e.nativeEvent.text)}
           keyboardType="number-pad"
           maxLength={14}
           accessibilityLabel="Barcode number"

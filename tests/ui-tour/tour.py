@@ -41,6 +41,7 @@ def first_run():
 
 
 def add_items():
+    t.clean_status_bar()  # the first launch can knock the clean bar out
     t.record("open-add", lambda: (t.tap("Add an item"), time.sleep(2.5)), 6)
     t.shot("add-sheet")
     t.type("mil")
@@ -181,11 +182,11 @@ def shop():
     t.enter()
     t.shot("shop-loading", 1.5)
     t.shot("shop-plan", 8)
-    t.scroll()
-    t.shot("shop-plan-2")
     t.tap("See every price")
     t.shot("prices", 1.5)
     t.tap("Close prices")
+    t.scroll()
+    t.shot("shop-plan-2")
     t.scroll(-0.5)
     t.record("start-shopping", lambda: (t.tap("Start shopping"), time.sleep(3)), 7)
     t.shot("list-by-store")

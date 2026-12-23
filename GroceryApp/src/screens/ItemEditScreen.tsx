@@ -341,6 +341,20 @@ export default function ItemEditScreen({ route, navigation }: Props) {
           </ScrollView>
         </PageCard>
 
+        <PageCard title="Note">
+          <PageInput
+            style={styles.note}
+            value={notesBody}
+            onChangeText={(v) => { markDirty('notes'); setNotes(setItemBrand(v, brand || null)); }}
+            placeholder="Ripe ones, or the big bag"
+            autoCapitalize="sentences"
+            autoCorrect
+            accessibilityLabel="Note"
+            multiline
+            textAlignVertical="top"
+          />
+        </PageCard>
+
         <PageCard title="Aisle">
           <View style={styles.chips}>
             {BUILT_IN_CATEGORIES.map((cat) => (
@@ -356,6 +370,7 @@ export default function ItemEditScreen({ route, navigation }: Props) {
 
         <PageCard title="Brand">
           <PageInput
+            style={suggestedBrands.length ? undefined : styles.lastInput}
             value={brandInput}
             onChangeText={(v) => changeBrand(v)}
             placeholder="Any brand"
@@ -391,20 +406,6 @@ export default function ItemEditScreen({ route, navigation }: Props) {
               accessibilityLabel="Backup if out of stock"
             />
           ) : null}
-        </PageCard>
-
-        <PageCard title="Note">
-          <PageInput
-            style={styles.note}
-            value={notesBody}
-            onChangeText={(v) => { markDirty('notes'); setNotes(setItemBrand(v, brand || null)); }}
-            placeholder="Ripe ones, or the big bag"
-            autoCapitalize="sentences"
-            autoCorrect
-            accessibilityLabel="Note"
-            multiline
-            textAlignVertical="top"
-          />
         </PageCard>
 
         {isEditing ? (
@@ -475,6 +476,7 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
   hint: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, marginTop: 10 },
   backup: { marginTop: 12, marginBottom: 0 },
+  lastInput: { marginBottom: 0 },
   note: { minHeight: 84, marginBottom: 0 },
   price: { fontFamily: fonts.bold, fontSize: 24, marginBottom: 6 },
   priceStore: { fontFamily: fonts.regular, fontSize: 16 },

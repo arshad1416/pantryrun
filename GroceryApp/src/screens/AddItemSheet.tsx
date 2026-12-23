@@ -165,11 +165,14 @@ export default function AddItemSheet({
   );
   const add = useTrackedPress('list.addItem', addInner);
 
-  const addTyped = useCallback(async () => {
-    if (lines.length === 0 || adding) return;
+  // Enter passes what the keyboard has: fast typing can be a few letters ahead
+  // of the text on this side.
+  const addTyped = useCallback(async (typed: string = text) => {
+    const toAdd = parseQuickAdd(typed);
+    if (toAdd.length === 0 || adding) return;
     setText('');
-    if (!(await add(lines))) setText(text);
-  }, [add, adding, lines, text]);
+    if (!(await add(toAdd))) setText(typed);
+  }, [add, adding, text]);
 
   const addSuggestion = useCallback(
     (item: CatalogItem) => {
@@ -350,13 +353,13 @@ export default function AddItemSheet({
                 autoCapitalize="sentences"
                 returnKeyType="done"
                 submitBehavior="submit"
-                onSubmitEditing={addTyped}
+                onSubmitEditing={(e) => void addTyped(e.nativeEvent.text)}
                 accessibilityLabel="What do you need?"
               />
               {typing && (
                 <TouchableOpacity
                   style={[styles.addBtn, { backgroundColor: theme.primary }, lines.length === 0 && styles.dim]}
-                  onPress={addTyped}
+                  onPress={() => void addTyped()}
                   disabled={adding || lines.length === 0}
                   accessibilityRole="button"
                   accessibilityLabel={lines.length > 1 ? `Add ${lines.length} items` : 'Add'}

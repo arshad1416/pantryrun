@@ -51,8 +51,9 @@ def join(link):
 
 
 def shop_together():
-    a.tap("Lists")
-    a.tap("This week")
+    for phone in (a, b):
+        phone.tap("Lists")
+        phone.tap("This week", timeout=2, optional=True)
     for phone in (a, b):  # joining already opened the list on the second one
         phone.shot("same-list", 2)
     a.tap("Add an item")
@@ -83,7 +84,7 @@ def offline():
     b.tap("Done adding")
     b.shot("offline", 4)
     b.adb("shell", "cmd", "connectivity", "airplane-mode", "disable")
-    timed("item added offline reaches the first phone", a, "added Ice Cream", 60)
+    timed("item added offline reaches the first phone", a, "of 15 in the cart", 60)
     a.shot("after-offline", 1)
 
 
@@ -102,10 +103,25 @@ def family_tab():
     a.shot("family-both", 1); b.shot("family-both", 1)
 
 
+def store_pictures():
+    """A real family's list, for the store listing."""
+    for phone in (a, b):
+        phone.clean_status_bar()
+        phone.launch()
+        phone.tap("Lists")
+    b.tap("All", timeout=2, optional=True)
+    b.shot("store-list", 2)
+    a.shot("store-by-stop", 1)
+    a.tap("Shop")
+    a.shot("store-plan", 4)
+    a.tap("See every price")
+    a.shot("store-prices", 2)
+
+
 b.adb("install", "-r", "-g", apk, timeout=240)
 try:
     join(read_invite())
-    for step in (shop_together, offline, family_tab):
+    for step in (family_tab, shop_together, offline, store_pictures):
         try:
             step()
         except Exception as e:  # keep going: one broken step must not hide the rest
