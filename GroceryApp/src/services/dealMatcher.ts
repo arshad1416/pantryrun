@@ -12,7 +12,6 @@
 
 import { extractKeywords, matchScore } from '../pricing/basket';
 import { loadFlyerDeals, type FlyerDealRow } from '../pricing/live-prices';
-import type { GroceryItem } from '../types';
 
 /** A flyer deal row as served by the relay. */
 export type FlippDealRow = FlyerDealRow;

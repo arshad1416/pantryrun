@@ -25,7 +25,7 @@ import { Alert } from '../components/dialog/dialogStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getSettings, updateSettings } from '../config/settings';
-import { useThemeStore, useActiveTheme } from '../state/useThemeStore';
+import { useActiveTheme } from '../state/useThemeStore';
 import type { AppSettings } from '../types';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/deepLinks';
@@ -217,7 +217,7 @@ export default function PrivacyScreen({ navigation }: Props) {
         <InfoRow
           icon="👨‍👩‍👧‍👦"
           label="Family Sync"
-          description="Syncs through the free PantryRun relay by default, or your own if you self-host. List data is end-to-end encrypted — the relay can't read it. Routing IDs and encrypted updates are kept briefly (auto-deleted after 30 days) so offline devices can catch up."
+          description="Syncs through the free PantryRun relay by default, or your own if you self-host. List data is end-to-end encrypted — the relay can't read it. Single encrypted updates are deleted after 30 days. The latest encrypted copy of each list stays on the server so a new or restored phone can get it back."
           theme={theme}
         />
         <InfoRow
@@ -324,10 +324,10 @@ export default function PrivacyScreen({ navigation }: Props) {
             • <Text style={{ fontFamily: fonts.semibold, color: theme.text }}>Delete local data:</Text> Settings → Delete All Data. Some secure-storage entries may remain after deletion or uninstalling. Copies on other family devices or your relay are not erased.
           </Text>
           <Text style={[styles.bulletItem, { color: theme.secondaryText }]}>
-            • <Text style={{ fontFamily: fonts.semibold, color: theme.text }}>Clear price data:</Text> Settings → Pricing → Clear Local Prices
+            • <Text style={{ fontFamily: fonts.semibold, color: theme.text }}>Clear price data:</Text> Settings → Advanced → Clear saved prices
           </Text>
           <Text style={[styles.bulletItem, { color: theme.secondaryText }]}>
-            • <Text style={{ fontFamily: fonts.semibold, color: theme.text }}>Leave family:</Text> Unpair your device — the relay's encrypted copies expire automatically within 30 days
+            • <Text style={{ fontFamily: fonts.semibold, color: theme.text }}>Leave family:</Text> Settings → Advanced → Leave this family. The last encrypted copy of your lists stays on the server until you ask privacy@pantryrun.app to remove it
           </Text>
         </View>
       </Section>

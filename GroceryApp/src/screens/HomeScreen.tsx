@@ -35,7 +35,6 @@ import SwipeableListCard from '../components/SwipeableListCard';
 import ContextMenu, { type MenuAnchor } from '../components/ContextMenu';
 import DeleteConfirmationModal from '../components/DeleteConfirmationModal';
 import UndoToast from '../components/UndoToast';
-import GlassCard from '../components/GlassCard';
 import NoticeCard from '../components/NoticeCard';
 import SearchBar from '../components/SearchBar';
 import { pickShopList } from '../navigation/pickShopList';
@@ -68,7 +67,6 @@ let launchListOpened = false;
 export default function HomeScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
 
-  const themeMode = useThemeStore((s) => s.themeMode);
   const activeTheme = useActiveTheme();
   const isDark = activeTheme === 'dark';
   const theme = isDark ? themeColors.dark : themeColors.light;

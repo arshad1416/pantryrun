@@ -22,7 +22,6 @@ import {
   generateRecoveryPhrase,
   recoverFromPhrase,
   verifyRecoveryPhrase,
-  hasRecoveryPhrase,
   getStoredRecoveryPhrase,
   RecoveryOverwriteError,
 } from '../identity/recovery';

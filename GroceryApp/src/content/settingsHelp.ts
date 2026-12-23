@@ -5,7 +5,7 @@
 
 export const SETTINGS_HELP: Record<string, { title: string; body: string }> = {
   syncServer: {
-    title: 'Sync Server',
+    title: 'Server',
     body: "Choose who passes your lists between family phones: PantryRun's free service (recommended) or your own home server.",
   },
   appearance: {
@@ -16,21 +16,13 @@ export const SETTINGS_HELP: Record<string, { title: string; body: string }> = {
     title: 'Device ID',
     body: 'A random name for this phone. You only need it if support asks for it.',
   },
-  relayServer: {
-    title: 'Server address',
-    body: 'The address of the service that carries your encrypted lists between phones. Leave it as is unless you run your own server.',
-  },
-  testConnection: {
-    title: 'Test Connection',
-    body: 'Checks whether this phone can reach the sync service right now.',
-  },
   familyQr: {
     title: 'Family QR code',
     body: "Another family member scans this with their PantryRun app to join your lists straight away. It contains your family's key, so only show it in person to people you trust, and don't screenshot it.",
   },
   shareInvite: {
     title: 'Share Invite Link',
-    body: 'Sends a join link by text. The person will also need your 12-word recovery phrase to read the lists.',
+    body: 'Sends a link that lets one person join your family. Only send it to someone you trust.',
   },
   joinFamily: {
     title: 'Join a Family',
@@ -40,16 +32,12 @@ export const SETTINGS_HELP: Record<string, { title: string; body: string }> = {
     title: 'Local AI address',
     body: 'Advanced: the address of your own AI server for reading flyers. Most families leave this empty.',
   },
-  priceService: {
-    title: 'Price Service',
-    body: 'Turns price features on or off across the app.',
-  },
   pricingLookups: {
-    title: 'Pricing Lookups',
-    body: 'Matches your list against prices saved on this phone. Your items are not sent anywhere.',
+    title: 'Look up prices',
+    body: 'Downloads prices for your postal area, then matches them to your list on this phone. Your items are not sent anywhere.',
   },
   barcodeLookups: {
-    title: 'Barcode Lookups',
+    title: 'Name scanned barcodes',
     body: "Sends only the barcode number to the public Open Food Facts database to find the product's name.",
   },
   voiceAssistant: {
@@ -63,10 +51,6 @@ export const SETTINGS_HELP: Record<string, { title: string; body: string }> = {
   plus: {
     title: 'PantryRun Plus',
     body: 'Extra tools for saving money: trip planning, price comparison, cheaper brands and flyer scanning. Free for everyone right now. You are never charged unless you choose to subscribe.',
-  },
-  recoveryPhrase: {
-    title: 'Recovery words',
-    body: "Twelve words that unlock your family's lists on a new phone. Write them down and keep them private.",
   },
   keyBackupApple: {
     title: 'Back up to your Apple account',
@@ -84,33 +68,21 @@ export const SETTINGS_HELP: Record<string, { title: string; body: string }> = {
     title: 'Privacy',
     body: 'See what PantryRun keeps, what it never sees, and how to read the privacy policy and terms.',
   },
-  recoverBackup: {
-    title: 'Recover from Backup',
-    body: "Type your 12 words to get your family's lists back on this phone.",
-  },
   leaveFamily: {
     title: 'Leave Family',
     body: 'Stops sharing on this phone. Lists already here stay, and other members are not affected.',
   },
   communityFlyers: {
-    title: 'Community flyer prices',
+    title: 'Prices from other shoppers',
     body: 'Shows prices other shoppers have scanned from store flyers.',
   },
   contributeScans: {
-    title: 'Contribute my scans',
+    title: 'Share prices I scan',
     body: 'Shares prices you scan, without your name, to help other shoppers.',
   },
   crowdSourced: {
-    title: 'Crowd-sourced prices',
-    body: 'Uses prices shared by other PantryRun users.',
-  },
-  instacart: {
-    title: 'Instacart',
-    body: 'Uses prices from Instacart where available.',
-  },
-  scraping: {
-    title: 'Store website prices',
-    body: 'Advanced: lets your own server read prices from store websites. Only works with a self-hosted server.',
+    title: 'Prices I add myself',
+    body: 'Uses the prices you type in when comparing stores.',
   },
   fsa: {
     title: 'Postal area',
@@ -120,17 +92,9 @@ export const SETTINGS_HELP: Record<string, { title: string; body: string }> = {
     title: 'Flyer deals',
     body: "Shows this week's local flyer deals that match your list.",
   },
-  clearPrices: {
-    title: 'Clear Local Prices',
-    body: 'Deletes the prices saved on this phone. Your lists are not touched.',
-  },
   notifications: {
     title: 'Notifications',
     body: 'Alerts you when a family member adds items. They arrive when the app is open or was used recently.',
-  },
-  updates: {
-    title: 'Check for Updates',
-    body: 'Downloads the latest fixes without visiting the app store.',
   },
   deleteAll: {
     title: 'Delete All Data',

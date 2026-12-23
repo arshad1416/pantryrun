@@ -13,7 +13,7 @@
  */
 
 import React from 'react';
-import { View, Text, StyleSheet, Animated } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import type { PriceResult } from '../pricing/types';
 import { formatUnitPrice } from '../pricing/normalizer';
 import { describeEvidence } from '../pricing/basket';
