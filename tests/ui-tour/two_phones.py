@@ -53,7 +53,7 @@ def join(link):
 def shop_together():
     for phone in (a, b):
         phone.tap("Lists")
-        phone.tap("Groceries", timeout=3, optional=True) or phone.tap("This week")
+        phone.tap("This week")
         phone.shot("same-list", 2)
     a.tap("Add an item")
 

@@ -25,7 +25,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useListStore } from '../state/useListStore';
 import { useFamilyStore } from '../state/useFamilyStore';
 import { syncManager } from '../sync/sync-manager';
-import { LOCAL_ONLY_LABEL, useSyncStore, syncIndicatorStatus } from '../state/useSyncStore';
+import { CONNECTED_LABEL, LOCAL_ONLY_LABEL, useSyncStore, syncIndicatorStatus } from '../state/useSyncStore';
 import { type GroceryList, BUILT_IN_CATEGORIES } from '../types';
 import type { RootStackParamList } from '../navigation/deepLinks';
 import { useListBackup } from '../hooks/useListBackup';
@@ -37,6 +37,7 @@ import DeleteConfirmationModal from '../components/DeleteConfirmationModal';
 import UndoToast from '../components/UndoToast';
 import NoticeCard from '../components/NoticeCard';
 import SearchBar from '../components/SearchBar';
+import { launchSettled } from '../navigation/launchGate';
 import { pickShopList } from '../navigation/pickShopList';
 import {
   isRecoveryPromptDeferred,
@@ -192,7 +193,9 @@ export default function HomeScreen({ navigation }: Props) {
     if (!loaded || loadError || launchListOpened) return;
     launchListOpened = true;
     const list = pickShopList(lists);
+    // The list itself lifts the launch screen; otherwise this one is ready.
     if (list && navigation.isFocused()) navigation.navigate('GroceryList', { listId: list.id, atLaunch: true });
+    else launchSettled();
   }, [loaded, loadError, lists, navigation]);
 
   // First-run recovery backup prompt. Shown until the user explicitly taps
@@ -1006,7 +1009,7 @@ export default function HomeScreen({ navigation }: Props) {
                 Only on this phone · <Text style={{ color: theme.link }}>Share or back up</Text>
               </Text>
             </TouchableOpacity>
-          ) : (
+          ) : syncStatus.label === CONNECTED_LABEL ? null : (
             <View style={styles.syncBar}>
               <View style={[styles.syncDot, { backgroundColor: syncDotColor }]} />
               <Text style={[styles.syncText, { color: theme.secondaryText }]}>

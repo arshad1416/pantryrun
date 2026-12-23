@@ -2,9 +2,14 @@ package com.shiftlogichq.pantryrun
 
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
+import android.view.ViewTreeObserver
 
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
+import com.facebook.react.ReactRootView
 import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
 import com.facebook.react.defaults.DefaultReactActivityDelegate
 
@@ -17,6 +22,29 @@ class MainActivity : ReactActivity() {
     // This is required for expo-splash-screen.
     setTheme(R.style.AppTheme);
     super.onCreate(null)
+    keepLaunchScreenUntilFirstDraw()
+  }
+
+  /**
+   * Android's launch screen stays until the window first draws. Hold that draw
+   * until React has put up its own copy, or an empty window shows in between.
+   */
+  private fun keepLaunchScreenUntilFirstDraw() {
+    val content = findViewById<View>(android.R.id.content)
+    val giveUpAt = SystemClock.uptimeMillis() + 8000
+    content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+      override fun onPreDraw(): Boolean {
+        val ready = hasReactContent(content) || SystemClock.uptimeMillis() > giveUpAt
+        if (ready) content.viewTreeObserver.removeOnPreDrawListener(this)
+        return ready
+      }
+    })
+  }
+
+  private fun hasReactContent(view: View): Boolean = when (view) {
+    is ReactRootView -> view.childCount > 0
+    is ViewGroup -> (0 until view.childCount).any { hasReactContent(view.getChildAt(it)) }
+    else -> false
   }
 
   /**

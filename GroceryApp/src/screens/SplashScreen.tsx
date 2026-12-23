@@ -3,7 +3,7 @@
  * basket on the same green, sparks pop, the name rises, then it fades away.
  *
  * It stays at least MIN_MS so the motion finishes, and as long as startup
- * needs; `canFinish` says startup has settled. Reduce motion shows the end
+ * needs; `canFinish` says the first screen is drawn beneath it. Reduce motion shows the end
  * state. Text here uses the system font because the app fonts load during it.
  */
 
@@ -116,7 +116,7 @@ function PoppingSpark({ spark, progress }: { spark: Spark; progress: Animated.Va
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: GREEN, alignItems: 'center', justifyContent: 'center' },
+  page: { ...StyleSheet.absoluteFill, backgroundColor: GREEN, alignItems: 'center', justifyContent: 'center' },
   mark: { width: MARK, height: MARK },
   // Out of the flow, so the basket stays exactly where Android drew it.
   name: {

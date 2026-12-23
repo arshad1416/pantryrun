@@ -38,8 +38,8 @@ export default function StoreCard({
   const isDark = useActiveTheme() === 'dark';
   const theme = isDark ? themeColors.dark : themeColors.light;
 
-  const price = coveredCount > 0 ? `$${total.toFixed(2)}` : 'No prices';
-  const partial = coveredCount > 0 && coveredCount < totalCount ? ` · ${coveredCount} of ${totalCount}` : '';
+  const price = `$${total.toFixed(2)}`;
+  const partial = coveredCount < totalCount ? ` · ${coveredCount} of ${totalCount}` : '';
   const fg = isSelected ? theme.onPrimary : theme.text;
 
   return (

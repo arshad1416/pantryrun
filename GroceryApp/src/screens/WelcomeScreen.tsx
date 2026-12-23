@@ -27,6 +27,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
 import PantryRunLogo, { Sparkle } from '../components/PantryRunLogo';
 import type { RootStackParamList } from '../navigation/deepLinks';
+import { launchSettled } from '../navigation/launchGate';
 import { useListStore } from '../state/useListStore';
 import { useFamilyStore } from '../state/useFamilyStore';
 import { getSettings, isFamilyKeyBackupEnabled, updateSettings } from '../config/settings';
@@ -102,6 +103,9 @@ export default function WelcomeScreen({ navigation }: Props) {
         }
       } catch {
         // No offer: the normal Welcome steps stay.
+      } finally {
+        // Known by now whether this opens on "Welcome back": uncover it.
+        launchSettled();
       }
     })();
     return () => {
@@ -203,6 +207,7 @@ export default function WelcomeScreen({ navigation }: Props) {
     <>
       <Image
         source={page.image}
+        fadeDuration={0}
         style={{ width, height: Math.round((width * 678) / 900) }}
         resizeMode="contain"
         accessibilityElementsHidden

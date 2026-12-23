@@ -51,7 +51,7 @@ def add_items():
                  "baby spinach", "basmati rice", "tomatoes", "coffee", "birthday candles"):
         t.type(text)
         t.enter()
-        time.sleep(0.8)
+        time.sleep(1.6)  # keys sent while the list redraws arrive out of order
     t.shot("add-many")
     t.tap("Done adding")
     t.shot("list-full", 1.5)
@@ -111,15 +111,23 @@ def tabs():
     t.tap("Lists")
     for name, items in (("Costco", "paper towels, olive oil, frozen berries"), ("Cottage weekend", "burgers, corn, marshmallows")):
         t.tap("New list")
-        time.sleep(1)
+        time.sleep(2)
         t.type(name)
         t.tap("Create list")
         t.tap("Add an item")
+        time.sleep(2)
         t.type(items)
         t.enter()
         t.tap("Done adding")
         t.back()
     t.shot("home", 1.5)
+    # Shop and the next launches use the list touched last: make it the full one.
+    t.tap("This week")
+    t.tap("Add an item")
+    time.sleep(2)
+    t.type("honey")
+    t.enter()
+    t.tap("Done adding")
 
 
 def connect_server():
@@ -165,7 +173,7 @@ def shop():
         return t.miss("shop skipped: not on the local relay")
     t.tap("Lists")
     time.sleep(1)
-    t.tap("Groceries", optional=True)
+    t.tap("This week", optional=True)
     t.tap("Shop")
     t.tap("Postal code")
     t.type("M5V2T6")

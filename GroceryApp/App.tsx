@@ -12,7 +12,7 @@ if (!__DEV__) {
 }
 
 import React, { useEffect, useState, useCallback } from 'react';
-import { StyleSheet, View, Text, ActivityIndicator, TouchableOpacity, Linking, AppState } from 'react-native';
+import { StyleSheet, View, Text, TouchableOpacity, Linking, AppState } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -37,24 +37,21 @@ import RecoveryScreen from './src/screens/RecoveryScreen';
 import PrivacyScreen from './src/screens/PrivacyScreen';
 import HelpScreen from './src/screens/HelpScreen';
 import WelcomeScreen from './src/screens/WelcomeScreen';
+import SplashScreen from './src/screens/SplashScreen';
 import { linkingConfig } from './src/navigation/deepLinks';
+import { whenLaunchSettled } from './src/navigation/launchGate';
 
 const Stack = createNativeStackNavigator();
 const navigationRef = createNavigationContainerRef();
 
-function LoadingView() {
-  return (
-    <SafeAreaProvider>
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" color="#15803D" />
-      </View>
-    </SafeAreaProvider>
-  );
-}
+/** Longest the launch screen waits for the first screen once startup is done. */
+const FIRST_SCREEN_MAX_MS = 2500;
 
 function App() {
   const [ready, setReady] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
+  // The first screen has its content and can be uncovered.
+  const [settled, setSettled] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Set when startup stopped because the stored family key could not be read.
   // Restoring from the recovery phrase is then a way forward besides Retry.
@@ -274,6 +271,11 @@ function App() {
     runInit();
   }, [runInit]);
 
+  useEffect(() => {
+    if (!ready) return undefined;
+    return whenLaunchSettled(() => setSettled(true), FIRST_SCREEN_MAX_MS);
+  }, [ready]);
+
   // Handle Google Assistant App Actions (`pantryrun://add?item=...`) and
   // 1-tap voice-assistant OAuth linking (`pantryrun://link-voice?code=XXXXXX`).
   useEffect(() => {
@@ -444,65 +446,56 @@ function App() {
     );
   }
 
-  // Shown until init has settled: on a first launch that includes creating
-  // the device key, family and recovery words (runInit → bootstrapSync).
-  if (showSplash) {
-    const SplashScreen = require('./src/screens/SplashScreen').default;
-    return (
-      <SafeAreaProvider>
-        <SplashScreen canFinish={ready} onFinish={() => setShowSplash(false)} />
-      </SafeAreaProvider>
-    );
-  }
-
-  if (!ready || !Screens) return <LoadingView />;
-
+  // The launch screen lies over the app until startup is done (on a first
+  // launch that includes creating the device key, family and recovery words)
+  // and the first screen is drawn beneath it, so nothing flashes in between.
   return (
     <SafeAreaProvider>
-      <ErrorBoundary>
-        <TouchObserver>
-          <NavigationContainer
-            ref={navigationRef}
-          linking={Screens.linkingConfig}
-          onStateChange={handleNavigationStateChange}
-          onReady={() => {
-            if (startRoute === 'Recovery') {
-              (navigationRef as any).navigate('Recovery', { mode: 'recover' });
-            }
-            // Wire notification taps → navigate to the relevant list.
-            import('./src/navigation/useNotificationNavigation')
-              .then(({ registerNotificationNavigation }) =>
-                registerNotificationNavigation(navigationRef),
-              )
-              .catch(() => {});
-          }}
-        >
-          <Stack.Navigator
-            initialRouteName={initialRoute}
-            screenOptions={{ headerShown: false, animation: 'slide_from_right' }}
-          >
-            <Stack.Screen name="Welcome" component={Screens.Welcome} options={{ gestureEnabled: false }} />
-            <Stack.Screen name="Home" component={Screens.Home} />
-            <Stack.Screen
-              name="GroceryList"
-              component={Screens.GroceryList}
-              options={({ route }: { route: any }) => ({ animation: route.params?.atLaunch ? 'none' : 'slide_from_right' })}
-            />
-            <Stack.Screen name="ItemEdit" component={Screens.ItemEdit} />
-            <Stack.Screen name="Pairing" component={Screens.Pairing} />
-            <Stack.Screen name="Settings" component={Screens.Settings} />
-            <Stack.Screen name="Family" component={Screens.Family} />
-            <Stack.Screen name="Privacy" component={Screens.Privacy} />
-            <Stack.Screen name="Help" component={Screens.Help} />
-            <Stack.Screen name="Recovery" component={Screens.Recovery} />
-          </Stack.Navigator>
-          </NavigationContainer>
-        </TouchObserver>
-        <FeedbackButton />
-        <AppDialogHost />
-        <DiagnosticsNotice />
-        <StatusBar style={statusBarStyle} />
-      </ErrorBoundary>
+      {ready && Screens ? (
+        <ErrorBoundary>
+          <TouchObserver>
+            <NavigationContainer
+              ref={navigationRef}
+              linking={Screens.linkingConfig}
+              onStateChange={handleNavigationStateChange}
+              onReady={() => {
+                if (startRoute === 'Recovery') {
+                  (navigationRef as any).navigate('Recovery', { mode: 'recover' });
+                }
+                // Wire notification taps → navigate to the relevant list.
+                import('./src/navigation/useNotificationNavigation')
+                  .then(({ registerNotificationNavigation }) => registerNotificationNavigation(navigationRef))
+                  .catch(() => {});
+              }}
+            >
+              <Stack.Navigator
+                initialRouteName={initialRoute}
+                screenOptions={{ headerShown: false, animation: 'slide_from_right' }}
+              >
+                <Stack.Screen name="Welcome" component={Screens.Welcome} options={{ gestureEnabled: false }} />
+                <Stack.Screen name="Home" component={Screens.Home} />
+                <Stack.Screen
+                  name="GroceryList"
+                  component={Screens.GroceryList}
+                  options={({ route }: { route: any }) => ({ animation: route.params?.atLaunch ? 'none' : 'slide_from_right' })}
+                />
+                <Stack.Screen name="ItemEdit" component={Screens.ItemEdit} />
+                <Stack.Screen name="Pairing" component={Screens.Pairing} />
+                <Stack.Screen name="Settings" component={Screens.Settings} />
+                <Stack.Screen name="Family" component={Screens.Family} />
+                <Stack.Screen name="Privacy" component={Screens.Privacy} />
+                <Stack.Screen name="Help" component={Screens.Help} />
+                <Stack.Screen name="Recovery" component={Screens.Recovery} />
+              </Stack.Navigator>
+            </NavigationContainer>
+          </TouchObserver>
+          {showSplash ? null : <FeedbackButton />}
+          <AppDialogHost />
+          {showSplash ? null : <DiagnosticsNotice />}
+          <StatusBar style={showSplash ? 'light' : statusBarStyle} />
+        </ErrorBoundary>
+      ) : null}
+      {showSplash ? <SplashScreen canFinish={settled} onFinish={() => setShowSplash(false)} /> : null}
     </SafeAreaProvider>
   );
 }

@@ -5,18 +5,18 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import type { SyncState } from '../types';
-import { LOCAL_ONLY_LABEL, useSyncStore, syncIndicatorStatus } from '../state/useSyncStore';
+import { CONNECTED_LABEL, LOCAL_ONLY_LABEL, SYNCING_LABEL, useSyncStore, syncIndicatorStatus } from '../state/useSyncStore';
 import { useActiveTheme } from '../state/useThemeStore';
 import { themeColors } from './groceryTheme';
 import { fonts } from './typography';
 
 interface SyncIndicatorProps {
   listId?: string;
-  /** Render nothing on a phone that shares with nobody: there is nothing to report. */
-  hideWhenLocal?: boolean;
+  /** Speak up only when something needs attention, not while all is well. */
+  onlyProblems?: boolean;
 }
 
-export default function SyncIndicator({ listId, hideWhenLocal = false }: SyncIndicatorProps) {
+export default function SyncIndicator({ listId, onlyProblems = false }: SyncIndicatorProps) {
   const connectionState = useSyncStore((s) => s.connectionState);
   const syncState: SyncState = useSyncStore((s) => s.syncState);
   const lastSyncedAt: number | null = useSyncStore((s) => s.lastSyncedAt);
@@ -39,7 +39,7 @@ export default function SyncIndicator({ listId, hideWhenLocal = false }: SyncInd
     storageRecoveryError,
   });
 
-  if (hideWhenLocal && label === LOCAL_ONLY_LABEL) return null;
+  if (onlyProblems && [LOCAL_ONLY_LABEL, CONNECTED_LABEL, SYNCING_LABEL].includes(label)) return null;
 
   // Don't show a "last synced" time when nothing has ever synced — nor when
   // the data cannot be read, where a fresh timestamp reads as reassurance.

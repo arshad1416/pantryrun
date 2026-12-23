@@ -29,6 +29,7 @@ import { friendlyError } from '../utils/friendlyError';
 import { BUILT_IN_CATEGORIES, STORE_PLAN_CATEGORY_ORDER } from '../types';
 import { useGroceryStore } from '../state/useGroceryStore';
 import { getListMeta, yjsSweepExpiredClaims } from '../sync/yjs-adapter';
+import { launchSettled } from '../navigation/launchGate';
 import type { RootStackParamList } from '../navigation/deepLinks';
 import AddItemSheet from './AddItemSheet';
 import AddBar, { ADD_BAR_TOTAL_HEIGHT } from '../components/AddBar';
@@ -125,11 +126,6 @@ export default function GroceryListScreen({ route, navigation }: Props) {
   const isFocused = useIsFocused();
   // Opened without a slide under the launch screen; going back slides as usual.
   const { atLaunch } = route.params;
-  useEffect(() => {
-    if (!atLaunch) return undefined;
-    const t = setTimeout(() => navigation.setParams({ atLaunch: undefined }), 1000);
-    return () => clearTimeout(t);
-  }, [atLaunch, navigation]);
 
   const activeTheme = useActiveTheme();
   const isDark = activeTheme === 'dark';
@@ -139,6 +135,19 @@ export default function GroceryListScreen({ route, navigation }: Props) {
   const items = useGroceryStore((s) => s.items);
   const isLoading = useGroceryStore((s) => s.isLoading);
   const error = useGroceryStore((s) => s.error);
+  const activeListId = useGroceryStore((s) => s.activeListId);
+
+  // Its items are on screen (or could not be read): lift the launch screen.
+  const opened = activeListId === listId || !!error;
+  useEffect(() => {
+    if (!atLaunch || !opened) return undefined;
+    const frame = requestAnimationFrame(launchSettled);
+    const t = setTimeout(() => navigation.setParams({ atLaunch: undefined }), 1000);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(t);
+    };
+  }, [atLaunch, opened, navigation]);
   const loadItems = useGroceryStore((s) => s.loadItems);
   const toggleChecked = useGroceryStore((s) => s.toggleChecked);
   const deleteItem = useGroceryStore((s) => s.deleteItem);
@@ -558,6 +567,8 @@ export default function GroceryListScreen({ route, navigation }: Props) {
     totals.sort((a, b) => b.coveredCount - a.coveredCount || a.total - b.total || a.storeId.localeCompare(b.storeId));
     return totals;
   }, [analysis, storeNameMap]);
+
+  const pricedStores = storeTotals.filter((st) => st.coveredCount > 0);
 
   // Store-plan sections
   const storePlanSections = useMemo(() => {
@@ -1304,7 +1315,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
             <ListProgress checked={cartCount} total={totalItems} />
             <View style={styles.headerFamily}>
               <MemberAvatars />
-              <SyncIndicator listId={listId} hideWhenLocal />
+              <SyncIndicator listId={listId} onlyProblems />
             </View>
           </View>
         )}
@@ -1323,14 +1334,11 @@ export default function GroceryListScreen({ route, navigation }: Props) {
             />
           )}
 
-          {/* Store card row — horizontal scroll (1 store free, multi-store comparison behind Plus) */}
-          {(storeTotals.length > 0 || availableStores.length > 0) && (() => {
-            const visibleStoreTotals = isPlus ? storeTotals : storeTotals.slice(0, 1);
-            const visibleAvailable = isPlus ? availableStores : availableStores.slice(0, 1);
-            const extraStoresCount = storeTotals.length > 0
-              ? Math.max(0, storeTotals.length - visibleStoreTotals.length)
-              : Math.max(0, availableStores.length - visibleAvailable.length);
-            const fullTotals = visibleStoreTotals.filter((st) => st.coveredCount > 0 && st.coveredCount === st.totalCount);
+          {/* Store card row: only stores that have a price for something on the list */}
+          {pricedStores.length > 0 && (() => {
+            const visibleStoreTotals = isPlus ? pricedStores : pricedStores.slice(0, 1);
+            const extraStoresCount = pricedStores.length - visibleStoreTotals.length;
+            const fullTotals = visibleStoreTotals.filter((st) => st.coveredCount === st.totalCount);
             const cheapestStoreId = visibleStoreTotals.length >= 2 && fullTotals.length > 0
               ? fullTotals.reduce((a, b) => (b.total < a.total ? b : a)).storeId
               : null;
@@ -1342,7 +1350,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
                   showsHorizontalScrollIndicator={false}
                   contentContainerStyle={styles.storeCardScroll}
                 >
-                  {storeTotals.length > 0 ? visibleStoreTotals.map((st) => (
+                  {visibleStoreTotals.map((st) => (
                     <StoreCard
                       key={st.storeId}
                       storeName={st.storeName}
@@ -1357,24 +1365,6 @@ export default function GroceryListScreen({ route, navigation }: Props) {
                           setSelectedStoreId(null);
                         } else {
                           setSelectedStoreId(st.storeId);
-                          setSelectedRouteNumStops(null);
-                        }
-                      }}
-                    />
-                  )) : visibleAvailable.map((s) => (
-                    <StoreCard
-                      key={s.storeId}
-                      storeName={s.storeName}
-                      storeId={s.storeId}
-                      total={0}
-                      coveredCount={0}
-                      totalCount={basketItems.length}
-                      isSelected={selectedStoreId === s.storeId}
-                      onPress={() => {
-                        if (selectedStoreId === s.storeId) {
-                          setSelectedStoreId(null);
-                        } else {
-                          setSelectedStoreId(s.storeId);
                           setSelectedRouteNumStops(null);
                         }
                       }}

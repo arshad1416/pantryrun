@@ -19,7 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { testRelayConnection, updateSettings } from '../config/settings';
 import { parsePairingCode } from '../setup/self-host';
-import { findInvite } from '../setup/invite-url';
+import { expandInvite, findInvite } from '../setup/invite-url';
 import type { ConnectionStatus, PairingCode, FamilyInviteToken } from '../types';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/deepLinks';
@@ -79,7 +79,7 @@ export default function PairingScreen({ navigation, route }: Props) {
 
         let payload: any;
         try {
-          payload = JSON.parse(tokenStr);
+          payload = JSON.parse(expandInvite(tokenStr));
         } catch {
           throw new Error("That invite link isn't valid. Ask for a new one.");
         }

@@ -16,6 +16,7 @@ import {
   ScrollView,
   StyleSheet,
   ActivityIndicator,
+  useWindowDimensions,
 } from 'react-native';
 import { Alert } from '../components/dialog/dialogStore';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -47,6 +48,8 @@ const AVATAR_COLORS = ['#3E7B4F', '#F97362', '#8B3FD9', '#2563EB', '#D97706'];
 
 export default function FamilyScreen({ navigation }: Props) {
   const activeTheme = useActiveTheme();
+  // As wide as the card allows: bigger squares scan from further away.
+  const qrSize = Math.min(useWindowDimensions().width - 100, 320);
   const isDark = activeTheme === 'dark';
   const theme = isDark ? themeColors.dark : themeColors.light;
 
@@ -291,7 +294,7 @@ export default function FamilyScreen({ navigation }: Props) {
             <InfoButton helpKey="familyQr" />
           </View>
           <View style={{ marginTop: 12, alignItems: 'center' }}>
-            <QRCode data={invite.qrData} size={220} testID="pairing-qr-code" />
+            <QRCode data={invite.qrData} size={qrSize} testID="pairing-qr-code" />
           </View>
           <TouchableOpacity
             style={outlineBtn}
