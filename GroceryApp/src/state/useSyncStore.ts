@@ -91,7 +91,7 @@ export function syncIndicatorStatus(s: {
   }
 
   if (s.storageRecoveryError) return { label: s.storageRecoveryError, color: '#f44336' };
-  if (s.recoveryPendingLists?.length && (!s.activeListId || s.recoveryPendingLists.includes(s.activeListId))) return { label: s.activeListId ? 'Saved on this device — sharing paused' : 'List recovery needed — sharing paused', color: '#f44336' };
+  if (s.recoveryPendingLists?.length && (!s.activeListId || s.recoveryPendingLists.includes(s.activeListId))) return { label: s.activeListId ? 'Saved on this phone. Sharing is paused.' : 'Some lists need recovery', color: '#f44336' };
 
   if (s.syncState === 'syncing') return { label: 'Syncing...', color: '#FF9800' };
   // In the error state, prefer the specific message set by whoever reported

@@ -125,6 +125,8 @@ export function formatVersionFooter(
   const primary = buildVersion
     ? `PantryRun v${appVersion} (${buildVersion})`
     : `PantryRun v${appVersion}`;
+  // The second line is for testers to read out; store builds don't need it.
+  if (info.channel === 'production') return { primary, detail: '' };
   if (!info.enabled) {
     return { primary, detail: 'OTA updates: off' };
   }

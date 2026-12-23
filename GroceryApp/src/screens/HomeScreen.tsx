@@ -1010,7 +1010,7 @@ export default function HomeScreen({ navigation }: Props) {
             <View style={styles.syncBar}>
               <View style={[styles.syncDot, { backgroundColor: syncDotColor }]} />
               <Text style={[styles.syncText, { color: theme.secondaryText }]}>
-                {syncStatus.label === 'List recovery needed — sharing paused' ? 'Some lists need recovery' : syncStatus.label}
+                {syncStatus.label}
               </Text>
             </View>
           )}
