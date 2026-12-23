@@ -231,3 +231,28 @@ describe('a state-vector handshake recovers an update evicted from the offline q
     expect(framesOut.map((f) => JSON.parse(f).type)).toEqual(['update']);
   });
 });
+
+describe('the family document', () => {
+  const FAMILY = '__family__';
+
+  it('is asked for on connect like a list, and other private documents are not', async () => {
+    const manager = new SyncManager();
+    manager.registerList(FAMILY);
+    getDoc('__lists_index__');
+    HubWebSocket.log = [];
+    HubWebSocket.accepting = true;
+    await manager.init(makeConfig('device-family'));
+    await settle();
+    const asked = HubWebSocket.log.filter((m) => m.type === 'sync_request').map((m) => m.listId);
+    expect(asked).toContain(FAMILY);
+    expect(asked).not.toContain('__lists_index__');
+
+    // A name written after registering reaches the relay.
+    HubWebSocket.log = [];
+    getDoc(FAMILY).getMap('members').set('device-family', { id: 'device-family', displayName: 'Sam' });
+    await settle();
+    expect(HubWebSocket.log.some((m) => m.type === 'update' && m.listId === FAMILY)).toBe(true);
+    manager.disconnect();
+    destroyDoc(FAMILY);
+  });
+});

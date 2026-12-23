@@ -15,10 +15,10 @@
 import type { PriceResult } from './types';
 import {
   analyzeBasket,
-  comparePlans,
   compareSavings,
   describeEvidence,
   solvePlan,
+  worthExtraStops,
   type BasketItem,
   type BasketPlan,
   type Fulfillment,
@@ -174,8 +174,8 @@ export function computeTripPlan(
 
 /**
  * Pick the best-value route from stop proposals (1-stop, 2-stop, …) for
- * auto-sorting the shopping list. Uses `comparePlans` so higher item coverage
- * always beats lower partial-basket totals, then lowest cost, then fewest stops.
+ * auto-sorting the shopping list, by the same rule as `suggestPlan`: higher item
+ * coverage wins, then a saving worth the extra stops.
  */
 export function selectBestAutoRoute<T extends { numStops: number; plan: BasketPlan }>(
   proposals: readonly T[],
@@ -183,7 +183,7 @@ export function selectBestAutoRoute<T extends { numStops: number; plan: BasketPl
   if (!proposals || proposals.length === 0) return null;
   let best = proposals[0];
   for (let i = 1; i < proposals.length; i++) {
-    if (comparePlans(proposals[i].plan, best.plan) < 0) {
+    if (worthExtraStops(proposals[i].plan, best.plan)) {
       best = proposals[i];
     }
   }

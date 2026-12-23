@@ -1,482 +1,161 @@
 /**
- * TripPlanSheet — bottom sheet showing the optimized trip plan.
- *
- * Displays:
- *  - Per-stop sections: store name, items with line totals and where each
- *    price came from, subtotal
- *  - Each line's evidence, amount bought and arithmetic ("2 × $2.99 · 680 g")
- *  - "Held" section for sale-only items with no qualifying sale
- *  - "Not in this total" section for items without a usable offer, with why
- *  - Total row that says whether the plan is complete, and whether it is a
- *    verified result or an estimate; merchandise savings vs. the best
- *    single-store trip only when that trip prices exactly the same lines
+ * TripPlanSheet — every price behind the plan: each stop's items with what
+ * is bought and where the price came from, then anything left out and why,
+ * then a total that says whether it is verified or an estimate.
  */
 
-import React, { useRef } from 'react';
-import {
-  View,
-  Text,
-  Modal,
-  TouchableOpacity,
-  ScrollView,
-  StyleSheet,
-  PanResponder,
-  Animated,
-  Dimensions,
-} from 'react-native';
-import { useActiveTheme } from '../state/useThemeStore';
+import React from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useActiveTheme } from '../state/useThemeStore';
 import type { TripPlan, TripPlanItem } from '../pricing/trip-plan';
 import { describeReason } from '../pricing/basket';
+import { usefulBreakdown } from '../pricing/quantity';
 import { navigateToStore } from '../utils/storeNavigation';
 import { StoreLogo } from '../pricing/store-branding';
-
-interface TripPlanSheetProps {
-  visible: boolean;
-  plan: TripPlan | null;
-  onClose: () => void;
-}
-
 import { themeColors } from './groceryTheme';
 import { fonts } from './typography';
 
-export default function TripPlanSheet({
-  visible,
-  plan,
-  onClose,
-}: TripPlanSheetProps) {
-  const activeTheme = useActiveTheme();
-  const theme = themeColors[activeTheme];
+interface TripPlanSheetProps {
+  visible: boolean;
+  plan: TripPlan;
+  onClose: () => void;
+}
+
+function quantityLabel(item: TripPlanItem): string {
+  if (item.quantity === null) return '';
+  return item.quantity !== 1 || item.unit ? ` · ${item.quantity}${item.unit ? ` ${item.unit}` : ''}` : '';
+}
+
+export default function TripPlanSheet({ visible, plan, onClose }: TripPlanSheetProps) {
+  const theme = themeColors[useActiveTheme()];
   const insets = useSafeAreaInsets();
 
-  const { height: SCREEN_H } = Dimensions.get('window');
-  const COLLAPSED = SCREEN_H * 0.4;
-  const EXPANDED  = SCREEN_H * 0.95;
-  const sheetHeight = useRef(new Animated.Value(COLLAPSED)).current;
-  const committedHeight = useRef(COLLAPSED);
-  const panResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 5,
-      onPanResponderMove: (_, g) => {
-        const newH = committedHeight.current - g.dy;
-        const clamped = Math.max(COLLAPSED, Math.min(EXPANDED, newH));
-        sheetHeight.setValue(clamped);
-      },
-      onPanResponderRelease: (_, g) => {
-        const target = (committedHeight.current - g.dy) > (COLLAPSED + (EXPANDED - COLLAPSED) * 0.35)
-          ? EXPANDED : COLLAPSED;
-        committedHeight.current = target;
-        Animated.spring(sheetHeight, {
-          toValue: target,
-          useNativeDriver: false,
-          tension: 60, friction: 11,
-        }).start();
-      },
-    }),
-  ).current;
-
-  if (!plan) return null;
-  const qtyLabel = (item: TripPlanItem) =>
-    item.quantity === null ? ' · qty ?' : item.quantity !== 1 || item.unit ? ` ×${item.quantity}${item.unit ? ` ${item.unit}` : ''}` : '';
-  const totalLabel =
-    plan.fulfillment === 'complete' ? (plan.claim === 'verified' ? 'Total' : 'Estimated Total')
-      : plan.fulfillment === 'complete_with_holds'
-        ? `${plan.claim === 'verified' ? 'Total' : 'Estimated Total'} (${plan.costedCount} of ${plan.totalCount}; ${plan.held.length} held)`
-        : `Partial Total (${plan.costedCount} of ${plan.totalCount} items)`;
   const claimNote =
     plan.claim === 'verified'
-      ? 'Cheapest plan for at most this many stores, from verified prices.'
+      ? 'The lowest total for this many stops, from checked prices.'
       : plan.claim === 'estimate'
-        ? 'Estimate — some prices are unverified (crowd-reported, last-known, or branch, channel or stock unknown).'
-        : 'Not a complete basket, so it is not a cheapest-basket result.';
+        ? 'An estimate: some prices are a few days old, or came from other shoppers.'
+        : 'Some items have no price yet, so this is only part of your list.';
+
+  const leftOut = (title: string, rows: TripPlanItem[]) =>
+    rows.length > 0 ? (
+      <View style={[styles.card, styles.cardPad, { backgroundColor: theme.cardBg }]}>
+        <Text style={[styles.leftOutTitle, { color: theme.title }]}>{title}</Text>
+        {rows.map((item) => (
+          <View key={item.itemId} style={styles.leftOutRow}>
+            <Text style={[styles.itemName, { color: theme.text }]}>{item.itemName}{quantityLabel(item)}</Text>
+            {item.reasons?.length ? (
+              <Text style={[styles.detail, { color: theme.secondaryText }]}>{item.reasons.map(describeReason).join(', ')}</Text>
+            ) : null}
+          </View>
+        ))}
+      </View>
+    ) : null;
 
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      transparent
-      onRequestClose={onClose}
-    >
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={[styles.overlay, { backgroundColor: theme.overlay }]}>
-        <Animated.View style={[styles.sheet, { backgroundColor: theme.cardBg, height: sheetHeight }]}>
-          {/* Drag handle */}
-          <View style={styles.handleContainer} {...panResponder.panHandlers}>
-            <View style={[styles.handleBar, { backgroundColor: theme.secondaryText }]} />
-          </View>
-          {/* Header */}
-          <View style={[styles.header, { borderBottomColor: theme.border }]}>
-            <View style={styles.headerLeft}>
-              <Text style={[styles.headerTitle, { color: theme.text }]}>
-                🗺️ Trip Plan
-              </Text>
-              <Text style={[styles.headerSubtitle, { color: theme.secondaryText }]}>
-                {plan.numStops} {plan.numStops === 1 ? 'stop' : 'stops'}
-              </Text>
-            </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <Text style={[styles.closeText, { color: theme.secondaryText }]}>
-                ✕
-              </Text>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
+        <View style={[styles.sheet, { backgroundColor: theme.bg }]}>
+          <View style={styles.header}>
+            <Text style={[styles.title, { color: theme.title }]} accessibilityRole="header">Every price</Text>
+            <TouchableOpacity onPress={onClose} style={styles.close} accessibilityRole="button" accessibilityLabel="Close prices">
+              <Ionicons name="close" size={26} color={theme.title} />
             </TouchableOpacity>
           </View>
 
-          <ScrollView
-            style={styles.body}
-            contentContainerStyle={styles.bodyContent}
-            showsVerticalScrollIndicator={false}
-          >
-            {/* Stops */}
-            {plan.stops.map((stop, idx) => (
-              <View
-                key={stop.storeId}
-                style={[
-                  styles.stopCard,
-                  {
-                    backgroundColor: theme.stopBg,
-                    borderColor: theme.border,
-                  },
-                ]}
-              >
-                <View style={styles.stopHeader}>
-                  <Text style={[styles.stopLabel, { color: theme.primary }]}>
-                    Stop {idx + 1}
-                  </Text>
-                  <TouchableOpacity onPress={() => navigateToStore(stop.storeName)} style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-                    <StoreLogo storeId={stop.storeId} size={24} />
-                    <Text style={[styles.stopStore, { color: theme.primary, marginLeft: 6 }]}>
-                      {stop.storeName}
-                    </Text>
-                    <Text style={{ fontFamily: fonts.regular, fontSize: 14, marginLeft: 4, color: theme.primary }}>📍</Text>
+          <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
+            {plan.stops.map((stop) => (
+              <View key={stop.storeId} style={[styles.card, { backgroundColor: theme.cardBg }]}>
+                <View style={[styles.stopHeader, { backgroundColor: theme.sectionBg }]}>
+                  <StoreLogo storeId={stop.storeId} size={24} />
+                  <Text style={[styles.stopName, { color: theme.title }]} numberOfLines={2}>{stop.storeName}</Text>
+                  <TouchableOpacity
+                    style={styles.directions}
+                    onPress={() => navigateToStore(stop.storeName)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Directions to ${stop.storeName}`}
+                  >
+                    <Ionicons name="navigate-outline" size={18} color={theme.title} />
+                    <Text style={[styles.directionsText, { color: theme.title }]}>Directions</Text>
                   </TouchableOpacity>
                 </View>
-
-                {stop.items.map((item, itemIdx) => (
-                  <View
-                    key={item.itemId}
-                    style={[
-                      styles.itemRow,
-                      itemIdx < stop.items.length - 1 && {
-                        borderBottomColor: theme.divider,
-                        borderBottomWidth: StyleSheet.hairlineWidth,
-                      },
-                    ]}
-                  >
-                    <View style={styles.itemCell}>
-                      <Text style={[styles.itemName, { color: theme.text }]} numberOfLines={1}>
-                        {item.itemName}
-                        {qtyLabel(item)}
-                      </Text>
-                      <Text style={[styles.itemEvidence, { color: theme.secondaryText }]} numberOfLines={2}>
-                        {[
-                          item.evidence,
-                          item.breakdown,
-                          item.purchased ? `buys ${item.purchased}` : null,
-                          item.verified ? null : 'unverified',
-                        ].filter(Boolean).join(' · ')}
+                {stop.items.map((item) => (
+                  <View key={item.itemId} style={[styles.itemRow, { borderBottomColor: theme.divider }]}>
+                    <View style={styles.flex}>
+                      <Text style={[styles.itemName, { color: theme.text }]}>{item.itemName}{quantityLabel(item)}</Text>
+                      <Text style={[styles.detail, { color: theme.secondaryText }]}>
+                        {[usefulBreakdown(item.breakdown), item.purchased ? `You get ${item.purchased}` : null, item.evidence]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </Text>
                     </View>
-                    <Text style={[styles.itemPrice, { color: theme.text }]}>
-                      ${(item.lineTotal ?? 0).toFixed(2)}
-                    </Text>
+                    <Text style={[styles.price, { color: theme.text }]}>${(item.lineTotal ?? 0).toFixed(2)}</Text>
                   </View>
                 ))}
-
-                <View
-                  style={[
-                    styles.subtotalRow,
-                    { borderTopColor: theme.divider, backgroundColor: theme.subtotalBg },
-                  ]}
-                >
-                  <Text style={[styles.subtotalLabel, { color: theme.secondaryText }]}>
-                    Subtotal
-                  </Text>
-                  <Text style={[styles.subtotalValue, { color: theme.text }]}>
-                    ${stop.subtotal.toFixed(2)}
-                  </Text>
+                <View style={styles.sumRow}>
+                  <Text style={[styles.itemName, styles.flex, { color: theme.secondaryText }]}>Subtotal</Text>
+                  <Text style={[styles.price, { color: theme.text }]}>${stop.subtotal.toFixed(2)}</Text>
                 </View>
               </View>
             ))}
 
-            {/* Held: sale only, no qualifying sale */}
-            {plan.held.length > 0 && (
-              <View
-                style={[
-                  styles.unassignedCard,
-                  { backgroundColor: theme.stopBg, borderColor: theme.border },
-                ]}
-              >
-                <Text style={[styles.unassignedTitle, { color: theme.text }]}>
-                  ⏸ Held — sale only, no qualifying sale
-                </Text>
-                {plan.held.map((item) => (
-                  <Text key={item.itemId} style={[styles.unassignedItem, { color: theme.secondaryText }]}>
-                    • {item.itemName}{qtyLabel(item)}
-                    {item.reasons?.length ? ` — ${item.reasons.map(describeReason).join(', ')}` : ''}
-                  </Text>
-                ))}
-              </View>
-            )}
+            {leftOut('Waiting for a sale', plan.held)}
+            {leftOut('No price yet', plan.unassigned)}
 
-            {/* Unassigned */}
-            {plan.unassigned.length > 0 && (
-              <View
-                style={[
-                  styles.unassignedCard,
-                  {
-                    backgroundColor: theme.unassignedBg,
-                    borderColor: theme.unassignedBorder,
-                  },
-                ]}
-              >
-                <Text style={[styles.unassignedTitle, { color: theme.unassignedText }]}>
-                  ⚠️ Not in this total — no usable price
-                </Text>
-                {plan.unassigned.map((item) => (
-                  <Text
-                    key={item.itemId}
-                    style={[styles.unassignedItem, { color: theme.unassignedText }]}
-                  >
-                    • {item.itemName}{qtyLabel(item)}
-                    {item.reasons?.length ? ` — ${item.reasons.map(describeReason).join(', ')}` : ''}
-                  </Text>
-                ))}
-              </View>
-            )}
-
-            {/* Totals */}
-            <View style={[styles.totalCard, { borderColor: theme.border }]}>
+            <View style={[styles.card, styles.cardPad, { backgroundColor: theme.cardBg }]}>
               <View style={styles.totalRow}>
-                <Text style={[styles.totalLabel, { color: theme.secondaryText }]}>
-                  {totalLabel}
+                <Text style={[styles.leftOutTitle, styles.flex, { color: theme.title }]}>
+                  {plan.claim === 'verified' ? 'Total' : 'Estimated total'}
                 </Text>
-                <Text style={[styles.totalValue, { color: theme.text }]}>
-                  ${plan.totalCost.toFixed(2)}
-                </Text>
+                <Text style={[styles.total, { color: theme.title }]}>${plan.totalCost.toFixed(2)}</Text>
               </View>
-              <Text style={[styles.savingsLabel, { color: theme.secondaryText, marginTop: 6 }]}>
-                {claimNote}
-              </Text>
-              {plan.savings === null && plan.numStops > 1 && (
-                <Text style={[styles.savingsLabel, { color: theme.secondaryText, marginTop: 6 }]}>
-                  Savings unavailable — no single store prices the same items.
+              <Text style={[styles.detail, { color: theme.secondaryText }]}>{claimNote}</Text>
+              {plan.numStops > 1 ? (
+                <Text style={[styles.detail, { color: theme.secondaryText }]}>
+                  {plan.savings === null
+                    ? "No single store has all of these, so there's no one-store total to compare."
+                    : `$${plan.savings.toFixed(2)} less than the best single store, before gas.`}
                 </Text>
-              )}
-              {plan.savings !== null && plan.numStops > 1 && (
-                <View
-                  style={[styles.savingsRow, { backgroundColor: theme.savingsBg }]}
-                >
-                  <Text style={[styles.savingsLabel, { color: theme.savingsText }]}>
-                    💰 vs best single store (groceries only, travel not included)
-                  </Text>
-                  <Text style={[styles.savingsValue, { color: theme.savingsText }]}>
-                    ${plan.savings.toFixed(2)}
-                  </Text>
-                </View>
-              )}
+              ) : null}
             </View>
           </ScrollView>
-
-          {/* Footer */}
-          <TouchableOpacity
-            style={[styles.doneBtn, { backgroundColor: theme.primary, marginBottom: 16 + insets.bottom }]}
-            onPress={onClose}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.doneText}>Done</Text>
-          </TouchableOpacity>
-        </Animated.View>
+        </View>
       </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    overflow: 'hidden',
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-  },
-  headerLeft: {
-    flex: 1,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontFamily: fonts.bold,
-  },
-  headerSubtitle: {
-    fontFamily: fonts.regular,
-    fontSize: 13,
-    marginTop: 2,
-  },
-  closeBtn: {
-    padding: 8,
-  },
-  closeText: {
-    fontSize: 18,
-    fontFamily: fonts.semibold,
-  },
-  body: {
-    flex: 1,
-  },
-  bodyContent: {
-    padding: 16,
-    paddingBottom: 8,
-  },
-  stopCard: {
-    borderRadius: 12,
-    borderWidth: 1,
-    marginBottom: 12,
-    overflow: 'hidden',
-  },
-  stopHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingTop: 12,
-    paddingBottom: 8,
-    gap: 8,
-  },
-  stopLabel: {
-    fontSize: 11,
-    fontFamily: fonts.extrabold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  stopStore: {
-    fontSize: 15,
-    fontFamily: fonts.semibold,
-    flex: 1,
-  },
+  overlay: { flex: 1, justifyContent: 'flex-end' },
+  sheet: { height: '88%', borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden' },
+  flex: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingLeft: 22, paddingRight: 10, paddingTop: 12, paddingBottom: 6 },
+  title: { flex: 1, fontFamily: fonts.extrabold, fontSize: 28, lineHeight: 36 },
+  close: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  content: { paddingHorizontal: 16, gap: 12 },
+  card: { borderRadius: 22, overflow: 'hidden' },
+  cardPad: { padding: 16 },
+  stopHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 16, paddingRight: 8, minHeight: 52 },
+  stopName: { flex: 1, fontFamily: fonts.bold, fontSize: 18, lineHeight: 23 },
+  directions: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 48, paddingHorizontal: 8 },
+  directionsText: { fontFamily: fonts.bold, fontSize: 15 },
   itemRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-  },
-  itemCell: {
-    flex: 1,
-    marginRight: 12,
-  },
-  itemName: {
-    fontFamily: fonts.regular,
-    fontSize: 13,
-  },
-  itemEvidence: {
-    fontFamily: fonts.regular,
-    fontSize: 11,
-    marginTop: 1,
-  },
-  itemPrice: {
-    fontSize: 13,
-    fontFamily: fonts.semibold,
-    fontVariant: ['tabular-nums'],
-  },
-  subtotalRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  subtotalLabel: {
-    fontSize: 12,
-    fontFamily: fonts.semibold,
-  },
-  subtotalValue: {
-    fontSize: 14,
-    fontFamily: fonts.bold,
-    fontVariant: ['tabular-nums'],
-  },
-  unassignedCard: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 14,
-    marginBottom: 12,
-  },
-  unassignedTitle: {
-    fontSize: 13,
-    fontFamily: fonts.bold,
-    marginBottom: 6,
-  },
-  unassignedItem: {
-    fontFamily: fonts.regular,
-    fontSize: 12,
-    lineHeight: 18,
-  },
-  totalCard: {
-    borderTopWidth: 1,
-    paddingTop: 12,
-    marginTop: 4,
-  },
-  totalRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  totalLabel: {
-    fontSize: 14,
-    fontFamily: fonts.semibold,
-  },
-  totalValue: {
-    fontSize: 20,
-    fontFamily: fonts.extrabold,
-    fontVariant: ['tabular-nums'],
-  },
-  savingsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-  },
-  savingsLabel: {
-    fontSize: 14,
-    fontFamily: fonts.semibold,
-  },
-  savingsValue: {
-    fontSize: 16,
-    fontFamily: fonts.extrabold,
-    fontVariant: ['tabular-nums'],
-  },
-  doneBtn: {
+    gap: 12,
     marginHorizontal: 16,
-    marginBottom: 24,
-    marginTop: 8,
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  doneText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontFamily: fonts.bold,
-  },
-  handleContainer: {
-    alignItems: 'center',
     paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  handleBar: {
-    width: 40,
-    height: 5,
-    borderRadius: 2.5,
-    opacity: 0.35,
-  },
+  itemName: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 21 },
+  detail: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 19, marginTop: 2 },
+  price: { fontFamily: fonts.bold, fontSize: 16, fontVariant: ['tabular-nums'] },
+  sumRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12 },
+  leftOutTitle: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 24 },
+  leftOutRow: { marginTop: 8 },
+  totalRow: { flexDirection: 'row', alignItems: 'center' },
+  total: { fontFamily: fonts.extrabold, fontSize: 26, lineHeight: 32, fontVariant: ['tabular-nums'] },
 });

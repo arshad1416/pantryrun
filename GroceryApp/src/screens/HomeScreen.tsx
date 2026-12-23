@@ -22,20 +22,23 @@ import {
 import { Alert } from '../components/dialog/dialogStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useIsFocused } from '@react-navigation/native';
 import { useListStore } from '../state/useListStore';
 import { useFamilyStore } from '../state/useFamilyStore';
 import { syncManager } from '../sync/sync-manager';
-import { useSyncStore, syncIndicatorStatus } from '../state/useSyncStore';
+import { CONNECTED_LABEL, LOCAL_ONLY_LABEL, useSyncStore, syncIndicatorStatus } from '../state/useSyncStore';
 import { type GroceryList, BUILT_IN_CATEGORIES } from '../types';
 import type { RootStackParamList } from '../navigation/deepLinks';
-import { useShareInvite } from '../hooks/useShareInvite';
-import { useThemeStore, useActiveTheme } from '../state/useThemeStore';
-import SwipeableListCard from '../components/SwipeableListCard';
+import { useListBackup } from '../hooks/useListBackup';
+import { useFamilyInvite } from '../hooks/useFamilyInvite';
+import { useActiveTheme } from '../state/useThemeStore';
+import SwipeableListCard, { type ListPreview } from '../components/SwipeableListCard';
 import ContextMenu, { type MenuAnchor } from '../components/ContextMenu';
 import DeleteConfirmationModal from '../components/DeleteConfirmationModal';
 import UndoToast from '../components/UndoToast';
-import GlassCard from '../components/GlassCard';
+import NoticeCard from '../components/NoticeCard';
 import SearchBar from '../components/SearchBar';
+import { launchSettled } from '../navigation/launchGate';
 import { pickShopList } from '../navigation/pickShopList';
 import {
   isRecoveryPromptDeferred,
@@ -49,10 +52,11 @@ import { formatItemMatches, searchLists } from '../utils/searchLists';
 import { themeColors } from '../components/groceryTheme';
 import { Ionicons } from '@expo/vector-icons';
 import { useGroceryStore } from '../state/useGroceryStore';
+import { Chip, PageButton, PageInput, PageText } from '../components/PageKit';
 import BarcodeScannerScreen from '../components/BarcodeScannerScreen';
 import { lookupProduct, submitNewProduct } from '../services/productLookup';
 import { fetchDealsForFSA, type FlippDealRow } from '../services/dealMatcher';
-import { getSettings, isFamilyKeyBackupEnabled } from '../config/settings';
+import { getSettings, isFamilyKeyBackupEnabled, updateSettings } from '../config/settings';
 import { ensureBarcodeLookupConsent } from '../services/barcodeConsent';
 import { createSubmitGate } from '../utils/itemEditDraft';
 import { isTursoReady } from '../services/tursoClient';
@@ -66,12 +70,15 @@ let launchListOpened = false;
 export default function HomeScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
 
-  const themeMode = useThemeStore((s) => s.themeMode);
   const activeTheme = useActiveTheme();
   const isDark = activeTheme === 'dark';
   const theme = isDark ? themeColors.dark : themeColors.light;
 
   const lists = useListStore((s) => s.lists);
+  // The cards count items as they draw, so draw again on return from a list
+  // and whenever an item changes while Home is showing.
+  const isFocused = useIsFocused();
+  useGroceryStore((s) => (isFocused ? s.items : null));
   const isLoading = useListStore((s) => s.isLoading);
   const loadLists = useListStore((s) => s.loadLists);
   const createList = useListStore((s) => s.createList);
@@ -113,7 +120,6 @@ export default function HomeScreen({ navigation }: Props) {
     anchor?: MenuAnchor;
   }>({ visible: false, list: null });
 
-  const { shareInvite } = useShareInvite();
 
   // Scanning & lookup states
   const [scanResult, setScanResult] = useState<{ barcode: string; product?: any } | null>(null);
@@ -192,7 +198,9 @@ export default function HomeScreen({ navigation }: Props) {
     if (!loaded || loadError || launchListOpened) return;
     launchListOpened = true;
     const list = pickShopList(lists);
-    if (list && navigation.isFocused()) navigation.navigate('GroceryList', { listId: list.id });
+    // The list itself lifts the launch screen; otherwise this one is ready.
+    if (list && navigation.isFocused()) navigation.navigate('GroceryList', { listId: list.id, atLaunch: true });
+    else launchSettled();
   }, [loaded, loadError, lists, navigation]);
 
   // First-run recovery backup prompt. Shown until the user explicitly taps
@@ -266,6 +274,24 @@ export default function HomeScreen({ navigation }: Props) {
     };
   }, [navigation]);
 
+  // Lists that exist only on this phone: offer a backup once there is
+  // something to lose, unless the person already chose to keep them here.
+  const backup = useListBackup();
+  const [backupDeclined, setBackupDeclined] = useState(() => {
+    try {
+      return getSettings().listBackupDeclined === true;
+    } catch {
+      return true;
+    }
+  });
+  const listsOnServer = backup.status?.lists === 'on';
+  const showBackupPrompt =
+    backup.status?.lists === 'off' && !backupDeclined && Object.values(lists).some((l) => !l.isDeleted);
+  const dismissBackupPrompt = useCallback(() => {
+    setBackupDeclined(true);
+    updateSettings({ listBackupDeclined: true }).catch(() => {});
+  }, []);
+
   const handleListPress = useCallback(
     (list: GroceryList) => {
       navigation.navigate('GroceryList', { listId: list.id });
@@ -320,10 +346,10 @@ export default function HomeScreen({ navigation }: Props) {
     setNameModal({ mode: 'rename', listId: list.id, value: list.name });
   }, []);
 
-  const handleNameModalSubmit = useCallback(async () => {
+  const handleNameModalSubmit = useCallback(async (typed?: string) => {
     if (!nameModal || !nameSubmitGate.current.begin()) return;
     setNameSaving(true);
-    const name = nameModal.value.trim() || 'My Grocery List';
+    const name = (typed ?? nameModal.value).trim() || 'My Grocery List';
     try {
       if (nameModal.mode === 'create') {
         const firstMember = Object.values(members).find((m) => m.isActive);
@@ -400,28 +426,11 @@ export default function HomeScreen({ navigation }: Props) {
   // family-wide, not per-list). Generate a real, joinable invite — the same
   // payload the pairing/QR flow produces — instead of a bare list blob that
   // the join flow can't consume.
-  const shareFamilyInvite = useCallback(async () => {
-    try {
-      const { createFamilyInviteLink, inviteTokenToUrl } = await import('../identity/invite-link');
-      const { token, selfEnrollFailed } = await createFamilyInviteLink();
-      if (selfEnrollFailed) {
-        Alert.alert(
-          'Heads up',
-          "The invite link is ready, but this device couldn't reach the relay to enroll itself — your own edits may not sync until you retry with the relay online.",
-        );
-      }
-      await shareInvite(inviteTokenToUrl(token));
-    } catch (err) {
-      Alert.alert(
-        'Cannot Create Invite',
-        err instanceof Error ? err.message : 'Failed to create invite link.',
-      );
-    }
-  }, [shareInvite]);
-
-  const handleContextMenuShare = useCallback(() => {
-    shareFamilyInvite();
-  }, [shareFamilyInvite]);
+  const { generateInvite, shareInviteLink } = useFamilyInvite();
+  const handleContextMenuShare = useCallback(async () => {
+    const token = await generateInvite({ quiet: true });
+    if (token) await shareInviteLink(token);
+  }, [generateInvite, shareInviteLink]);
 
   const loadFlyerDeals = useCallback(async () => {
     setDealsLoading(true);
@@ -442,7 +451,7 @@ export default function HomeScreen({ navigation }: Props) {
       const fetched = await fetchDealsForFSA(fsa);
       setDeals(fetched);
     } catch (err) {
-      setDealsError(err instanceof Error ? err.message : 'Failed to load deals');
+      setDealsError("Couldn't load deals");
     } finally {
       setDealsLoading(false);
     }
@@ -470,7 +479,7 @@ export default function HomeScreen({ navigation }: Props) {
         setShowNewProductForm(true);
       }
     } catch (err) {
-      Alert.alert('Scan Error', err instanceof Error ? err.message : 'Failed to look up barcode');
+      Alert.alert("Couldn't look up that barcode", 'Try again, or type the item instead.');
       setScanMode(false);
     } finally {
       setLookupLoading(false);
@@ -540,7 +549,7 @@ export default function HomeScreen({ navigation }: Props) {
       setScanResult(null);
       setScanMode(false);
     } catch (err) {
-      Alert.alert('Error', err instanceof Error ? err.message : 'Failed to add item');
+      Alert.alert("Couldn't add it", err instanceof Error ? err.message : 'Please try again.');
     }
   }, [scanResult, newProductName, newProductCategory, newProductQty, newProductUnit, lists, activeMemberId]);
 
@@ -577,7 +586,7 @@ export default function HomeScreen({ navigation }: Props) {
       setPendingDealToAdd(null);
       setShowListSelector(false);
     } catch (err) {
-      Alert.alert('Error', err instanceof Error ? err.message : 'Failed to add deal');
+      Alert.alert("Couldn't add it", err instanceof Error ? err.message : 'Please try again.');
     }
   }, [pendingDealToAdd, lists, activeMemberId]);
 
@@ -657,11 +666,26 @@ export default function HomeScreen({ navigation }: Props) {
         ? theme.primary
         : syncStatus.color;
 
+  // Read fresh each render, like search: items change on other screens.
+  const previewOf = (listId: string): ListPreview => {
+    try {
+      const items = extractItems(listId).filter((i) => !i.isDeleted);
+      const toGet = items.filter((i) => !i.isChecked);
+      return {
+        toGet: toGet.length,
+        inCart: items.length - toGet.length,
+        names: [...new Set(toGet.map((i) => i.name))].slice(0, 5),
+      };
+    } catch {
+      return { toGet: 0, inCart: 0, names: [] };
+    }
+  };
+
   const renderListsView = () => {
     if (!loaded || isLoading) {
       return (
         <View style={styles.loadingRow}>
-          <ActivityIndicator size="small" color={theme.primary} />
+          <ActivityIndicator size="small" color={theme.link} />
           <Text style={[styles.loadingText, { color: theme.secondaryText }]}>Loading lists...</Text>
         </View>
       );
@@ -670,8 +694,8 @@ export default function HomeScreen({ navigation }: Props) {
     if (loadError) {
       return (
         <View style={styles.emptyContainer}>
-          <Ionicons name="alert-circle-outline" size={48} color="#EF4444" />
-          <Text style={[styles.emptyTitle, { color: '#EF4444', marginTop: 12 }]}>Something went wrong</Text>
+          <Ionicons name="alert-circle-outline" size={48} color={theme.danger} />
+          <Text style={[styles.emptyTitle, { color: theme.danger, marginTop: 12 }]}>Something went wrong</Text>
           <Text style={[styles.emptySubtitle, { color: theme.secondaryText }]}>
             {loadError}
           </Text>
@@ -712,6 +736,7 @@ export default function HomeScreen({ navigation }: Props) {
           <View key={list.id}>
             <SwipeableListCard
               list={list}
+              items={previewOf(list.id)}
               onPress={() => handleListPress(list)}
               onDelete={() => handleDeleteInitiated(list)}
               onMenuPress={(anchor) => setContextMenu({ visible: true, list, anchor })}
@@ -737,8 +762,8 @@ export default function HomeScreen({ navigation }: Props) {
           onPress={handleCreateList}
           activeOpacity={0.7}
         >
-          <Ionicons name="add-circle-outline" size={24} color={theme.primary} />
-          <Text style={[styles.createListText, { color: theme.primary }]}>New List</Text>
+          <Ionicons name="add-circle-outline" size={24} color={theme.link} />
+          <Text style={[styles.createListText, { color: theme.link }]}>New list</Text>
         </TouchableOpacity>
       </ScrollView>
     );
@@ -751,10 +776,10 @@ export default function HomeScreen({ navigation }: Props) {
     const renderDealsHeader = () => (
       <View style={styles.dealsHeaderContainer}>
         <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 20 }}>
-          <Text style={[styles.title, { color: theme.text }]}>Local Deals</Text>
+          <Text style={[styles.title, { color: theme.text }]}>Deals near you</Text>
           {fsa && (
             <Text style={{ fontFamily: fonts.regular, fontSize: 13, color: theme.secondaryText, marginTop: 2 }}>
-              Weekly flyer offers near you (FSA: <Text style={{ color: theme.primary, fontFamily: fonts.bold }}>{fsa}</Text>)
+              This week's flyers near {fsa}
             </Text>
           )}
         </View>
@@ -766,7 +791,7 @@ export default function HomeScreen({ navigation }: Props) {
               style={[styles.dealsSearchInput, { color: theme.text }]}
               value={dealsSearchQuery}
               onChangeText={setDealsSearchQuery}
-              placeholder="Search flyer deals..."
+              placeholder="Search deals"
               placeholderTextColor={theme.secondaryText}
             />
             {dealsSearchQuery.length > 0 && (
@@ -826,8 +851,8 @@ export default function HomeScreen({ navigation }: Props) {
         <View style={{ flex: 1 }}>
           {renderDealsHeader()}
           <View style={styles.loadingRow}>
-            <ActivityIndicator size="small" color={theme.primary} />
-            <Text style={[styles.loadingText, { color: theme.secondaryText }]}>Fetching flyer deals...</Text>
+            <ActivityIndicator size="small" color={theme.link} />
+            <Text style={[styles.loadingText, { color: theme.secondaryText }]}>Getting this week's flyers…</Text>
           </View>
         </View>
       );
@@ -840,12 +865,12 @@ export default function HomeScreen({ navigation }: Props) {
           <View style={styles.emptyContainer}>
             <Ionicons name="pricetag-outline" size={48} color={theme.secondaryText} />
             <Text style={[styles.emptyTitle, { color: theme.text, marginTop: 12 }]}>
-              Flyers Unconfigured
+              See deals near you
             </Text>
             <Text style={[styles.emptySubtitle, { color: theme.secondaryText, textAlign: 'center', marginBottom: 20 }]}>
               {!fsa
-                ? 'Please configure your FSA (postal code prefix) in settings to see local grocery flyers.'
-                : 'Set up your relay in Settings to see this week\'s flyer deals.'}
+                ? 'Add the first 3 characters of your postal code in Settings to see this week\'s flyers.'
+                : 'Turn on syncing in Settings to see this week\'s flyers.'}
             </Text>
             <TouchableOpacity
               style={[styles.createBtn, { backgroundColor: theme.primary }]}
@@ -863,8 +888,8 @@ export default function HomeScreen({ navigation }: Props) {
         <View style={{ flex: 1 }}>
           {renderDealsHeader()}
           <View style={styles.emptyContainer}>
-            <Ionicons name="alert-circle-outline" size={48} color="#EF4444" />
-            <Text style={[styles.emptyTitle, { color: '#EF4444', marginTop: 12 }]}>Failed to load deals</Text>
+            <Ionicons name="alert-circle-outline" size={48} color={theme.danger} />
+            <Text style={[styles.emptyTitle, { color: theme.danger, marginTop: 12 }]}>Couldn't load deals</Text>
             <Text style={[styles.emptySubtitle, { color: theme.secondaryText }]}>{dealsError}</Text>
             <TouchableOpacity style={[styles.createBtn, { backgroundColor: theme.primary }]} onPress={loadFlyerDeals}>
               <Text style={styles.createBtnText}>Retry</Text>
@@ -892,14 +917,14 @@ export default function HomeScreen({ navigation }: Props) {
               )}
               <View style={styles.dealInfo}>
                 <View style={styles.dealMerchantBadgeContainer}>
-                  <Text style={[styles.dealMerchantBadge, { backgroundColor: theme.primary + '1a', color: theme.primary }]}>
+                  <Text style={[styles.dealMerchantBadge, { backgroundColor: theme.primary + '1a', color: theme.link }]}>
                     {item.merchant}
                   </Text>
                 </View>
                 <Text style={[styles.dealName, { color: theme.text }]} numberOfLines={2}>
                   {item.name}
                 </Text>
-                <Text style={[styles.dealPrice, { color: theme.accent }]}>
+                <Text style={[styles.dealPrice, { color: theme.sale }]}>
                   {item.price}
                 </Text>
                 <Text style={{ fontFamily: fonts.regular, fontSize: 10, color: theme.secondaryText, marginTop: 4 }}>
@@ -943,8 +968,8 @@ export default function HomeScreen({ navigation }: Props) {
           {lookupLoading && (
             <View style={StyleSheet.absoluteFill}>
               <View style={[styles.loadingOverlay, { backgroundColor: 'rgba(0,0,0,0.7)' }]}>
-                <ActivityIndicator size="large" color={theme.primary} />
-                <Text style={{ color: '#fff', marginTop: 12, fontFamily: fonts.regular, fontSize: 16 }}>Looking up barcode...</Text>
+                <ActivityIndicator size="large" color={theme.link} />
+                <Text style={{ color: '#fff', marginTop: 12, fontFamily: fonts.regular, fontSize: 16 }}>Looking it up</Text>
               </View>
             </View>
           )}
@@ -962,6 +987,7 @@ export default function HomeScreen({ navigation }: Props) {
       {!scanMode && activeTab === 'lists' && (
         <>
           <ScreenHeader
+            logo
             title="Your lists"
             actions={[
               {
@@ -976,24 +1002,24 @@ export default function HomeScreen({ navigation }: Props) {
             ]}
           />
 
-          {/* Sync indicator — tappable when not set up, to reach Pairing */}
-          {syncStatus.label === 'Local only' ? (
+          {/* Sync indicator — tappable when not set up, to reach Family */}
+          {syncStatus.label === LOCAL_ONLY_LABEL ? (
             <TouchableOpacity
               style={styles.syncBar}
-              onPress={() => navigation.navigate('Pairing')}
+              onPress={() => navigation.navigate('Family')}
               accessibilityRole="button"
-              accessibilityLabel="Local only. Tap to set up family sharing."
+              accessibilityLabel="Only on this phone. Share or back up your lists."
             >
-              <View style={[styles.syncDot, { backgroundColor: syncDotColor }]} />
+              <Ionicons name="phone-portrait-outline" size={14} color={theme.secondaryText} />
               <Text style={[styles.syncText, { color: theme.secondaryText }]}>
-                Local only — tap to set up sharing
+                Only on this phone · <Text style={{ color: theme.link }}>Share or back up</Text>
               </Text>
             </TouchableOpacity>
-          ) : (
+          ) : syncStatus.label === CONNECTED_LABEL ? null : (
             <View style={styles.syncBar}>
               <View style={[styles.syncDot, { backgroundColor: syncDotColor }]} />
               <Text style={[styles.syncText, { color: theme.secondaryText }]}>
-                {syncStatus.label === 'List recovery needed — sharing paused' ? 'Some lists need recovery' : syncStatus.label}
+                {syncStatus.label}
               </Text>
             </View>
           )}
@@ -1002,7 +1028,7 @@ export default function HomeScreen({ navigation }: Props) {
             <View key={`recovery-${list.id}`} style={[styles.recoveryBanner, {backgroundColor: isDark ? 'rgba(255, 152, 0, 0.12)' : '#FFF8E1'}]}>
               <View style={styles.recoveryBannerTextWrap}>
                 <Text style={[styles.recoveryBannerTitle, {color: theme.text}]}>{list.name}</Text>
-                <Text style={[styles.syncText, {color: theme.secondaryText}]}>Saved on this device — sharing paused</Text>
+                <Text style={[styles.syncText, {color: theme.secondaryText}]}>Saved on this phone. Sharing is paused.</Text>
                 <TouchableOpacity onPress={() => handleSharedRecoveryCopy(list)} disabled={!!copyingListId}
                   accessibilityRole="button" accessibilityLabel={`Create a new shared recovery copy of ${list.name}`}>
                   <Text style={[styles.recoveryBannerTitle, {color: '#C05621', marginTop: 8}]}>
@@ -1013,31 +1039,29 @@ export default function HomeScreen({ navigation }: Props) {
             </View>
           ))}
 
-          {/* First-run recovery backup prompt — persists until explicitly
-              acknowledged on RecoveryScreen; back/dismiss brings it back. */}
-          {showRecoveryPrompt && (
-            <TouchableOpacity
-              style={[
-                styles.recoveryBanner,
-                { backgroundColor: isDark ? 'rgba(255, 152, 0, 0.12)' : '#FFF8E1' },
-              ]}
+          {showBackupPrompt ? (
+            <NoticeCard
+              icon="cloud-upload-outline"
+              title="Your lists are only on this phone"
+              body="Back them up and a lost phone won't mean lost lists."
+              action={backup.busy ? 'One moment…' : 'Back up my lists'}
+              onPress={() => { if (!backup.busy) void backup.turnOn(() => navigation.navigate('Recovery', { mode: 'show' })); }}
+              onDismiss={dismissBackupPrompt}
+            />
+          ) : showRecoveryPrompt && listsOnServer ? (
+            // Persists until acknowledged on RecoveryScreen; back brings it back.
+            <NoticeCard
+              icon="key-outline"
+              title="Save your recovery words"
+              body={
+                backup.status?.account
+                  ? `Your ${backup.status.account} can bring your lists back. Keep these 12 words in case it can't.`
+                  : 'Your lists are backed up and locked. These 12 words are the only way to open them on a new phone.'
+              }
+              action="See my words"
               onPress={() => navigation.navigate('Recovery', { mode: 'show' })}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              accessibilityLabel="Back up your recovery phrase. Without it, losing this phone means losing your lists."
-            >
-              <Text style={styles.recoveryBannerIcon}>🔐</Text>
-              <View style={styles.recoveryBannerTextWrap}>
-                <Text style={[styles.recoveryBannerTitle, { color: theme.text }]}>
-                  Back up your recovery phrase
-                </Text>
-                <Text style={[styles.recoveryBannerSubtitle, { color: theme.secondaryText }]}>
-                  Your lists are encrypted. Without the phrase, losing this
-                  phone means losing them — tap to view and save it.
-                </Text>
-              </View>
-            </TouchableOpacity>
-          )}
+            />
+          ) : null}
 
           {/* Search — opened from the header icon */}
           {(searchOpen || searchQuery.length > 0) && (
@@ -1124,7 +1148,7 @@ export default function HomeScreen({ navigation }: Props) {
                   placeholderTextColor={theme.secondaryText}
                   autoFocus
                   returnKeyType="done"
-                  onSubmitEditing={handleNameModalSubmit}
+                  onSubmitEditing={(e) => void handleNameModalSubmit(e.nativeEvent.text)}
                   maxLength={60}
                   accessibilityLabel="List name"
                 />
@@ -1141,7 +1165,7 @@ export default function HomeScreen({ navigation }: Props) {
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.nameModalBtn, styles.nameModalBtnPrimary, { backgroundColor: theme.primary }]}
-                    onPress={handleNameModalSubmit}
+                    onPress={() => void handleNameModalSubmit()}
                     disabled={nameSaving}
                     accessibilityRole="button"
                     accessibilityLabel={nameModal?.mode === 'rename' ? 'Save name' : 'Create list'}
@@ -1203,7 +1227,7 @@ export default function HomeScreen({ navigation }: Props) {
                         style={[styles.listSelectOption, { borderBottomColor: theme.border }]}
                         onPress={() => handleListSelect(list.id)}
                       >
-                        <Ionicons name="list" size={20} color={theme.primary} style={{ marginRight: 10 }} />
+                        <Ionicons name="list" size={20} color={theme.link} style={{ marginRight: 10 }} />
                         <Text style={{ fontSize: 16, color: theme.text, fontFamily: fonts.semibold }}>
                           {list.name}
                         </Text>
@@ -1249,106 +1273,43 @@ export default function HomeScreen({ navigation }: Props) {
           <View style={styles.modalOverlay}>
             <TouchableWithoutFeedback>
               <View style={[styles.newProductDialog, { backgroundColor: theme.cardBg }]}>
-                <Text style={[styles.newProductTitle, { color: theme.text }]}>
-                  Product Not Found
-                </Text>
-                <Text style={{ fontFamily: fonts.regular, fontSize: 12, color: theme.secondaryText, textAlign: 'center', marginBottom: 16, paddingHorizontal: 20 }}>
-                  Barcode {scanResult?.barcode} is not in our system. Enter details manually to add and contribute it:
-                </Text>
-
-                <View style={{ gap: 12, paddingHorizontal: 20, marginBottom: 20 }}>
-                  <View>
-                    <Text style={{ fontSize: 12, fontFamily: fonts.semibold, color: theme.secondaryText, marginBottom: 4 }}>
-                      Item Name *
-                    </Text>
-                    <TextInput
-                      style={[styles.modalInput, { backgroundColor: theme.inputBg, color: theme.text }]}
-                      value={newProductName}
-                      onChangeText={setNewProductName}
-                      placeholder="e.g. Organic Skim Milk"
-                      placeholderTextColor={theme.secondaryText}
+                <Text style={[styles.newProductTitle, { color: theme.title }]}>What is it?</Text>
+                <PageText>
+                  That barcode isn’t in the product list yet. Name it and the next scan will know it, for everyone.
+                </PageText>
+                <PageInput
+                  value={newProductName}
+                  onChangeText={setNewProductName}
+                  placeholder="Oat milk"
+                  autoCapitalize="sentences"
+                  accessibilityLabel="Product name"
+                  autoFocus
+                />
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={styles.newProductAisles}
+                  contentContainerStyle={{ gap: 8 }}
+                >
+                  {BUILT_IN_CATEGORIES.map((cat) => (
+                    <Chip
+                      key={cat}
+                      label={cat.charAt(0).toUpperCase() + cat.slice(1)}
+                      active={newProductCategory === cat}
+                      onPress={() => setNewProductCategory(cat)}
                     />
-                  </View>
-
-                  <View style={{ flexDirection: 'row', gap: 10 }}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 12, fontFamily: fonts.semibold, color: theme.secondaryText, marginBottom: 4 }}>
-                        Qty
-                      </Text>
-                      <TextInput
-                        style={[styles.modalInput, { backgroundColor: theme.inputBg, color: theme.text, textAlign: 'center' }]}
-                        value={String(newProductQty)}
-                        onChangeText={(v) => setNewProductQty(parseInt(v.replace(/\D/g, '')) || 1)}
-                        keyboardType="number-pad"
-                      />
-                    </View>
-                    <View style={{ flex: 2 }}>
-                      <Text style={{ fontSize: 12, fontFamily: fonts.semibold, color: theme.secondaryText, marginBottom: 4 }}>
-                        Unit
-                      </Text>
-                      <TextInput
-                        style={[styles.modalInput, { backgroundColor: theme.inputBg, color: theme.text }]}
-                        value={newProductUnit}
-                        onChangeText={setNewProductUnit}
-                        placeholder="pcs"
-                        placeholderTextColor={theme.secondaryText}
-                      />
-                    </View>
-                  </View>
-
-                  <View>
-                    <Text style={{ fontSize: 12, fontFamily: fonts.semibold, color: theme.secondaryText, marginBottom: 4 }}>
-                      Category
-                    </Text>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 2 }}>
-                      {BUILT_IN_CATEGORIES.map((cat) => {
-                        const active = newProductCategory === cat;
-                        return (
-                          <TouchableOpacity
-                            key={cat}
-                            onPress={() => setNewProductCategory(cat)}
-                            style={[
-                              styles.categoryChip,
-                              {
-                                backgroundColor: active ? theme.primary : theme.inputBg,
-                              },
-                            ]}
-                          >
-                            <Text style={{ color: active ? '#fff' : theme.text, fontSize: 12, fontFamily: fontFor(active ? '600' : '400') }}>
-                              {cat}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </ScrollView>
-                  </View>
-                </View>
-
-                <View style={[styles.newProductButtonRow, { borderTopColor: theme.border }]}>
-                  <TouchableOpacity
-                    style={styles.newProductBtn}
-                    onPress={() => {
-                      setShowNewProductForm(false);
-                      setScanResult(null);
-                      setScanMode(false);
-                    }}
-                  >
-                    <Text style={{ color: theme.secondaryText, fontFamily: fonts.regular, fontSize: 16 }}>Cancel</Text>
-                  </TouchableOpacity>
-                  <View style={{ width: StyleSheet.hairlineWidth, backgroundColor: theme.border }} />
-                  <TouchableOpacity
-                    style={[styles.newProductBtn, { backgroundColor: theme.primary + '10' }]}
-                    onPress={() => {
-                      if (!newProductName.trim()) {
-                        Alert.alert('Required', 'Please enter a product name');
-                        return;
-                      }
-                      setShowListSelector(true);
-                    }}
-                  >
-                    <Text style={{ color: theme.primary, fontSize: 16, fontFamily: fonts.semibold }}>Next</Text>
-                  </TouchableOpacity>
-                </View>
+                  ))}
+                </ScrollView>
+                <PageButton label="Choose a list" onPress={() => setShowListSelector(true)} disabled={!newProductName.trim()} />
+                <PageButton
+                  label="Cancel"
+                  kind="link"
+                  onPress={() => {
+                    setShowNewProductForm(false);
+                    setScanResult(null);
+                    setScanMode(false);
+                  }}
+                />
               </View>
             </TouchableWithoutFeedback>
           </View>
@@ -1382,12 +1343,12 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   syncDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   syncText: {
-    fontSize: 11,
+    fontSize: 14,
     fontFamily: fonts.semibold,
   },
   recoveryBanner: {
@@ -1401,10 +1362,6 @@ const styles = StyleSheet.create({
     borderColor: '#FF9800',
     gap: 10,
   },
-  recoveryBannerIcon: {
-    fontFamily: fonts.regular,
-    fontSize: 20,
-  },
   recoveryBannerTextWrap: {
     flex: 1,
   },
@@ -1412,11 +1369,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: fonts.bold,
     marginBottom: 2,
-  },
-  recoveryBannerSubtitle: {
-    fontFamily: fonts.regular,
-    fontSize: 12,
-    lineHeight: 16,
   },
   loadingRow: {
     flex: 1,
@@ -1473,8 +1425,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
+    borderRadius: 20,
+    borderWidth: 1.5,
     borderStyle: 'dashed',
     gap: 8,
   },
@@ -1630,45 +1582,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 10,
   },
-  newProductDialog: {
-    width: '85%',
-    borderRadius: 20,
-    paddingVertical: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-    elevation: 15,
-  },
-  newProductTitle: {
-    fontSize: 20,
-    fontFamily: fonts.bold,
-    textAlign: 'center',
-    marginBottom: 6,
-  },
-  modalInput: {
-    height: 44,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    fontFamily: fonts.regular,
-    fontSize: 15,
-  },
-  categoryChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 14,
-  },
-  newProductButtonRow: {
-    flexDirection: 'row',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    marginTop: 10,
-  },
-  newProductBtn: {
-    flex: 1,
-    paddingVertical: 14,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
+  newProductDialog: { width: '88%', borderRadius: 24, padding: 20 },
+  newProductTitle: { fontSize: 22, fontFamily: fonts.bold, marginBottom: 6 },
+  newProductAisles: { flexGrow: 0, marginBottom: 14 },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',

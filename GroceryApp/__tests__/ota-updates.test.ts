@@ -171,6 +171,8 @@ describe('otaUpdates', () => {
       primary: 'PantryRun v1.31.0 (31)',
       detail: 'OTA updates: off',
     });
+
+    expect(formatVersionFooter('1.31.0', '31', { ...info, channel: 'production' }).detail).toBe('');
   });
 
   it('surfaces updatePreviouslyFailed rollback reason during manual check', async () => {

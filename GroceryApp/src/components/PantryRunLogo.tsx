@@ -13,14 +13,37 @@ const GREEN = '#15803D';
 const DEEP_GREEN = '#14532D';
 const CORAL = '#F97362';
 
-export function BasketMark({ size = 32, slotColor = '#FAF3EA' }: { size?: number; slotColor?: string }) {
+export interface Spark {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+/** The three lines above the basket, on its 40 × 40 grid. */
+export const SPARKS: readonly Spark[] = [
+  { x1: 10.5, y1: 5, x2: 13.5, y2: 11 },
+  { x1: 20, y1: 2, x2: 20, y2: 9 },
+  { x1: 29.5, y1: 5, x2: 26.5, y2: 11 },
+];
+
+interface BasketMarkProps {
+  size?: number;
+  color?: string;
+  slotColor?: string;
+  sparks?: boolean;
+}
+
+export function BasketMark({ size = 32, color = GREEN, slotColor = '#FAF3EA', sparks = true }: BasketMarkProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 40 40">
-      <Line x1="20" y1="2" x2="20" y2="9" stroke={CORAL} strokeWidth="3" strokeLinecap="round" />
-      <Line x1="10.5" y1="5" x2="13.5" y2="11" stroke={CORAL} strokeWidth="3" strokeLinecap="round" />
-      <Line x1="29.5" y1="5" x2="26.5" y2="11" stroke={CORAL} strokeWidth="3" strokeLinecap="round" />
-      <Rect x="3" y="14" width="34" height="6" rx="3" fill={GREEN} />
-      <Path d="M6 20 H34 L31 34 Q30.5 37 27.5 37 H12.5 Q9.5 37 9 34 Z" fill={GREEN} />
+      {sparks
+        ? SPARKS.map((spark) => (
+            <Line key={spark.x1} {...spark} stroke={CORAL} strokeWidth="3" strokeLinecap="round" />
+          ))
+        : null}
+      <Rect x="3" y="14" width="34" height="6" rx="3" fill={color} />
+      <Path d="M6 20 H34 L31 34 Q30.5 37 27.5 37 H12.5 Q9.5 37 9 34 Z" fill={color} />
       <Rect x="12.5" y="23" width="3.5" height="10" rx="1.75" fill={slotColor} />
       <Rect x="18.25" y="23" width="3.5" height="10" rx="1.75" fill={slotColor} />
       <Rect x="24" y="23" width="3.5" height="10" rx="1.75" fill={slotColor} />

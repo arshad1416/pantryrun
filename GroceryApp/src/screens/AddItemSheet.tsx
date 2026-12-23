@@ -1,1157 +1,532 @@
 /**
- * AddItemSheet — quick-add bottom sheet for grocery items.
+ * AddItemSheet — add things to a list, quickly.
  *
- * Provides:
- *  - Quick-add buttons for common items (categorized)
- *  - Custom item input (name + quantity + unit)
- *  - Voice input: on iOS uses Alert.prompt, on Android uses a text modal
- *  - Parsed voice text pre-fills the name/quantity/unit fields
+ * One box takes anything typed or dictated ("milk", "2 dozen eggs", "milk,
+ * bread and bananas"); Enter adds it and the sheet stays open for the next
+ * thing. Under it: suggestions while typing, or common items by aisle. The
+ * + adds an item as it's usually sold; tapping the item itself opens the
+ * detail step (size, brand, aisle). Barcodes and pasted lists start here too.
  */
 
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View,
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  ScrollView,
-  Modal,
-  StyleSheet,
-  ActivityIndicator,
-  Image,
-  KeyboardAvoidingView,
-  Platform,
+  View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Alert } from '../components/dialog/dialogStore';
-import { BUILT_IN_CATEGORIES } from '../types';
-import { findCatalogItem } from '../data/groceryCatalog';
-import { useGroceryStore } from '../state/useGroceryStore';
-import { useFamilyStore } from '../state/useFamilyStore';
-import { parseVoiceText } from '../voice/nlp';
-import type { ParsedItem } from '../voice/types';
-import { useActiveTheme } from '../state/useThemeStore';
-import BarcodeScannerScreen from '../components/BarcodeScannerScreen';
-import { lookupProduct, submitNewProduct } from '../services/productLookup';
-import { ensureBarcodeLookupConsent } from '../services/barcodeConsent';
-import type { ProductInfo, ScanResult } from '../types/product';
 import AddItemDetail from '../components/AddItemDetail';
-import { draftToItem, initialDraft, type AddItemDraft } from '../utils/addItemDetail';
-import { peekShelfPrices, type ShelfPriceRow } from '../pricing/live-prices';
+import BarcodeScannerScreen from '../components/BarcodeScannerScreen';
+import CategoryPill from '../components/CategoryPill';
+import ItemIcon from '../components/ItemIcon';
+import { themeColors } from '../components/groceryTheme';
+import { fonts } from '../components/typography';
 import { getSettings } from '../config/settings';
-
-// ─── Props ──────────────────────────────────────────────────────────────────
+import { findCatalogItem, type CatalogItem } from '../data/groceryCatalog';
+import { reportPressError, useTrackedPress } from '../diagnostics/useTrackedPress';
+import { useKeyboardLift } from '../hooks/useKeyboardLift';
+import { peekShelfPrices, type ShelfPriceRow } from '../pricing/live-prices';
+import { ensureBarcodeLookupConsent } from '../services/barcodeConsent';
+import { lookupProduct } from '../services/productLookup';
+import { addListItem } from '../state/addListItem';
+import { useGroceryStore } from '../state/useGroceryStore';
+import { useActiveTheme } from '../state/useThemeStore';
+import { BUILT_IN_CATEGORIES } from '../types';
+import type { ProductInfo } from '../types/product';
+import { aisleLabel, draftToItem, initialDraft, type AddItemDraft } from '../utils/addItemDetail';
+import { friendlyError } from '../utils/friendlyError';
+import { quantityLabel } from '../utils/quantityLabel';
+import { catalogLine, parseQuickAdd, suggestItems, type QuickLine } from '../utils/quickAdd';
 
 interface AddItemSheetProps {
   visible: boolean;
   listId: string;
   onClose: () => void;
-  onItemAdded?: () => void;
-  /** Open the Google Keep import sheet */
+  /** Open the sheet that adds a pasted list. */
   onImportList?: () => void;
-  /** Open straight into voice input when the sheet becomes visible (mic on the add bar) */
+  /** Opened from the mic: explain how to dictate. */
   startWithVoice?: boolean;
 }
 
-// ─── Common Quick-Add Items ──────────────────────────────────────────────────
-
-interface QuickItem {
-  name: string;
-  category: string;
-  unit: string;
-  quantity: number;
-}
-
-/**
- * Quick-add items per tab. Category, unit and quantity come from the grocery
- * catalog so they match how stores sell each item (milk in L, onions by the
- * 3 lb bag), which is also what lets them be priced.
- */
-const QUICK_ITEM_NAMES: Record<string, string[]> = {
-  produce: ['Apples', 'Bananas', 'Lettuce', 'Tomatoes', 'Carrots', 'Potatoes', 'Onions', 'Avocados'],
-  dairy: ['Milk', 'Eggs', 'Butter', 'Cheese', 'Yogurt', 'Cream'],
-  meat: ['Chicken Breast', 'Ground Beef', 'Bacon', 'Salmon', 'Ground Turkey'],
-  bakery: ['Bread', 'Bagels', 'Croissants', 'Tortillas'],
-  frozen: ['Frozen Pizza', 'Ice Cream', 'Frozen Vegetables', 'Frozen Fruit'],
-  pantry: ['Rice', 'Pasta', 'Olive Oil', 'Salt', 'Black Pepper', 'Flour', 'Sugar'],
-  beverages: ['Water', 'Orange Juice', 'Coffee', 'Tea'],
-  other: ['Toilet Paper', 'Paper Towels', 'Dish Soap', 'Trash Bags'],
-};
-
-const QUICK_ITEMS: Record<string, QuickItem[]> = Object.fromEntries(
-  Object.entries(QUICK_ITEM_NAMES).map(([tab, list]) => [
-    tab,
-    list.map((name): QuickItem => {
-      const entry = findCatalogItem(name);
-      return {
-        name,
-        category: entry?.category ?? tab,
-        unit: entry?.unit ?? 'pcs',
-        quantity: entry?.quantity ?? 1,
-      };
-    }),
+/** Common items per aisle, in the order people tend to reach for them. */
+const COMMON_ITEMS: Record<string, CatalogItem[]> = Object.fromEntries(
+  Object.entries({
+    produce: ['Bananas', 'Apples', 'Tomatoes', 'Onions', 'Potatoes', 'Lettuce', 'Carrots', 'Avocados'],
+    dairy: ['Milk', 'Eggs', 'Butter', 'Cheese', 'Yogurt', 'Cream'],
+    meat: ['Chicken Breast', 'Ground Beef', 'Bacon', 'Salmon', 'Ground Turkey'],
+    bakery: ['Bread', 'Bagels', 'Tortillas', 'Croissants'],
+    frozen: ['Frozen Vegetables', 'Frozen Pizza', 'Ice Cream', 'Frozen Fruit'],
+    pantry: ['Pasta', 'Rice', 'Olive Oil', 'Flour', 'Sugar', 'Salt', 'Black Pepper'],
+    beverages: ['Coffee', 'Orange Juice', 'Tea', 'Water'],
+    other: ['Toilet Paper', 'Paper Towels', 'Dish Soap', 'Trash Bags'],
+  }).map(([aisle, names]) => [
+    aisle,
+    names.map(findCatalogItem).filter((i): i is CatalogItem => i !== null),
   ]),
 );
 
-// ─── Category Tabs ──────────────────────────────────────────────────────────
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-const CATEGORY_TABS = [...BUILT_IN_CATEGORIES];
-
-import { themeColors } from '../components/groceryTheme';
-import { fonts, fontFor } from '../components/typography';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTrackedPress, reportPressError } from '../diagnostics/useTrackedPress';
-
-// ─── Main Component ─────────────────────────────────────────────────────────
+/** "Neilson 2% Milk 4 L" → 4 L. */
+function packFrom(product: ProductInfo): { quantity: number; unit: string } | undefined {
+  const m = product.quantityLabel?.match(/(\d+(?:\.\d+)?)\s*([a-zA-Z]+)/);
+  return m ? { quantity: parseFloat(m[1]), unit: m[2] } : undefined;
+}
 
 export default function AddItemSheet({
   visible,
   listId,
   onClose,
-  onItemAdded,
   onImportList,
   startWithVoice = false,
 }: AddItemSheetProps) {
-  // Store
-  const addItem = useGroceryStore((s) => s.addItem);
   const items = useGroceryStore((s) => s.items);
-  const activeMemberId = useFamilyStore((s) => s.activeMemberId);
-  const familyMembers = useFamilyStore((s) => s.members);
-
-  const activeTheme = useActiveTheme();
-  const theme = themeColors[activeTheme];
+  const deleteItem = useGroceryStore((s) => s.deleteItem);
+  const isDark = useActiveTheme() === 'dark';
+  const theme = isDark ? themeColors.dark : themeColors.light;
   const insets = useSafeAreaInsets();
+  const lift = useKeyboardLift();
+  const input = useRef<TextInput>(null);
 
-  // Local state
-  const [activeTab, setActiveTab] = useState('produce');
-  const [customName, setCustomName] = useState('');
-  const [customQty, setCustomQty] = useState('1');
-  const [customUnit, setCustomUnit] = useState('pcs');
-  /** Set once the person edits quantity or unit; catalog defaults stop applying. */
-  const [amountTouched, setAmountTouched] = useState(false);
+  const [text, setText] = useState('');
+  const [aisle, setAisle] = useState('produce');
   const [adding, setAdding] = useState(false);
-  /** The item being set up in the detail step (mockup s3), or null on the picker. */
+  /** The last thing added while the sheet is open, for the confirmation line. */
+  const [added, setAdded] = useState<{ ids: string[]; label: string } | null>(null);
+
+  // Detail step
   const [draft, setDraft] = useState<AddItemDraft | null>(null);
-  const [draftShelfRows, setDraftShelfRows] = useState<ShelfPriceRow[] | null>(null);
+  const [shelfRows, setShelfRows] = useState<ShelfPriceRow[] | null>(null);
+  const [scanned, setScanned] = useState<ProductInfo | null>(null);
 
-  // Barcode scanner state
-  const [scanMode, setScanMode] = useState(false);
-  const [scanning, setScanning] = useState(false);
-  const [scanResult, setScanResult] = useState<{ barcode: string; product?: ProductInfo } | null>(null);
-  const [scanError, setScanError] = useState<string | null>(null);
-  const [showNewProductForm, setShowNewProductForm] = useState(false);
-  const [newProductName, setNewProductName] = useState('');
-  const [pendingImageUrl, setPendingImageUrl] = useState<string | undefined>();
+  // Barcode
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [lookingUp, setLookingUp] = useState(false);
+  const [scanNote, setScanNote] = useState<string | null>(null);
 
-  // Voice input state
-  const [voiceModalVisible, setVoiceModalVisible] = useState(false);
-  const [voiceText, setVoiceText] = useState('');
-  const [voiceParsed, setVoiceParsed] = useState<ParsedItem | null>(null);
-  const [voiceProcessing, setVoiceProcessing] = useState(false);
-
-  // Reset form when sheet opens
-  const resetForm = useCallback(() => {
-    setCustomName('');
-    setCustomQty('1');
-    setCustomUnit('pcs');
-    setAmountTouched(false);
-    setDraft(null);
-    setDraftShelfRows(null);
-    setActiveTab('produce');
+  useEffect(() => {
+    if (visible) return;
+    setText('');
+    setAisle('produce');
     setAdding(false);
-    setVoiceText('');
-    setVoiceParsed(null);
-    setVoiceModalVisible(false);
-    setVoiceProcessing(false);
-    // Reset scanner state
-    setScanMode(false);
-    setScanning(false);
-    setScanResult(null);
-    setScanError(null);
-    setShowNewProductForm(false);
-    setNewProductName('');
-    setPendingImageUrl(undefined);
-  }, []);
+    setAdded(null);
+    setDraft(null);
+    setScanned(null);
+    setScannerOpen(false);
+    setLookingUp(false);
+    setScanNote(null);
+  }, [visible]);
 
-  const handleClose = useCallback(() => {
-    resetForm();
-    onClose();
-  }, [onClose, resetForm]);
+  // The rows below can fall a moment behind, so they never hold up the typing.
+  const shownText = useDeferredValue(text);
+  const lines = useMemo(() => parseQuickAdd(shownText), [shownText]);
+  const suggestions = useMemo(
+    () => suggestItems(shownText).filter((s) => !lines.some((l) => sameName(l.name, s.name))),
+    [shownText, lines],
+  );
+  const onList = useMemo(
+    () =>
+      new Set(
+        Object.values(items)
+          .filter((i) => i.listId === listId && !i.isDeleted && !i.isChecked)
+          .map((i) => i.name.trim().toLowerCase()),
+      ),
+    [items, listId],
+  );
 
-  // Add an item
-  const addItemInner = useCallback(
-    async (name: string, category: string, unit: string, quantity: number, imageUrl?: string, notes?: string) => {
+  const addInner = useCallback(
+    async (toAdd: (QuickLine & { imageUrl?: string })[]): Promise<boolean> => {
+      if (toAdd.length === 0) return false;
       setAdding(true);
+      const ids: string[] = [];
       try {
-        // Find familyId from first existing item or member
-        const listItems = Object.values(items).filter(
-          (i) => i.listId === listId,
-        );
-        const familyId =
-          listItems.length > 0
-            ? listItems[0].familyId
-            : Object.values(familyMembers).length > 0
-              ? Object.values(familyMembers)[0].familyId
-              : '';
-
-        const maxSort =
-          listItems.length > 0
-            ? Math.max(...listItems.map((i) => i.sortOrder))
-            : 0;
-
-        await addItem({
-          listId,
-          familyId,
-          name,
-          quantity,
-          unit,
-          category,
-          isChecked: false,
-          addedBy: activeMemberId ?? 'unknown',
-          imageUrl,
-          ...(notes ? { notes } : {}),
-          sortOrder: maxSort + 1,
-        });
-
-        // Learn brand preference when this item came from a branded barcode scan
-        if (scanResult?.product?.brand) {
-          import('../pricing/brand-preferences')
-            .then(({ learnBrandPreference }) =>
-              learnBrandPreference(name, scanResult.product?.brand, 3),
-            )
-            .catch(() => {});
-        }
-
-        resetForm();
-        onItemAdded?.();
+        for (const line of toAdd) ids.push((await addListItem(listId, line)).id);
+        return true;
       } catch (err) {
         // The error is shown below instead of rethrown, so record it here.
         reportPressError('list.addItem', err);
-        const message = err instanceof Error ? err.message : 'Failed to add item';
-        Alert.alert('Error', message);
+        Alert.alert('Could not add that', friendlyError(err));
+        return false;
       } finally {
+        if (ids.length > 0) {
+          setAdded({ ids, label: ids.length === 1 ? toAdd[0].name : `${ids.length} items` });
+        }
         setAdding(false);
       }
     },
-    [addItem, items, listId, activeMemberId, familyMembers, scanResult, resetForm, onItemAdded],
+    [listId],
   );
-  const handleAddItem = useTrackedPress('list.addItem', addItemInner);
+  const add = useTrackedPress('list.addItem', addInner);
 
-  // Open the detail step (size, qty, brand, aisle) for one item. Prices for
-  // the hint come only from rows already on the phone: opening the sheet
-  // never starts a network request.
+  // Enter passes what the keyboard has: fast typing can be a few letters ahead
+  // of the text on this side.
+  const addTyped = useCallback(async (typed: string = text) => {
+    const toAdd = parseQuickAdd(typed);
+    if (toAdd.length === 0 || adding) return;
+    setText('');
+    if (!(await add(toAdd))) setText(typed);
+  }, [add, adding, text]);
+
+  const addSuggestion = useCallback(
+    (item: CatalogItem) => {
+      // Finishes the word being typed; anything before the last comma stays.
+      setText((t) => t.replace(/[^,;\n]*$/, '').trimEnd());
+      void add([catalogLine(item)]);
+    },
+    [add],
+  );
+
+  const undoAdded = useCallback(() => {
+    if (!added) return;
+    setAdded(null);
+    Promise.all(added.ids.map((id) => deleteItem(id))).catch((err: Error) => {
+      Alert.alert('Something went wrong', friendlyError(err));
+    });
+  }, [added, deleteItem]);
+
+  // Prices for the detail step's hint come only from rows already on the
+  // phone: opening it never starts a network request.
   const openDetail = useCallback(
-    (name: string, given?: { quantity?: number; unit?: string; category?: string; brand?: string | null }) => {
+    (name: string, given?: Parameters<typeof initialDraft>[1]) => {
       setDraft(initialDraft(name, given));
-      let rows: ShelfPriceRow[] | null = null;
       try {
-        rows = peekShelfPrices(getSettings().flippFsa);
+        setShelfRows(peekShelfPrices(getSettings().flippFsa));
       } catch {
-        rows = null;
-      }
-      setDraftShelfRows(rows);
-    },
-    [],
-  );
-
-  const handleAddDraft = useCallback(() => {
-    if (!draft) return;
-    const line = draftToItem(draft);
-    void handleAddItem(line.name, line.category, line.unit, line.quantity, pendingImageUrl, line.notes);
-  }, [draft, handleAddItem, pendingImageUrl]);
-
-  // Handle custom item add
-  // Typing a known item fills in how it's sold (Milk → 4 L) until the
-  // person sets quantity or unit themselves.
-  const handleCustomNameChange = useCallback((text: string) => {
-    setCustomName(text);
-    if (amountTouched) return;
-    const entry = findCatalogItem(text);
-    setCustomQty(String(entry?.quantity ?? 1));
-    setCustomUnit(entry?.unit ?? 'pcs');
-  }, [amountTouched]);
-
-  // Handle custom item add. The aisle comes from the item itself, never from
-  // whichever quick-add tab happens to be open (a typed "Milk" used to land
-  // in Produce).
-  const handleAddCustom = useCallback(() => {
-    const name = customName.trim();
-    if (!name) return;
-    const parsedQty = parseFloat(customQty);
-    const qty = Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 1;
-    openDetail(name, { quantity: qty, unit: customUnit.trim() || 'pcs', brand: scanResult?.product?.brand ?? null });
-  }, [customName, customQty, customUnit, openDetail, scanResult]);
-
-  // ── Voice Input Handlers ───────────────────────────────────────────────
-
-  /**
-   * Process raw voice text through the NLP parser and pre-fill the form.
-   */
-  const processVoiceText = useCallback(
-    (rawText: string) => {
-      setVoiceProcessing(true);
-      try {
-        const parsed = parseVoiceText(rawText);
-        setVoiceParsed(parsed);
-
-        if (parsed.name) {
-          setCustomName(parsed.name);
-          setCustomQty(String(parsed.quantity));
-          setCustomUnit(parsed.unit);
-        }
-
-        setVoiceModalVisible(false);
-      } catch (err) {
-        Alert.alert(
-          'Could not parse',
-          'Please try typing the item name directly.',
-        );
-      } finally {
-        setVoiceProcessing(false);
+        setShelfRows(null);
       }
     },
     [],
   );
-
-  /**
-   * Open voice input — platform-appropriate method.
-   * On iOS: uses Alert.prompt (native dictation via keyboard).
-   * On Android: shows a text input modal for pasting voice text.
-   */
-  const openVoiceInput = useCallback(() => {
-    if (Platform.OS === 'ios') {
-      Alert.prompt(
-        'Voice Input',
-        'Tap the microphone on your keyboard and speak, or type what you want to add.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Parse',
-            onPress: (text?: string) => {
-              if (text && text.trim()) {
-                processVoiceText(text.trim());
-              }
-            },
-          },
-        ],
-        'plain-text',
-        '',
-        'default',
-      );
-    } else {
-      setVoiceText('');
-      setVoiceParsed(null);
-      setVoiceModalVisible(true);
-    }
-  }, [processVoiceText]);
-
-  // Mic on the add bar: open voice input once per opening of the sheet; the
-  // guard resets when the sheet closes so the next opening can start again.
-  const voiceStartedRef = useRef(false);
-  useEffect(() => {
-    if (!visible) {
-      voiceStartedRef.current = false;
-      return;
-    }
-    if (startWithVoice && !voiceStartedRef.current) {
-      voiceStartedRef.current = true;
-      openVoiceInput();
-    }
-  }, [visible, startWithVoice, openVoiceInput]);
-
-  /**
-   * Confirm voice-parsed item from Android modal.
-   */
-  const handleVoiceParse = useCallback(() => {
-    if (voiceText.trim()) {
-      processVoiceText(voiceText.trim());
-    }
-  }, [voiceText, processVoiceText]);
-
-  /**
-   * Dismiss voice modal.
-   */
-  const handleVoiceDismiss = useCallback(() => {
-    setVoiceModalVisible(false);
-    setVoiceText('');
-    setVoiceParsed(null);
+  const closeDetail = useCallback(() => {
+    setDraft(null);
+    setScanned(null);
   }, []);
 
-  // ── Barcode Scanner Handlers ─────────────────────────────────────────────
+  const addDraft = useCallback(async () => {
+    if (!draft) return;
+    const line = draftToItem(draft);
+    if (!(await add([{ ...line, imageUrl: scanned?.imageUrl }]))) return;
+    if (scanned?.brand) {
+      import('../pricing/brand-preferences')
+        .then(({ learnBrandPreference }) => learnBrandPreference(line.name, scanned.brand, 3))
+        .catch(() => {});
+    }
+    setText('');
+    closeDetail();
+  }, [add, closeDetail, draft, scanned]);
 
-  /**
-   * Called when barcode scanner detects a code.
-   */
-  const handleBarcodeScanned = useCallback(
-    async (barcode: string) => {
-      setScanMode(false);
-      setScanning(true);
-      setScanError(null);
-      setScanResult(null);
-
-      try {
-        const result: ScanResult = await lookupProduct(barcode);
-
-        if (result.status === 'found') {
-          // Pre-fill form with product details
-          setScanResult({ barcode, product: result.product });
-          setPendingImageUrl(result.product.imageUrl);
-          setCustomName(result.product.productName);
-          setCustomUnit(result.product.quantityLabel
-            ? (result.product.quantityLabel.match(/[a-zA-Z]+/)?.[0] ?? 'pcs')
-            : 'pcs'
-          );
-          setCustomQty(result.product.quantityLabel
-            ? (result.product.quantityLabel.match(/\d+/)?.[0] ?? '1')
-            : '1'
-          );
-          // Auto-detect category
-          if (result.product.category) {
-            const matched = BUILT_IN_CATEGORIES.find((c) =>
-              result.product!.category!.toLowerCase().includes(c.toLowerCase()),
-            );
-            if (matched) setActiveTab(matched);
-          }
-        } else {
-          // Not found anywhere — show new product form
-          setScanResult({ barcode });
-          setShowNewProductForm(true);
-          setNewProductName('');
-        }
-      } catch (err) {
-        setScanError(
-          err instanceof Error ? err.message : 'Scan failed',
-        );
-      } finally {
-        setScanning(false);
-      }
-    },
-    [],
-  );
-
-  /**
-   * Open barcode scanner UI. Barcode lookups send the scanned barcode to
-   * Open Food Facts, so the consent prompt (persisted as
-   * barcodeScanningEnabled) runs before the camera opens.
-   */
+  // Barcode lookups send the scanned number to Open Food Facts, so the
+  // consent prompt (kept as barcodeScanningEnabled) comes before the camera.
   const openScanner = useCallback(() => {
     void ensureBarcodeLookupConsent().then((granted) => {
       if (!granted) return;
-      setScanMode(true);
-      setScanResult(null);
-      setScanError(null);
-      setShowNewProductForm(false);
+      setScanNote(null);
+      setScannerOpen(true);
     });
   }, []);
 
-  /**
-   * Save manually entered name for a product not found by barcode lookup.
-   */
-  const handleSaveNewProduct = useCallback(async () => {
-    if (!scanResult?.barcode || !newProductName.trim()) return;
-    setAdding(true);
-    try {
-      const { isTursoReady } = await import('../services/tursoClient');
-      if (!isTursoReady()) {
-        // The community product DB (Turso) is gated off in v1 — no client
-        // credential path exists (see GOAL_PROMPT_NOTES.md). Keep the typed
-        // name locally so the item can still be added to the list.
-        setCustomName(newProductName.trim());
-        setShowNewProductForm(false);
-        return;
+  const handleScanned = useCallback(
+    async (barcode: string) => {
+      setScannerOpen(false);
+      setLookingUp(true);
+      try {
+        const result = await lookupProduct(barcode);
+        if (result.status === 'found') {
+          setScanned(result.product);
+          openDetail(result.product.productName, { ...packFrom(result.product), brand: result.product.brand });
+        } else {
+          setScanNote("That barcode isn't in the product list yet. Type the name instead.");
+          input.current?.focus();
+        }
+      } catch {
+        setScanNote("Couldn't look that up. Check your connection, or type the name instead.");
+      } finally {
+        setLookingUp(false);
       }
-      // Persist the new product to Turso so future scans find it
-      const cleaned = await submitNewProduct({
-        barcode: scanResult.barcode,
-        rawName: newProductName.trim(),
-      });
-      setCustomName(cleaned.productName);
-      setShowNewProductForm(false);
-      setScanResult({
-        barcode: scanResult.barcode,
-        product: {
-          barcode: cleaned.barcode,
-          productName: cleaned.productName,
-          brand: cleaned.brand ?? undefined,
-          category: cleaned.category ?? undefined,
-          imageUrl: cleaned.imageUrl ?? undefined,
-          quantityLabel: cleaned.quantityLabel ?? undefined,
-          source: 'turso',
-        },
-      });
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to save product';
-      Alert.alert('Error', message);
-    } finally {
-      setAdding(false);
-    }
-  }, [scanResult, newProductName]);
+    },
+    [openDetail],
+  );
+
+  const renderRow = (key: string, line: QuickLine, onAdd: () => void) => {
+    const already = onList.has(line.name.trim().toLowerCase());
+    const amount = quantityLabel(line.quantity, line.unit);
+    return (
+      <View key={key} style={[styles.row, { backgroundColor: theme.cardBg }]}>
+        <TouchableOpacity
+          style={styles.rowMain}
+          onPress={() => openDetail(line.name, line)}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={`${line.name}${amount ? `, ${amount}` : ''}`}
+          accessibilityHint="Choose the size, brand and aisle"
+        >
+          <ItemIcon name={line.name} tileColor={theme.inputBg} />
+          <View style={styles.rowText}>
+            <Text style={[styles.rowName, { color: theme.text }]} numberOfLines={1}>
+              {line.name}
+            </Text>
+            <Text style={[styles.rowMeta, { color: theme.secondaryText }]} numberOfLines={1}>
+              {[amount, already ? 'On your list' : aisleLabel(line.category)].filter(Boolean).join('  ·  ')}
+            </Text>
+          </View>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.rowAdd}
+          onPress={onAdd}
+          disabled={adding || already}
+          accessibilityRole="button"
+          accessibilityLabel={already ? `${line.name} is on your list` : `Add ${line.name}`}
+        >
+          <Ionicons
+            name={already ? 'checkmark-circle' : 'add-circle-outline'}
+            size={30}
+            color={theme.link}
+          />
+        </TouchableOpacity>
+      </View>
+    );
+  };
+
+  const typing = text.trim().length > 0;
+  const typedRows = lines.map((line, i) =>
+    renderRow(`typed-${i}`, line, () => (lines.length === 1 ? void addTyped() : void add([line]))),
+  );
+  // "Mil" isn't a grocery yet: show Milk first, then what was typed.
+  const halfTyped = lines.length === 1 && suggestions.length > 0 && !findCatalogItem(lines[0].name);
 
   return (
     <Modal
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={draft ? () => setDraft(null) : handleClose}
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={draft ? closeDetail : onClose}
     >
       <KeyboardAvoidingView
-        style={[styles.container, { backgroundColor: theme.bg }]}
+        style={[styles.container, { backgroundColor: theme.bg, paddingBottom: lift }]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         {draft ? (
           <AddItemDetail
             draft={draft}
             onChange={setDraft}
-            onAdd={handleAddDraft}
-            onClose={() => setDraft(null)}
+            onAdd={addDraft}
+            onClose={closeDetail}
             adding={adding}
-            isDark={activeTheme === 'dark'}
-            shelfRows={draftShelfRows}
-            imageUrl={pendingImageUrl}
+            isDark={isDark}
+            shelfRows={shelfRows}
+            imageUrl={scanned?.imageUrl}
           />
         ) : (
-        <>
-        {/* Header */}
-        <View style={[styles.header, { backgroundColor: theme.headerBg, borderBottomColor: theme.border }]}>
-          <Text style={[styles.title, { color: theme.text }]}>Add Item</Text>
-          <TouchableOpacity onPress={handleClose} disabled={adding}>
-            <Text style={[styles.closeText, { color: theme.primary }]}>Done</Text>
-          </TouchableOpacity>
-        </View>
+          <>
+            <View style={[styles.header, { paddingTop: (Platform.OS === 'ios' ? 0 : insets.top) + 12 }]}>
+              <Text style={[styles.title, { color: theme.title }]} accessibilityRole="header">
+                Add items
+              </Text>
+              <TouchableOpacity
+                style={styles.done}
+                onPress={onClose}
+                accessibilityRole="button"
+                accessibilityLabel="Done adding"
+              >
+                <Text style={[styles.doneText, { color: theme.link }]}>Done</Text>
+              </TouchableOpacity>
+            </View>
 
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-        >
-          {/* ── Custom Item Input ─────────────────────────────────────── */}
-          <View style={[styles.customSection, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-            <Text style={[styles.inputLabel, { color: theme.secondaryText }]}>ITEM NAME</Text>
-            <TextInput
-              style={[styles.customNameInput, { backgroundColor: theme.inputBg, color: theme.text, borderColor: theme.border }]}
-              value={customName}
-              onChangeText={handleCustomNameChange}
-              placeholder="Type item name..."
-              placeholderTextColor={activeTheme === 'dark' ? '#64748B' : '#94A3B8'}
-              autoCapitalize="sentences"
-              autoFocus
-              returnKeyType="done"
-              blurOnSubmit={false}
-              onSubmitEditing={handleAddCustom}
-            />
+            <View style={[styles.inputBar, { backgroundColor: theme.cardBg, borderColor: theme.primary }]}>
+              <TextInput
+                ref={input}
+                style={[styles.input, { color: theme.text }]}
+                value={text}
+                onChangeText={setText}
+                placeholder={startWithVoice ? 'Say or type what you need' : 'Milk, 2 dozen eggs…'}
+                placeholderTextColor={theme.secondaryText}
+                autoFocus
+                autoCapitalize="sentences"
+                returnKeyType="done"
+                submitBehavior="submit"
+                onSubmitEditing={(e) => void addTyped(e.nativeEvent.text)}
+                accessibilityLabel="What do you need?"
+              />
+              {typing && (
+                <TouchableOpacity
+                  style={[styles.addBtn, { backgroundColor: theme.primary }, lines.length === 0 && styles.dim]}
+                  onPress={() => void addTyped()}
+                  disabled={adding || lines.length === 0}
+                  accessibilityRole="button"
+                  accessibilityLabel={lines.length > 1 ? `Add ${lines.length} items` : 'Add'}
+                >
+                  <Text style={[styles.addBtnText, { color: theme.onPrimary }]}>
+                    {lines.length > 1 ? `Add ${lines.length}` : 'Add'}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
 
-            <View style={styles.metaInputRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.inputLabel, { color: theme.secondaryText }]}>QUANTITY</Text>
-                <View style={[styles.qtySelector, { backgroundColor: theme.inputBg, borderColor: theme.border }]}>
+            {/* One line of feedback at a time, always in the same place. */}
+            <View style={styles.status} accessibilityLiveRegion="polite">
+              {lookingUp ? (
+                <>
+                  <ActivityIndicator size="small" color={theme.link} />
+                  <Text style={[styles.statusText, { color: theme.secondaryText }]}>Looking up that barcode…</Text>
+                </>
+              ) : scanNote ? (
+                <Text style={[styles.statusText, { color: theme.secondaryText }]}>{scanNote}</Text>
+              ) : added ? (
+                <>
+                  <Ionicons name="checkmark-circle" size={18} color={theme.link} />
+                  <Text style={[styles.statusText, { color: theme.text }]} numberOfLines={1}>
+                    Added {added.label}
+                  </Text>
                   <TouchableOpacity
-                    style={styles.qtyBtn}
-                    onPress={() => {
-                      const currentVal = parseFloat(customQty) || 1;
-                      setAmountTouched(true);
-                      if (currentVal > 1) {
-                        setCustomQty(String(currentVal - 1));
-                      }
-                    }}
-                    activeOpacity={0.6}
+                    onPress={undoAdded}
+                    hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Undo adding ${added.label}`}
                   >
-                    <Text style={[styles.qtyBtnText, { color: theme.text }]}>-</Text>
+                    <Text style={[styles.undo, { color: theme.link }]}>Undo</Text>
                   </TouchableOpacity>
-                  <TextInput
-                    style={[styles.customQtyInputText, { color: theme.text }]}
-                    value={customQty}
-                    onChangeText={(v) => { setAmountTouched(true); setCustomQty(v); }}
-                    keyboardType="numeric"
-                    textAlign="center"
-                    returnKeyType="done"
-                    blurOnSubmit={false}
-                    onSubmitEditing={handleAddCustom}
-                  />
-                  <TouchableOpacity
-                    style={styles.qtyBtn}
-                    onPress={() => {
-                      const currentVal = parseFloat(customQty) || 1;
-                      setAmountTouched(true);
-                      setCustomQty(String(currentVal + 1));
-                    }}
-                    activeOpacity={0.6}
-                  >
-                    <Text style={[styles.qtyBtnText, { color: theme.text }]}>+</Text>
-                  </TouchableOpacity>
+                </>
+              ) : (
+                <Text style={[styles.statusText, { color: theme.secondaryText }]}>
+                  {startWithVoice
+                    ? 'Tap the microphone on your keyboard and say it, like “milk, eggs and bread”.'
+                    : 'Add several at once with commas.'}
+                </Text>
+              )}
+            </View>
+
+            <ScrollView
+              contentContainerStyle={{ paddingBottom: 24 + (lift > 0 ? 0 : insets.bottom) }}
+              keyboardShouldPersistTaps="handled"
+            >
+              {typing ? (
+                <View style={styles.rows}>
+                  {halfTyped ? null : typedRows}
+                  {suggestions.map((s) => renderRow(s.name, catalogLine(s), () => addSuggestion(s)))}
+                  {halfTyped ? typedRows : null}
                 </View>
-              </View>
-
-              <View style={{ width: 100 }}>
-                <Text style={[styles.inputLabel, { color: theme.secondaryText }]}>UNIT</Text>
-                <TextInput
-                  style={[styles.customUnitInput, { backgroundColor: theme.inputBg, color: theme.text, borderColor: theme.border }]}
-                  value={customUnit}
-                  onChangeText={(v) => { setAmountTouched(true); setCustomUnit(v); }}
-                  placeholder="Unit"
-                  placeholderTextColor={activeTheme === 'dark' ? '#64748B' : '#94A3B8'}
-                  autoCapitalize="none"
-                  returnKeyType="done"
-                  blurOnSubmit={false}
-                  onSubmitEditing={handleAddCustom}
-                />
-              </View>
-            </View>
-
-            <TouchableOpacity
-              style={[
-                styles.addBtn,
-                { backgroundColor: theme.primary },
-                (!customName.trim() || adding) && styles.addBtnDisabled,
-              ]}
-              onPress={handleAddCustom}
-              disabled={!customName.trim() || adding}
-            >
-              {adding ? (
-                <ActivityIndicator size="small" color="#fff" />
               ) : (
-                <Text style={[styles.addBtnText, { color: theme.btnText }]}>Next</Text>
+                <>
+                  <View style={styles.tools}>
+                    <TouchableOpacity
+                      style={[styles.tool, { backgroundColor: theme.chipBg }]}
+                      onPress={openScanner}
+                      accessibilityRole="button"
+                    >
+                      <Ionicons name="barcode-outline" size={20} color={theme.link} />
+                      <Text style={[styles.toolText, { color: theme.text }]}>Scan barcode</Text>
+                    </TouchableOpacity>
+                    {onImportList && (
+                      <TouchableOpacity
+                        style={[styles.tool, { backgroundColor: theme.chipBg }]}
+                        onPress={onImportList}
+                        accessibilityRole="button"
+                        accessibilityHint="Paste a list from Google Keep or a message"
+                      >
+                        <Ionicons name="clipboard-outline" size={20} color={theme.link} />
+                        <Text style={[styles.toolText, { color: theme.text }]}>Paste a list</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                    contentContainerStyle={styles.aisles}
+                  >
+                    {BUILT_IN_CATEGORIES.map((cat) => (
+                      <CategoryPill
+                        key={cat}
+                        label={aisleLabel(cat)}
+                        isActive={aisle === cat}
+                        onPress={() => setAisle(cat)}
+                      />
+                    ))}
+                  </ScrollView>
+                  <View style={styles.rows}>
+                    {(COMMON_ITEMS[aisle] ?? []).map((c) => renderRow(c.name, catalogLine(c), () => void add([catalogLine(c)])))}
+                  </View>
+                </>
               )}
-            </TouchableOpacity>
-          </View>
-
-          {/* ── Quick-Add Section ─────────────────────────────────────── */}
-          <Text style={[styles.sectionLabel, { color: theme.secondaryText }]}>Quick Add</Text>
-
-          {/* Category tabs */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.tabScroll}
-            contentContainerStyle={styles.tabContent}
-          >
-            {CATEGORY_TABS.map((cat) => (
-              <TouchableOpacity
-                key={cat}
-                style={[
-                  styles.tab,
-                  {
-                    backgroundColor: activeTab === cat ? theme.tabActiveBg : theme.tabInactiveBg,
-                    borderColor: activeTab === cat ? theme.tabActiveBg : theme.border,
-                  },
-                ]}
-                onPress={() => setActiveTab(cat)}
-              >
-                <Text
-                  style={[
-                    styles.tabText,
-                    {
-                      color: activeTab === cat ? theme.tabActiveText : theme.tabInactiveText,
-                      fontFamily: fontFor(activeTab === cat ? '600' : '500'),
-                    },
-                  ]}
-                >
-                  {cat.charAt(0).toUpperCase() + cat.slice(1)}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-
-          {/* Quick items grid */}
-          <View style={styles.quickGrid}>
-            {(QUICK_ITEMS[activeTab] ?? []).map((quick) => (
-              <TouchableOpacity
-                key={quick.name}
-                style={[
-                  styles.quickChip,
-                  {
-                    backgroundColor: theme.cardBg,
-                    borderColor: theme.border,
-                  },
-                ]}
-                onPress={() =>
-                  openDetail(quick.name, {
-                    quantity: quick.quantity,
-                    unit: quick.unit,
-                    category: quick.category,
-                  })
-                }
-                disabled={adding}
-              >
-                <Text style={[styles.quickName, { color: theme.text }]}>{quick.name}</Text>
-                <Text style={[styles.quickMeta, { color: theme.secondaryText }]}>
-                  {quick.quantity} {quick.unit}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          {/* ── Voice Input Section ───────────────────────────────────── */}
-          <View style={styles.voiceSection}>
-            <TouchableOpacity
-              style={[styles.voiceBtn, { backgroundColor: theme.voiceBtnBg }]}
-              onPress={openVoiceInput}
-              disabled={adding || voiceProcessing}
-              activeOpacity={0.7}
-            >
-              {voiceProcessing ? (
-                <ActivityIndicator size="small" color="#fff" />
-              ) : (
-                <Text style={styles.voiceBtnText}>🎤 Voice Input</Text>
-              )}
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.voiceBtn, { backgroundColor: theme.primary }]}
-              onPress={openScanner}
-              disabled={adding}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.voiceBtnText}>📷 Scan Barcode</Text>
-            </TouchableOpacity>
-          </View>
-          {onImportList && (
-            <TouchableOpacity
-              style={[styles.importBtn, { borderColor: theme.border, backgroundColor: theme.cardBg }]}
-              onPress={() => {
-                resetForm();
-                onImportList();
-              }}
-              disabled={adding}
-              activeOpacity={0.7}
-              accessibilityRole="button"
-            >
-              <Text style={[styles.importBtnText, { color: theme.text }]}>📋 Import from Google Keep</Text>
-            </TouchableOpacity>
-          )}
-
-          {/* Voice parse result indicator */}
-          {voiceParsed && (
-            <View style={[styles.voiceResult, { backgroundColor: theme.primary + '15' }]}>
-              <Text style={[styles.voiceResultText, { color: theme.primary }]}>
-                Voice Added: {voiceParsed.name} ({voiceParsed.quantity} {voiceParsed.unit})
-              </Text>
-            </View>
-          )}
-
-          {/* Barcode scan result */}
-          {scanning && (
-            <View style={[styles.voiceResult, { backgroundColor: theme.voiceBtnBg + '20' }]}>
-              <ActivityIndicator size="small" color={theme.voiceBtnBg} />
-              <Text style={[styles.voiceResultText, { color: theme.voiceBtnBg, marginTop: 6 }]}>
-                Looking up product...
-              </Text>
-            </View>
-          )}
-
-          {scanError && (
-            <View style={[styles.voiceResult, { backgroundColor: '#EF4444' + '15' }]}>
-              <Text style={[styles.voiceResultText, { color: '#EF4444' }]}>
-                {scanError}
-              </Text>
-            </View>
-          )}
-
-          {scanResult?.product && !showNewProductForm && (
-            <View style={[styles.voiceResult, { backgroundColor: theme.primary + '15', flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
-              {scanResult.product.imageUrl && (
-                <Image
-                  source={{ uri: scanResult.product.imageUrl }}
-                  style={{ width: 48, height: 48, borderRadius: 8 }}
-                  resizeMode="contain"
-                />
-              )}
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.voiceResultText, { color: theme.primary }]}>
-                  Scanned: {scanResult.product.productName}
-                  {scanResult.product.brand ? ` (${scanResult.product.brand})` : ''}
-                </Text>
-                <Text style={[styles.voiceResultText, { color: theme.secondaryText, fontFamily: fonts.regular, fontSize: 12, marginTop: 2 }]}>
-                  from {scanResult.product.source.replace(/_/g, ' ')}
-                </Text>
-              </View>
-            </View>
-          )}
-
-          {/* New product form — for items not found in any DB */}
-          {showNewProductForm && scanResult && (
-            <View style={[styles.customSection, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-              <Text style={[styles.inputLabel, { color: theme.secondaryText }]}>
-                PRODUCT NOT FOUND
-              </Text>
-              <Text style={[styles.voiceResultText, { color: theme.text, marginBottom: 10 }]}>
-                Barcode: {scanResult.barcode}
-              </Text>
-              <Text style={[styles.inputLabel, { color: theme.secondaryText }]}>
-                ENTER PRODUCT NAME
-              </Text>
-              <TextInput
-                style={[styles.customNameInput, { backgroundColor: theme.inputBg, color: theme.text, borderColor: theme.border }]}
-                value={newProductName}
-                onChangeText={setNewProductName}
-                placeholder="e.g. Nutella Hazelnut Spread"
-                placeholderTextColor={activeTheme === 'dark' ? '#64748B' : '#94A3B8'}
-                autoCapitalize="sentences"
-                autoFocus
-              />
-              <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-                <TouchableOpacity
-                  style={[styles.addBtn, { flex: 1, backgroundColor: theme.tabInactiveBg }]}
-                  onPress={() => setShowNewProductForm(false)}
-                >
-                  <Text style={[styles.addBtnText, { color: theme.text }]}>Cancel</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[
-                    styles.addBtn,
-                    { flex: 1, backgroundColor: theme.primary },
-                    !newProductName.trim() && styles.addBtnDisabled,
-                  ]}
-                  onPress={handleSaveNewProduct}
-                  disabled={!newProductName.trim()}
-                >
-                  <Text style={[styles.addBtnText, { color: theme.btnText }]}>Use Name</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          )}
-
-          <View style={{ height: 40 + insets.bottom }} />
-        </ScrollView>
-        </>
+            </ScrollView>
+          </>
         )}
-
-        {/* ── Android Voice Text Input Modal ─────────────────────────── */}
-        <Modal
-          visible={voiceModalVisible}
-          animationType="fade"
-          transparent
-          onRequestClose={handleVoiceDismiss}
-        >
-          <View style={[styles.voiceOverlay, { backgroundColor: theme.modalOverlay }]}>
-            <View style={[styles.voiceDialog, { backgroundColor: theme.cardBg }]}>
-              <Text style={[styles.voiceDialogTitle, { color: theme.text }]}>Voice Input</Text>
-              <Text style={[styles.voiceDialogHint, { color: theme.secondaryText }]}>
-                Type or paste what you want to add, or use your keyboard's
-                microphone for dictation.
-              </Text>
-              <TextInput
-                style={[styles.voiceDialogInput, { backgroundColor: theme.inputBg, color: theme.text, borderColor: theme.border }]}
-                value={voiceText}
-                onChangeText={setVoiceText}
-                placeholder='e.g. "2% milk x2" or "half a kilo of chicken"'
-                placeholderTextColor={activeTheme === 'dark' ? '#64748B' : '#94A3B8'}
-                autoCapitalize="sentences"
-                autoFocus
-                multiline
-              />
-              <View style={styles.voiceDialogActions}>
-                <TouchableOpacity
-                  style={[styles.voiceDialogCancel, { backgroundColor: theme.tabInactiveBg }]}
-                  onPress={handleVoiceDismiss}
-                >
-                  <Text style={[styles.voiceDialogCancelText, { color: theme.tabInactiveText }]}>Cancel</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[
-                    styles.voiceDialogParse,
-                    { backgroundColor: theme.voiceBtnBg },
-                    !voiceText.trim() && styles.voiceDialogParseDisabled,
-                  ]}
-                  onPress={handleVoiceParse}
-                  disabled={!voiceText.trim()}
-                >
-                  <Text style={styles.voiceDialogParseText}>Parse</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        </Modal>
-
       </KeyboardAvoidingView>
 
-      {/* ── Barcode Scanner Overlay (outside KeyboardAvoidingView to avoid framing issues) ── */}
-      {scanMode && (
+      {scannerOpen && (
         <View style={StyleSheet.absoluteFill}>
-          <BarcodeScannerScreen
-            onScan={handleBarcodeScanned}
-            onCancel={() => setScanMode(false)}
-          />
+          <BarcodeScannerScreen onScan={handleScanned} onCancel={() => setScannerOpen(false)} />
         </View>
       )}
     </Modal>
   );
 }
 
-// ─── Styles ──────────────────────────────────────────────────────────────────
-
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  container: { flex: 1 },
   header: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 50,
-    paddingBottom: 14,
-
+    paddingLeft: 20,
+    paddingRight: 8,
+    paddingBottom: 8,
   },
-  title: {
-    fontSize: 18,
-    fontFamily: fonts.bold,
-  },
-  closeText: {
-    fontSize: 16,
-    fontFamily: fonts.semibold,
-  },
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: 12,
-  },
-  sectionLabel: {
-    fontSize: 11,
-    fontFamily: fonts.bold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 8,
-    marginTop: 16,
-  },
-  customSection: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 14,
-    marginBottom: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 3,
-    elevation: 1,
-  },
-  customNameInput: {
-    borderWidth: 1,
-    borderRadius: 8,
-    padding: 10,
-    fontFamily: fonts.regular,
-    fontSize: 15,
-    height: 44,
-  },
-  metaInputRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 12,
-    marginBottom: 16,
-  },
-  inputLabel: {
-    fontSize: 10,
-    fontFamily: fonts.bold,
-    letterSpacing: 0.5,
-    marginBottom: 6,
-  },
-  qtySelector: {
+  title: { fontFamily: fonts.extrabold, fontSize: 28 },
+  done: { minHeight: 48, minWidth: 64, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
+  doneText: { fontFamily: fonts.bold, fontSize: 17 },
+  inputBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 8,
-    borderWidth: 1,
-    height: 44,
-    overflow: 'hidden',
+    minHeight: 56,
+    marginHorizontal: 16,
+    borderRadius: 28,
+    borderWidth: 2,
+    paddingLeft: 18,
+    paddingRight: 6,
   },
-  qtyBtn: {
-    width: 40,
-    height: '100%',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  qtyBtnText: {
-    fontSize: 18,
-    fontFamily: fonts.semibold,
-  },
-  customQtyInputText: {
-    flex: 1,
-    height: '100%',
-    fontSize: 15,
-    fontFamily: fonts.semibold,
-    padding: 0,
-  },
-  customUnitInput: {
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    height: 44,
-    fontFamily: fonts.regular,
-    fontSize: 15,
-  },
-  addBtn: {
-    borderRadius: 8,
-    height: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  addBtnDisabled: {
-    opacity: 0.5,
-  },
-  addBtnText: {
-    fontSize: 14,
-    fontFamily: fonts.semibold,
-  },
-  tabScroll: {
-    marginBottom: 8,
-  },
-  tabContent: {
-    gap: 6,
-    paddingVertical: 4,
-  },
-  tab: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
-  tabText: {
-    fontFamily: fonts.regular,
-    fontSize: 13,
-  },
-  quickGrid: {
+  input: { flex: 1, fontFamily: fonts.regular, fontSize: 18, paddingVertical: 10 },
+  addBtn: { minHeight: 40, borderRadius: 20, paddingHorizontal: 18, justifyContent: 'center' },
+  addBtnText: { fontFamily: fonts.bold, fontSize: 16 },
+  dim: { opacity: 0.5 },
+  status: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'center',
     gap: 8,
-    marginBottom: 8,
-  },
-  quickChip: {
-    borderRadius: 10,
-    padding: 10,
-    borderWidth: 1,
-    minWidth: 100,
-    flex: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  quickName: {
-    fontSize: 13,
-    fontFamily: fonts.semibold,
-    marginBottom: 2,
-  },
-  quickMeta: {
-    fontFamily: fonts.regular,
-    fontSize: 11,
-  },
-  voiceSection: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 16,
-  },
-  voiceBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: 10,
-    padding: 14,
-    gap: 6,
-  },
-  importBtn: {
-    marginTop: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-    padding: 14,
-    alignItems: 'center',
-  },
-  importBtnText: {
-    fontSize: 14,
-    fontFamily: fonts.semibold,
-  },
-  voiceBtnDisabled: {
-    flex: 1,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderRadius: 10,
-    padding: 14,
-    borderWidth: 1,
-    opacity: 0.6,
-  },
-  voiceBtnText: {
-    fontSize: 14,
-    fontFamily: fonts.semibold,
-    color: '#fff',
-  },
-  voiceBadge: {
-    fontSize: 10,
-    fontFamily: fonts.semibold,
-    textTransform: 'uppercase',
-  },
-  voiceResult: {
-    borderRadius: 8,
-    padding: 10,
-    marginTop: 12,
-  },
-  voiceResultText: {
-    fontSize: 13,
-    fontFamily: fonts.semibold,
-  },
-  // ── Voice Modal (Android) ─────────────────────────────────────────────
-  voiceOverlay: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
-  },
-  voiceDialog: {
-    borderRadius: 16,
-    padding: 20,
-    width: '100%',
-    maxWidth: 400,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-    elevation: 8,
-  },
-  voiceDialogTitle: {
-    fontSize: 18,
-    fontFamily: fonts.bold,
-    marginBottom: 8,
-  },
-  voiceDialogHint: {
-    fontFamily: fonts.regular,
-    fontSize: 13,
-    marginBottom: 12,
-    lineHeight: 18,
-  },
-  voiceDialogInput: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 10,
-    padding: 12,
-    fontFamily: fonts.regular,
-    fontSize: 15,
-    minHeight: 80,
-    textAlignVertical: 'top',
-    marginBottom: 12,
-  },
-  voiceDialogActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 10,
-  },
-  voiceDialogCancel: {
-    paddingVertical: 10,
+    minHeight: 44,
     paddingHorizontal: 20,
-    borderRadius: 8,
   },
-  voiceDialogCancelText: {
-    fontSize: 14,
-    fontFamily: fonts.semibold,
+  statusText: { flexShrink: 1, fontFamily: fonts.regular, fontSize: 14, lineHeight: 19 },
+  undo: { fontFamily: fonts.bold, fontSize: 15 },
+  tools: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingBottom: 14 },
+  tool: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: 48,
+    borderRadius: 24,
   },
-  voiceDialogParse: {
-    paddingVertical: 10,
-    paddingHorizontal: 24,
-    borderRadius: 8,
-  },
-  voiceDialogParseDisabled: {
-    opacity: 0.5,
-  },
-  voiceDialogParseText: {
-    fontSize: 14,
-    color: '#fff',
-    fontFamily: fonts.semibold,
-  },
+  toolText: { fontFamily: fonts.semibold, fontSize: 15 },
+  aisles: { paddingLeft: 16, paddingRight: 8, paddingBottom: 12 },
+  rows: { paddingHorizontal: 16, gap: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', borderRadius: 18, minHeight: 64 },
+  rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 10, paddingVertical: 8 },
+  rowText: { flex: 1 },
+  rowName: { fontFamily: fonts.semibold, fontSize: 17 },
+  rowMeta: { fontFamily: fonts.regular, fontSize: 14 },
+  rowAdd: { width: 56, minHeight: 56, alignItems: 'center', justifyContent: 'center' },
 });

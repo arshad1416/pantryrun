@@ -55,8 +55,8 @@ import {
 } from '../src/config/entitlements';
 import { getDoc } from '../src/sync/yjs-adapter';
 import { getDatabase } from '../src/storage/database';
-// Exercise real gating, not the testing-period unlock.
-jest.mock('../src/config/plusTesting', () => ({ PLUS_UNLOCKED_FOR_TESTING: false }));
+// Exercise real gating, not the free early-access unlock.
+jest.mock('../src/config/earlyAccess', () => ({ PLUS_FREE_EARLY_ACCESS: false }));
 
 
 const { _resetDB } = require('@nozbe/watermelondb') as any;

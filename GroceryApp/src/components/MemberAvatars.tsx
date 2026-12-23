@@ -7,16 +7,19 @@ import React, { useEffect } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useFamilyStore } from '../state/useFamilyStore';
 import { getFamilyId } from '../identity/family';
+import { byJoinOrder, memberColor } from '../utils/memberColor';
+import { useActiveTheme } from '../state/useThemeStore';
+import { themeColors } from './groceryTheme';
 import { fonts } from './typography';
 
-const AVATAR_COLORS = ['#3F7D4E', '#F97362', '#8B3FD9', '#2563EB', '#D97706'];
-const MAX_SHOWN = 5;
+const MAX_SHOWN = 3;
 
 function initialFor(name: string): string {
   return name.trim().charAt(0).toUpperCase() || '?';
 }
 
 export default function MemberAvatars() {
+  const theme = themeColors[useActiveTheme()];
   const members = useFamilyStore((s) => s.members);
   const loadMembers = useFamilyStore((s) => s.loadMembers);
 
@@ -32,7 +35,7 @@ export default function MemberAvatars() {
     };
   }, [loadMembers]);
 
-  const list = Object.values(members).filter((m) => !m.isDeleted);
+  const list = byJoinOrder(Object.values(members).filter((m) => !m.isDeleted));
   if (list.length < 2) return null;
 
   const shown = list.slice(0, MAX_SHOWN);
@@ -41,14 +44,14 @@ export default function MemberAvatars() {
 
   return (
     <View style={styles.row} accessible accessibilityLabel={`Shared with ${names}`}>
-      {shown.map((m, i) => (
-        <View key={m.id} style={[styles.avatar, { backgroundColor: AVATAR_COLORS[i % AVATAR_COLORS.length] }]}>
-          <Text style={styles.initial}>{initialFor(m.displayName)}</Text>
+      {shown.map((m) => (
+        <View key={m.id} style={[styles.avatar, { backgroundColor: memberColor(m.id, list), borderColor: theme.bg }]}>
+          <Text style={styles.initial} maxFontSizeMultiplier={1}>{initialFor(m.displayName)}</Text>
         </View>
       ))}
       {extra > 0 && (
-        <View style={[styles.avatar, styles.extra]}>
-          <Text style={styles.initial}>+{extra}</Text>
+        <View style={[styles.avatar, styles.extra, { borderColor: theme.bg }]}>
+          <Text style={styles.initial} maxFontSizeMultiplier={1}>+{extra}</Text>
         </View>
       )}
     </View>
@@ -56,14 +59,16 @@ export default function MemberAvatars() {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 8 },
+  row: { flexDirection: 'row', paddingLeft: 8 },
   avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 2,
+    marginLeft: -8,
     alignItems: 'center',
     justifyContent: 'center',
   },
   extra: { backgroundColor: '#5F6F66' },
-  initial: { color: '#FFFFFF', fontFamily: fonts.bold, fontSize: 16 },
+  initial: { color: '#FFFFFF', fontFamily: fonts.bold, fontSize: 13, lineHeight: 17 },
 });

@@ -59,6 +59,13 @@ export interface SyncStateShape {
 // precisely how "the store field changed" became the only testable claim
 // while the indicator went on reading "Synced".
 
+/** Shown when this phone has no family server: nothing to sync, nothing wrong. */
+export const LOCAL_ONLY_LABEL = 'Local only';
+
+/** All is well, which the screens show by saying nothing. */
+export const CONNECTED_LABEL = 'Connected';
+export const SYNCING_LABEL = 'Syncing...';
+
 /**
  * What the indicator says, as a pure function of store state.
  *
@@ -88,20 +95,20 @@ export function syncIndicatorStatus(s: {
   }
 
   if (s.storageRecoveryError) return { label: s.storageRecoveryError, color: '#f44336' };
-  if (s.recoveryPendingLists?.length && (!s.activeListId || s.recoveryPendingLists.includes(s.activeListId))) return { label: s.activeListId ? 'Saved on this device — sharing paused' : 'List recovery needed — sharing paused', color: '#f44336' };
+  if (s.recoveryPendingLists?.length && (!s.activeListId || s.recoveryPendingLists.includes(s.activeListId))) return { label: s.activeListId ? 'Saved on this phone. Sharing is paused.' : 'Some lists need recovery', color: '#f44336' };
 
-  if (s.syncState === 'syncing') return { label: 'Syncing...', color: '#FF9800' };
+  if (s.syncState === 'syncing') return { label: SYNCING_LABEL, color: '#FF9800' };
   // In the error state, prefer the specific message set by whoever reported
   // it (e.g. "Couldn't save recent changes to this device" for a failed local
   // write) — a blanket "Sync error" misleads when the failure isn't sync.
   if (s.activeListId && s.recoveryPendingLists?.length && s.error?.startsWith('Some saved lists need recovery.') && s.syncState === 'error') {
-    return s.connectionState === 'connected' ? {label: 'Connected', color: '#10B981'} : {label: 'Offline', color: '#999'};
+    return s.connectionState === 'connected' ? {label: CONNECTED_LABEL, color: '#10B981'} : {label: 'Offline', color: '#999'};
   }
   if (s.syncState === 'error') return { label: s.error || 'Sync error', color: '#f44336' };
   if (s.syncState === 'offline') return { label: 'Offline', color: '#999' };
-  if (s.syncState === 'not_configured') return { label: 'Local only', color: '#999' };
+  if (s.syncState === 'not_configured') return { label: LOCAL_ONLY_LABEL, color: '#999' };
   // An authenticated socket is not proof that another device applied our edits.
-  return { label: 'Connected', color: '#10B981' };
+  return { label: CONNECTED_LABEL, color: '#10B981' };
 }
 
 // ─── Store ──────────────────────────────────────────────────────────────────

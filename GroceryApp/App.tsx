@@ -11,8 +11,8 @@ if (!__DEV__) {
   LogBox.ignoreAllLogs(true);
 }
 
-import React, { useEffect, useState, useCallback, Suspense, lazy } from 'react';
-import { StyleSheet, View, Text, ActivityIndicator, TouchableOpacity, Linking, AppState } from 'react-native';
+import React, { useEffect, useState, useCallback } from 'react';
+import { StyleSheet, View, Text, TouchableOpacity, Linking, AppState } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -37,25 +37,22 @@ import RecoveryScreen from './src/screens/RecoveryScreen';
 import PrivacyScreen from './src/screens/PrivacyScreen';
 import HelpScreen from './src/screens/HelpScreen';
 import WelcomeScreen from './src/screens/WelcomeScreen';
+import SplashScreen from './src/screens/SplashScreen';
 import { linkingConfig } from './src/navigation/deepLinks';
+import { whenLaunchSettled } from './src/navigation/launchGate';
 
 const Stack = createNativeStackNavigator();
 const navigationRef = createNavigationContainerRef();
 
-function LoadingView() {
-  return (
-    <SafeAreaProvider>
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" color="#7CB342" />
-        <Text style={styles.loadingText}>Loading PantryRun...</Text>
-      </View>
-    </SafeAreaProvider>
-  );
-}
+/** Longest the launch screen waits for the first screen once startup is done. */
+const FIRST_SCREEN_MAX_MS = 2500;
 
 function App() {
   const [ready, setReady] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
+  const [onWelcome, setOnWelcome] = useState(false);
+  // The first screen has its content and can be uncovered.
+  const [settled, setSettled] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Set when startup stopped because the stored family key could not be read.
   // Restoring from the recovery phrase is then a way forward besides Retry.
@@ -275,6 +272,11 @@ function App() {
     runInit();
   }, [runInit]);
 
+  useEffect(() => {
+    if (!ready) return undefined;
+    return whenLaunchSettled(() => setSettled(true), FIRST_SCREEN_MAX_MS);
+  }, [ready]);
+
   // Handle Google Assistant App Actions (`pantryrun://add?item=...`) and
   // 1-tap voice-assistant OAuth linking (`pantryrun://link-voice?code=XXXXXX`).
   useEffect(() => {
@@ -293,20 +295,20 @@ function App() {
           if (!shouldProcessVoiceLinkUrl(url)) return;
           Alert.alert(
             'Connect Alexa to PantryRun?',
-            'Tap Allow to securely link your Alexa voice assistant to your family’s shopping list. Items you ask Alexa to add will automatically sync to all connected devices.\n\nPrivacy: this seals a copy of your family key for the voice assistant webhook so it can add items. The relay still cannot read your lists.',
+            'Then you can say “Alexa, ask PantryRun to add milk” and it shows up on everyone’s phone.\n\nTo do that, PantryRun’s voice service gets a copy of your family’s key. It is used only to add what you say.',
             [
               { text: 'Cancel', style: 'cancel' },
               {
-                text: 'Allow & Connect',
+                text: 'Connect',
                 onPress: () => {
                   void linkVoiceAssistantWithCode(linkReq.code).then((res) => {
                     if (res.ok) {
                       Alert.alert(
-                        'Alexa Connected',
-                        'Return to the Alexa app to finish — you can now ask Alexa to add items to PantryRun.',
+                        'Alexa is connected',
+                        'Go back to the Alexa app to finish.',
                       );
                     } else {
-                      Alert.alert('Could Not Link Alexa', res.error);
+                      Alert.alert("Couldn't connect Alexa", res.error);
                     }
                   });
                 },
@@ -376,11 +378,16 @@ function App() {
     };
   }, [ready]);
 
-  // Prompt for OS notification permission once the main UI is visible.
+  // Notifications only ever say what family did, so ask once there is a
+  // family to hear from, not on first launch. Joining asks too (PairingScreen).
   useEffect(() => {
     if (!ready || showSplash) return;
-    import('./src/notifications/NotificationManager')
-      .then(({ requestNotificationPermissions }) => requestNotificationPermissions())
+    import('./src/sync/yjs-adapter')
+      .then(async ({ extractFamilyMembers }) => {
+        if (extractFamilyMembers().length < 2) return;
+        const { requestNotificationPermissions } = await import('./src/notifications/NotificationManager');
+        await requestNotificationPermissions();
+      })
       .catch(() => {});
   }, [ready, showSplash]);
 
@@ -392,9 +399,9 @@ function App() {
           <Text style={styles.errorMsg}>
             {keyUnreadable
               ? "Your family's encryption key couldn't be read on this device. " +
-                'Try again in a moment, or restore it with your recovery phrase.'
-              : 'Something went wrong while getting things ready. This is usually ' +
-                'temporary — please try again.'}
+                'Try again in a moment, or restore it with your recovery words.'
+              : 'Something went wrong while getting things ready. Your lists are still ' +
+                'on this phone. Please try again.'}
           </Text>
           <TouchableOpacity
             style={styles.retryBtn}
@@ -403,9 +410,9 @@ function App() {
               runInit();
             }}
             accessibilityRole="button"
-            accessibilityLabel="Retry starting the app"
+            accessibilityLabel="Try again"
           >
-            <Text style={styles.retryBtnText}>Retry</Text>
+            <Text style={styles.retryBtnText}>Try again</Text>
           </TouchableOpacity>
           {keyUnreadable ? (
             <TouchableOpacity
@@ -417,9 +424,9 @@ function App() {
                 setReady(true);
               }}
               accessibilityRole="button"
-              accessibilityLabel="Restore with recovery phrase"
+              accessibilityLabel="Restore with recovery words"
             >
-              <Text style={styles.detailsToggle}>Restore with recovery phrase</Text>
+              <Text style={styles.detailsToggle}>Restore with recovery words</Text>
             </TouchableOpacity>
           ) : null}
           <TouchableOpacity
@@ -440,76 +447,71 @@ function App() {
     );
   }
 
-  // 3D Motion Graphics Splash — shown before any other screen. The motion
-  // sequence LOOPS while `ready` is false: on a first launch that covers the
-  // whole account-creation flow (device keypair, family membership, recovery
-  // phrase — all provisioned inside runInit → bootstrapSync). Once init has
-  // settled the splash exits at its next scene boundary and calls onFinish.
-  if (showSplash) {
-    const SplashScreen = require('./src/screens/SplashScreen').default;
-    return (
-      <SafeAreaProvider>
-        <SplashScreen canFinish={ready} onFinish={() => setShowSplash(false)} />
-      </SafeAreaProvider>
-    );
-  }
-
-  if (!ready || !Screens) return <LoadingView />;
-
+  // The launch screen lies over the app until startup is done (on a first
+  // launch that includes creating the device key, family and recovery words)
+  // and the first screen is drawn beneath it, so nothing flashes in between.
   return (
     <SafeAreaProvider>
-      <ErrorBoundary>
-        <TouchObserver>
-          <NavigationContainer
-            ref={navigationRef}
-          linking={Screens.linkingConfig}
-          onStateChange={handleNavigationStateChange}
-          onReady={() => {
-            if (startRoute === 'Recovery') {
-              (navigationRef as any).navigate('Recovery', { mode: 'recover' });
-            }
-            // Wire notification taps → navigate to the relevant list.
-            import('./src/navigation/useNotificationNavigation')
-              .then(({ registerNotificationNavigation }) =>
-                registerNotificationNavigation(navigationRef),
-              )
-              .catch(() => {});
-          }}
-        >
-          <Stack.Navigator
-            initialRouteName={initialRoute}
-            screenOptions={{ headerShown: false, animation: 'slide_from_right' }}
-          >
-            <Stack.Screen name="Welcome" component={Screens.Welcome} options={{ gestureEnabled: false }} />
-            <Stack.Screen name="Home" component={Screens.Home} />
-            <Stack.Screen name="GroceryList" component={Screens.GroceryList} />
-            <Stack.Screen name="ItemEdit" component={Screens.ItemEdit} />
-            <Stack.Screen name="Pairing" component={Screens.Pairing} />
-            <Stack.Screen name="Settings" component={Screens.Settings} />
-            <Stack.Screen name="Family" component={Screens.Family} />
-            <Stack.Screen name="Privacy" component={Screens.Privacy} />
-            <Stack.Screen name="Help" component={Screens.Help} />
-            <Stack.Screen name="Recovery" component={Screens.Recovery} />
-          </Stack.Navigator>
-          </NavigationContainer>
-        </TouchObserver>
-        <FeedbackButton />
-        <AppDialogHost />
-        <DiagnosticsNotice />
-        <StatusBar style={statusBarStyle} />
-      </ErrorBoundary>
+      {ready && Screens ? (
+        <ErrorBoundary>
+          <TouchObserver>
+            <NavigationContainer
+              ref={navigationRef}
+              linking={Screens.linkingConfig}
+              onStateChange={(state) => {
+                handleNavigationStateChange(state);
+                setOnWelcome(state?.routes[state.index]?.name === 'Welcome');
+              }}
+              onReady={() => {
+                if (startRoute === 'Recovery') {
+                  (navigationRef as any).navigate('Recovery', { mode: 'recover' });
+                }
+                // Wire notification taps → navigate to the relevant list.
+                import('./src/navigation/useNotificationNavigation')
+                  .then(({ registerNotificationNavigation }) => registerNotificationNavigation(navigationRef))
+                  .catch(() => {});
+              }}
+            >
+              <Stack.Navigator
+                initialRouteName={initialRoute}
+                screenOptions={{ headerShown: false, animation: 'slide_from_right' }}
+              >
+                <Stack.Screen name="Welcome" component={Screens.Welcome} options={{ gestureEnabled: false }} />
+                <Stack.Screen name="Home" component={Screens.Home} />
+                <Stack.Screen
+                  name="GroceryList"
+                  component={Screens.GroceryList}
+                  options={({ route }: { route: any }) => ({ animation: route.params?.atLaunch ? 'none' : 'slide_from_right' })}
+                />
+                <Stack.Screen name="ItemEdit" component={Screens.ItemEdit} />
+                <Stack.Screen name="Pairing" component={Screens.Pairing} />
+                <Stack.Screen name="Settings" component={Screens.Settings} />
+                <Stack.Screen name="Family" component={Screens.Family} />
+                <Stack.Screen name="Privacy" component={Screens.Privacy} />
+                <Stack.Screen name="Help" component={Screens.Help} />
+                <Stack.Screen name="Recovery" component={Screens.Recovery} />
+              </Stack.Navigator>
+            </NavigationContainer>
+          </TouchObserver>
+          {showSplash ? null : <FeedbackButton />}
+          <AppDialogHost />
+          {showSplash ? null : <DiagnosticsNotice />}
+          {/* Welcome is always light; the green launch screen sets its own. */}
+          <StatusBar style={showSplash ? 'light' : onWelcome ? 'dark' : statusBarStyle} />
+        </ErrorBoundary>
+      ) : null}
+      {showSplash ? <SplashScreen canFinish={settled} onFinish={() => setShowSplash(false)} /> : null}
     </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FDF8F0' },
-  loadingText: { color: '#1A1A1A', fontSize: 16, marginTop: 16 },
-  errorTitle: { color: '#E53935', fontSize: 24, fontWeight: 'bold', marginBottom: 16 },
-  errorMsg: { color: '#1A1A1A', fontSize: 16, textAlign: 'center', paddingHorizontal: 32 },
-  retryBtn: { marginTop: 24, backgroundColor: '#10B981', paddingVertical: 12, paddingHorizontal: 32, borderRadius: 12 },
-  retryBtnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
-  detailsToggle: { color: '#6B7280', fontSize: 13, marginTop: 16, textDecorationLine: 'underline' },
+  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FAF7F2', padding: 24 },
+  errorTitle: { color: '#14532D', fontSize: 26, fontWeight: '800', textAlign: 'center', marginBottom: 12 },
+  errorMsg: { color: '#1C2E24', fontSize: 16, lineHeight: 23, textAlign: 'center' },
+  retryBtn: { marginTop: 24, backgroundColor: '#15803D', minHeight: 52, paddingHorizontal: 32, borderRadius: 26, justifyContent: 'center' },
+  retryBtnText: { color: '#fff', fontSize: 17, fontWeight: '700' },
+  detailsToggle: { color: '#5F6F66', fontSize: 15, marginTop: 16, textDecorationLine: 'underline' },
   errorDetails: { color: '#6B7280', fontSize: 12, textAlign: 'center', paddingHorizontal: 32, marginTop: 8, fontFamily: 'System' },
 });
 

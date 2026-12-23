@@ -238,6 +238,10 @@ export interface AppSettings {
    * there), which keeps the recovery-words banner behaviour of old.
    */
   familyKeyBackupSavedAt?: number;
+  /** List backup was turned on while offline; finished at the next launch (listBackup.ts). */
+  listBackupRequested?: boolean;
+  /** Chose to keep lists only on this phone, so Home doesn't ask again. */
+  listBackupDeclined?: boolean;
   /** Separate pool server URL for contribution transport isolation */
   poolUrl?: string;
 

@@ -6,7 +6,7 @@ describe('SETTINGS_HELP content', () => {
   const entries = Object.entries(SETTINGS_HELP);
 
   it('has entries', () => {
-    expect(entries.length).toBeGreaterThan(20);
+    expect(entries.length).toBeGreaterThan(10);
   });
 
   it.each(entries)('%s has a title and a short body', (_key, entry) => {

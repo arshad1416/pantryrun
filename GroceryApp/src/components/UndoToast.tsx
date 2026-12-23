@@ -2,7 +2,7 @@
  * UndoToast — Slide-up toast with Undo button and auto-dismiss.
  *
  * Props:
- *  - message: display text (e.g. "Milk ✓ checked off")
+ *  - message: display text (e.g. "Milk in the cart")
  *  - onUndo: called when user taps Undo
  *  - duration: auto-dismiss timeout in ms (default 5000)
  *  - onDismiss: called when toast disappears (auto or manual)
@@ -26,9 +26,12 @@ interface UndoToastProps {
   onUndo?: () => void;
   duration?: number;
   onDismiss: () => void;
-  /** Distance from the screen bottom; defaults to just above the + button. */
+  /** Distance from the screen bottom; defaults to just above the add bar. */
   bottomOffset?: number;
 }
+
+/** A short rise, so the message never slides across the bar below it. */
+const RISE = 14;
 
 export default function UndoToast({
   message,
@@ -37,7 +40,7 @@ export default function UndoToast({
   onDismiss,
   bottomOffset,
 }: UndoToastProps) {
-  const slideAnim = useRef(new Animated.Value(100)).current; // off-screen bottom
+  const slideAnim = useRef(new Animated.Value(RISE)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
   const dismissTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const panY = useRef(new Animated.Value(0)).current;
@@ -57,7 +60,7 @@ export default function UndoToast({
     if (dismissTimer.current) clearTimeout(dismissTimer.current);
     Animated.parallel([
       Animated.timing(slideAnim, {
-        toValue: 100,
+        toValue: RISE,
         duration: 250,
         useNativeDriver: true,
       }),
@@ -82,7 +85,7 @@ export default function UndoToast({
     // Animate out immediately
     Animated.parallel([
       Animated.timing(slideAnim, {
-        toValue: 100,
+        toValue: RISE,
         duration: 200,
         useNativeDriver: true,
       }),
@@ -198,24 +201,20 @@ export default function UndoToast({
 const styles = StyleSheet.create({
   container: {
     position: 'absolute',
-    bottom: 156, // sits cleanly above the + FAB (bottom: 90, height: 56)
+    bottom: 156, // clears the tab bar and the add bar
     left: 16,
     right: 16,
     zIndex: 1100,
-    elevation: 16,
+    // No elevation here or on the bar: Android draws the shadow of a
+    // see-through view as a hollow grey box while it fades in.
   },
   toastBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#323232',
-    borderRadius: 12,
+    backgroundColor: '#24302A',
+    borderRadius: 16,
     paddingVertical: 14,
     paddingHorizontal: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 6,
   },
   messageTouch: {
     flex: 1,
@@ -223,19 +222,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   message: {
-    color: '#fff',
-    fontSize: 14,
+    color: '#FFFFFF',
+    fontSize: 15,
     fontFamily: fonts.semibold,
   },
   undoButton: {
-    backgroundColor: '#4CAF50',
-    borderRadius: 8,
-    paddingVertical: 6,
-    paddingHorizontal: 14,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
   },
   undoText: {
-    color: '#fff',
-    fontSize: 13,
+    color: '#86EFAC',
+    fontSize: 15,
     fontFamily: fonts.bold,
   },
 });

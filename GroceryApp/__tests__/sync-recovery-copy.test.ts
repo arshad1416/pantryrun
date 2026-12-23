@@ -90,7 +90,7 @@ it('isolates an unreadable recovery-copy book while another completed copy still
 });
 
 it('shows paused sharing for the original and connected sharing for its healthy copy',async()=>{
- const m=await prepare();const copy=await create(m);await settle();const state={...useSyncStore.getState(),connectionState:'connected' as const};expect(syncIndicatorStatus({...state,activeListId:'legacy'}).label).toBe('Saved on this device — sharing paused');expect(syncIndicatorStatus({...state,activeListId:copy.id}).label).toBe('Connected');expect(syncIndicatorStatus({...state,activeListId:copy.id,persistenceError:"Couldn't save"}).label).toBe("Couldn't save");
+ const m=await prepare();const copy=await create(m);await settle();const state={...useSyncStore.getState(),connectionState:'connected' as const};expect(syncIndicatorStatus({...state,activeListId:'legacy'}).label).toBe('Saved on this phone. Sharing is paused.');expect(syncIndicatorStatus({...state,activeListId:copy.id}).label).toBe('Connected');expect(syncIndicatorStatus({...state,activeListId:copy.id,persistenceError:"Couldn't save"}).label).toBe("Couldn't save");
 });
 
 it('refuses ambiguous duplicate source item identities while preserving the entire original',async()=>{

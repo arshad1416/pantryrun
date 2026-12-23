@@ -27,7 +27,7 @@ describe('out of stock (GroceryListScreen)', () => {
     expect(handler).toMatch(/const outOfStock = isPlus && current && allowsFallback\(current\.swapMode\)/);
     expect(handler).toContain("text: 'Out of stock'");
     expect(handler).toContain('...outOfStock,');
-    expect(handler).toMatch(/\[deleteItem, navigation, listId, isPlus, openOutOfStock\]/);
+    expect(handler).toMatch(/\[handleSwipeDelete, navigation, listId, isPlus, openOutOfStock, plannedPrice\]/);
   });
 
   it('lists suggestions with Keep, or says no backup was set with OK', () => {
@@ -84,7 +84,7 @@ describe('ItemEditScreen Smart Swap section', () => {
   const screen = read('src/screens/ItemEditScreen.tsx');
 
   it('offers Off / Cheaper / Fallback / Both', () => {
-    for (const label of ["label: 'Off'", "label: 'Cheaper'", "label: 'Fallback'", "label: 'Both'"]) {
+    for (const label of ["label: 'Off'", "label: 'Cheaper'", "label: 'Backup'", "label: 'Both'"]) {
       expect(screen).toContain(label);
     }
   });

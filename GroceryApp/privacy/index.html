@@ -126,7 +126,7 @@
          site/privacy/index.html at the repo root. Keep the two in step. -->
     <div class="card" id="quick-summary">
       <h1>Privacy Policy</h1>
-      <p class="stamp">Effective 11 October 2026 · Applies to PantryRun for iOS and Android</p>
+      <p class="stamp">Effective 23 December 2026 · Applies to PantryRun for iOS and Android</p>
 
       <p class="lede">
         This policy describes what the app actually does, checked against the code that
@@ -138,7 +138,7 @@
         <ul style="margin-bottom:0">
           <li>There is no account. We never ask for your name, email or phone number.</li>
           <li>Your lists live on your device. When you share with family, they are encrypted on your device first. By default they sync through a relay server that we (PantryRun) operate; it passes along sealed data it cannot read. You can switch to a relay you run yourself at any time.</li>
-          <li>The relay does see routing details (which family, list and device a message belongs to, when, and how big it is) and keeps the sealed updates for 30 days.</li>
+          <li>The relay does see routing details (which family, list and device a message belongs to, when, and how big it is) and keeps the sealed updates for 30 days, plus the latest sealed copy of each list.</li>
           <li>A store-flyer photo you choose to upload is <strong>not</strong> end-to-end encrypted. It is read by an automated price-extraction step and then discarded.</li>
           <li>The app cannot access your location or contacts and never records audio.</li>
           <li>There are no ads, no third-party analytics or attribution SDKs, no trackers, and no advertising identifiers. Optional feedback &amp; diagnostics you choose to share are described in §9.</li>
@@ -311,14 +311,15 @@
       <p>What the relay stores, and for how long:</p>
       <ul>
         <li><strong>Encrypted updates</strong>, so a device that was offline can catch up. They are deleted automatically 30 days after they arrive.</li>
+        <li><strong>The latest encrypted copy of each list</strong>, so a new or restored phone can get your lists back. It is replaced as the list changes and kept until you ask us to delete it.</li>
         <li><strong>Device enrollment records</strong> (device ID, family ID, public key, an access token), which expire 30 days after the device last connected.</li>
         <li><strong>Spent one-time markers</strong> for used invites and anonymous price tokens, so they cannot be replayed. These contain no list content.</li>
       </ul>
       <p>
         <strong>Unpairing a device does not erase relayed data:</strong> it removes that
         device's credentials locally and stops future syncing, but updates already relayed
-        remain for the rest of their 30 days, and if you re-pair within that window they
-        will sync back to you.
+        remain for the rest of their 30 days, and the latest copy of each list remains until
+        you ask us to delete it. If you re-pair, it will sync back to you.
       </p>
       <p>
         The PantryRun relay is reached through <strong>Cloudflare</strong>, which provides
@@ -429,7 +430,7 @@
           <tr><td>Delete an item or list in the app</td><td>Marks it deleted and hides it. The row remains in the local database, with its name still encrypted, so the deletion can sync to other devices.</td></tr>
           <tr><td>Clear Local Prices (Settings)</td><td>Erases stored price data on that device.</td></tr>
           <tr><td>Leave Family / unpair (Settings)</td><td>Removes this device's sync credentials and stops syncing. Does not erase data already on the relay (see §5).</td></tr>
-          <tr><td>Delete All Data (Settings → Danger Zone)</td><td>Deletes the local grocery database, settings, encryption keys and device identity this install can address. Some secure-storage cleanup failures may not be reported, so completion is not a guarantee that every key was erased. This does not erase copies on other family devices or your relay.</td></tr>
+          <tr><td>Erase this phone (at the end of Settings)</td><td>Deletes the local grocery database, settings, encryption keys and device identity this install can address. Some secure-storage cleanup failures may not be reported, so completion is not a guarantee that every key was erased. This does not erase copies on other family devices or your relay.</td></tr>
           <tr><td>Uninstall the app</td><td>Removes the local database. On iOS, Keychain entries (keys, recovery material) can survive an uninstall and be found again by a reinstall; use Delete All Data first if you want them gone.</td></tr>
         </tbody>
       </table>
@@ -442,8 +443,8 @@
         to other family devices and to anyone holding the recovery phrase.
       </p>
       <p>
-        To have data held on the PantryRun relay deleted before its automatic 30-day
-        expiry, email <a href="mailto:privacy@pantryrun.app">privacy@pantryrun.app</a>
+        To have data held on the PantryRun relay deleted, including the latest encrypted copy
+        of each list, email <a href="mailto:privacy@pantryrun.app">privacy@pantryrun.app</a>
         (tell us roughly when you paired, or send your family ID from the app). Because the
         contents are sealed, we can delete a family's stored blobs but cannot read them or
         tell you what they contained. If you self-host, you can delete them yourself.

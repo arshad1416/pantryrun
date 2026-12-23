@@ -60,7 +60,7 @@ function isPackageWord(unit: string | undefined): boolean {
   return PACKAGE_WORDS.has((unit ?? '').trim().toLowerCase());
 }
 
-const DISPLAY_BASE: Record<Dimension, string> = { count: 'ea', mass: 'g', volume: 'mL' };
+const DISPLAY_BASE: Record<Exclude<Dimension, 'count'>, string> = { mass: 'g', volume: 'mL' };
 
 // ─── Requirements ───────────────────────────────────────────────────────────
 
@@ -142,6 +142,21 @@ export interface Purchase {
   breakdown: string;
 }
 
+/** The arithmetic worth showing beside the total: "1 × $4.67" only repeats it. */
+export function usefulBreakdown(breakdown: string | undefined): string | null {
+  return breakdown && !/^1 × [^+]*$/.test(breakdown) ? breakdown : null;
+}
+
+/** "for 4 L" when the smallest pack on sale is clearly more than was asked for. */
+export function biggerPackNote(quantity: number, unit: string, purchase: Purchase): string | null {
+  const asked = parseRequirement(quantity, unit);
+  if (purchase.packages === null || !asked.ok || asked.requirement.kind !== 'amount') return null;
+  const [amount, boughtUnit] = purchase.purchasedLabel.split(' ');
+  const bought = parseUnit(boughtUnit ?? 'ea');
+  if (!bought || bought[0] !== asked.requirement.dimension) return null;
+  return Number(amount) * bought[1] > asked.requirement.base * 1.1 ? `for ${purchase.purchasedLabel}` : null;
+}
+
 export type PurchaseFailure =
   | 'unit_incompatible'
   | 'pack_size_unknown'
@@ -166,6 +181,7 @@ export function formatCents(cents: number): string {
 function formatAmount(base: number, dimension: Dimension): string {
   if (dimension === 'mass' && base >= 1000) return `${+(base / 1000).toFixed(3)} kg`;
   if (dimension === 'volume' && base >= 1000) return `${+(base / 1000).toFixed(3)} L`;
+  if (dimension === 'count') return `${+base.toFixed(2)}`;
   return `${+base.toFixed(2)} ${DISPLAY_BASE[dimension]}`;
 }
 

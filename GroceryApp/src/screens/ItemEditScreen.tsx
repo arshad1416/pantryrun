@@ -1,9 +1,7 @@
 /**
  * ItemEditScreen — edit or create a grocery item.
  *
- * Provides fields for: name, quantity stepper, unit/category pickers,
- * notes area, and save action. Used both for editing existing items
- * and as the detail view after quick-add.
+ * Name, amount, aisle, brand, Smart Swap, note and price, all on the theme.
  */
 
 import React, { useState, useCallback, useEffect, useRef } from 'react';
@@ -16,17 +14,18 @@ import {
   StyleSheet,
   ActivityIndicator,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Alert } from '../components/dialog/dialogStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { BUILT_IN_CATEGORIES } from '../types';
 import type { GroceryItem, SwapMode } from '../types';
+import { addListItem } from '../state/addListItem';
 import { useGroceryStore } from '../state/useGroceryStore';
 import { useFamilyStore } from '../state/useFamilyStore';
 import type { RootStackParamList } from '../navigation/deepLinks';
 import { usePriceStore } from '../pricing/price-store';
 import { useListStore } from '../state/useListStore';
-import { crowdsourcedAdapter } from '../pricing/crowdsourced';
 import { canHydrateField, createSubmitGate, dirtyItemChanges, requireEditTarget, stepItemQuantity, type EditableItemField } from '../utils/itemEditDraft';
 import { storeIdFromName } from '../pricing/live-prices';
 import { brandSuggestions, getItemBrand, setItemBrand } from '../pricing/item-brand';
@@ -35,7 +34,12 @@ import { useEntitlementStore } from '../config/entitlements';
 import { allowsFallback, normalizeSwapMode } from '../pricing/swap-mode';
 import { useTrackedPress, reportPressError } from '../diagnostics/useTrackedPress';
 import PlusPaywall from '../components/PlusPaywall';
+import FormScrollView from '../components/FormScrollView';
+import { Chip, PageButton, PageCard, PageInput, PageText, usePageTheme } from '../components/PageKit';
+import { formatCents } from '../pricing/quantity';
+import Segmented from '../components/Segmented';
 import { fonts } from '../components/typography';
+import { friendlyError } from '../utils/friendlyError';
 
 // ─── Props ──────────────────────────────────────────────────────────────────
 
@@ -50,25 +54,25 @@ const COMMON_UNITS = ['pcs', 'oz', 'lb', 'g', 'kg', 'ml', 'L', 'tsp', 'tbsp', 'c
 const SWAP_OPTIONS: { label: string; value: SwapMode | undefined }[] = [
   { label: 'Off', value: undefined },
   { label: 'Cheaper', value: 'cheaper' },
-  { label: 'Fallback', value: 'fallback' },
+  { label: 'Backup', value: 'fallback' },
   { label: 'Both', value: 'both' },
 ];
 
 const SWAP_HINTS: Record<SwapMode | 'off', string> = {
-  off: 'No swaps for this item.',
+  off: 'Turn on to hear about a cheaper brand, or to keep a backup for when it\u2019s sold out.',
   cheaper: 'Suggests a cheaper brand of the same product and size.',
   fallback: 'If it\u2019s out of stock, offers your backup or a similar item.',
   both: 'Cheaper brand suggestions, plus a backup if it\u2019s out of stock.',
 };
 
 export default function ItemEditScreen({ route, navigation }: Props) {
-  const { listId, itemId } = route.params;
+  const { listId, itemId, planned } = route.params;
+  const theme = usePageTheme();
   const insets = useSafeAreaInsets();
   const isEditing = !!itemId;
 
   // Store
   const items = useGroceryStore((s) => s.items);
-  const addItem = useGroceryStore((s) => s.addItem);
   const updateItem = useGroceryStore((s) => s.updateItem);
   const activeMemberId = useFamilyStore((s) => s.activeMemberId);
 
@@ -85,7 +89,6 @@ export default function ItemEditScreen({ route, navigation }: Props) {
   const dirtyFields = useRef(new Set<EditableItemField>());
   const draftItemId = useRef(itemId);
   const markDirty = (field: EditableItemField) => { dirtyFields.current.add(field); };
-  const [showUnitPicker, setShowUnitPicker] = useState(false);
   // The chosen brand lives as a "Brand: X" line in the notes (no schema
   // change); the Notes box shows the rest of the note.
   const learnedBrands = useBrandPreferenceStore((s) => s.preferences);
@@ -155,7 +158,7 @@ export default function ItemEditScreen({ route, navigation }: Props) {
   // Save handler
   const saveInner = useCallback(async () => {
     if (!name.trim()) {
-      Alert.alert('Required', 'Item name is required.');
+      Alert.alert('Name it first', 'Type what you need, then save.');
       return;
     }
 
@@ -170,42 +173,20 @@ export default function ItemEditScreen({ route, navigation }: Props) {
           swapMode, swapBackup: swapBackup.trim() || undefined,
         }, dirtyFields.current));
       } else {
-        // Get max sort order from existing items
-        const listItems = Object.values(items).filter(
-          (i) => i.listId === listId && !i.isDeleted,
-        );
-        const maxSort = listItems.length > 0
-          ? Math.max(...listItems.map((i) => i.sortOrder))
-          : 0;
-
-        // Resolve familyId using same logic as AddItemSheet
-        const familyId =
-          listItems.length > 0
-            ? listItems[0].familyId
-            : Object.values(useFamilyStore.getState().members).length > 0
-              ? Object.values(useFamilyStore.getState().members)[0].familyId
-              : '';
-
-        await addItem({
-          listId,
-          familyId,
+        await addListItem(listId, {
           name: name.trim(),
           quantity,
           unit,
           category,
-          isChecked: false,
-          addedBy: activeMemberId ?? 'unknown',
           notes: notes.trim() || undefined,
           swapMode, swapBackup: swapBackup.trim() || undefined,
-          sortOrder: maxSort + 1,
         });
       }
       if (navigation.isFocused()) navigation.goBack();
     } catch (err) {
       // The error is shown below instead of rethrown, so record it here.
       reportPressError('itemEdit.save', err);
-      const message = err instanceof Error ? err.message : 'Failed to save';
-      if (navigation.isFocused()) Alert.alert('Error', message);
+      if (navigation.isFocused()) Alert.alert('Could not save', friendlyError(err));
     } finally {
       saveGate.current.end();
       setSaving(false);
@@ -221,10 +202,7 @@ export default function ItemEditScreen({ route, navigation }: Props) {
     isEditing,
     itemId,
     existingItem,
-    items,
     listId,
-    activeMemberId,
-    addItem,
     updateItem,
     navigation,
   ]);
@@ -244,7 +222,7 @@ export default function ItemEditScreen({ route, navigation }: Props) {
   // Delete handler
   const handleDelete = useCallback(() => {
     if (!existingItem) return;
-    Alert.alert('Delete Item', `Delete "${existingItem.name}"?`, [
+    Alert.alert('Delete this item?', `${existingItem.name} comes off the list for everyone.`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -254,598 +232,254 @@ export default function ItemEditScreen({ route, navigation }: Props) {
             await useGroceryStore.getState().deleteItem(existingItem.id);
             if (navigation.isFocused()) navigation.goBack();
           } catch (err) {
-            const message = err instanceof Error ? err.message : 'Failed to delete';
-            if (navigation.isFocused()) Alert.alert('Error', message);
+            if (navigation.isFocused()) Alert.alert('Could not delete it', friendlyError(err));
           }
         },
       },
     ]);
   }, [existingItem, navigation]);
 
+  const logPrice = useCallback(async () => {
+    if (!existingItem) return;
+    const price = parseFloat(priceInput.replace(',', '.'));
+    if (!Number.isFinite(price) || price <= 0 || !priceStoreInput.trim()) {
+      Alert.alert('Check the price', 'Enter what you paid, like 4.99, and the store name.');
+      return;
+    }
+    try {
+      await submitCrowdPrice({
+        itemName: existingItem.name,
+        storeId: storeIdFromName(priceStoreInput),
+        storeName: priceStoreInput.trim(),
+        price,
+        unit: existingItem.unit,
+        quantity: existingItem.quantity,
+        submittedBy: activeMemberId ?? 'unknown',
+      }, existingItem.id, existingItem.name);
+      setShowPriceForm(false);
+      setPriceInput('');
+      setPriceStoreInput('');
+    } catch (err) {
+      Alert.alert('Could not save the price', friendlyError(err));
+    }
+  }, [activeMemberId, existingItem, priceInput, priceStoreInput, submitCrowdPrice]);
+
+  const units = COMMON_UNITS.includes(unit) ? COMMON_UNITS : [unit, ...COMMON_UNITS];
+
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
-      keyboardShouldPersistTaps="handled"
-    >
-      {/* Header */}
+    <View style={[styles.container, { backgroundColor: theme.bg, paddingTop: insets.top }]}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => { if (!saveGate.current.pending) navigation.goBack(); }} disabled={saving}>
-          <Text style={styles.cancelText}>Cancel</Text>
+        <TouchableOpacity
+          style={styles.close}
+          onPress={() => { if (!saveGate.current.pending) navigation.goBack(); }}
+          disabled={saving}
+          accessibilityRole="button"
+          accessibilityLabel="Close without saving"
+        >
+          <Ionicons name="close" size={28} color={theme.title} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>
-          {isEditing ? 'Edit Item' : 'New Item'}
+        <Text style={[styles.headerTitle, { color: theme.title }]} accessibilityRole="header">
+          {isEditing ? 'Edit item' : 'New item'}
         </Text>
-        <TouchableOpacity onPress={handleSave} disabled={saving}>
+        <TouchableOpacity
+          style={[styles.save, { backgroundColor: theme.primary }]}
+          onPress={handleSave}
+          disabled={saving}
+          accessibilityRole="button"
+          accessibilityLabel="Save"
+          accessibilityState={{ busy: saving }}
+        >
           {saving ? (
-            <ActivityIndicator size="small" color="#4CAF50" />
+            <ActivityIndicator size="small" color={theme.onPrimary} />
           ) : (
-            <Text style={styles.saveText}>Save</Text>
+            <Text style={[styles.saveText, { color: theme.onPrimary }]}>Save</Text>
           )}
         </TouchableOpacity>
       </View>
-
-      {/* Name */}
-      <View style={styles.section}>
-        <Text style={styles.label}>Name</Text>
-        <TextInput
-          style={styles.nameInput}
-          value={name}
-          onChangeText={(v) => { markDirty('name'); setName(v); }}
-          placeholder="Item name"
-          placeholderTextColor="#bbb"
-          autoFocus={!isEditing}
-          autoCapitalize="sentences"
-        />
-      </View>
-
-      {/* Quantity */}
-      <View style={styles.section}>
-        <Text style={styles.label}>Quantity</Text>
-        <View style={styles.quantityRow}>
-          <TouchableOpacity style={styles.qtyButton} onPress={decrementQty}>
-            <Text style={styles.qtyButtonText}>−</Text>
-          </TouchableOpacity>
-          <TextInput
-            style={styles.qtyInput}
-            value={String(quantity)}
-            onChangeText={handleQtyChange}
-            keyboardType="numeric"
-            selectTextOnFocus
-          />
-          <TouchableOpacity style={styles.qtyButton} onPress={incrementQty}>
-            <Text style={styles.qtyButtonText}>+</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* Unit */}
-      <View style={styles.section}>
-        <Text style={styles.label}>Unit</Text>
-        <TouchableOpacity
-          style={styles.pickerButton}
-          onPress={() => setShowUnitPicker(!showUnitPicker)}
-        >
-          <Text style={styles.pickerButtonText}>{unit}</Text>
-          <Text style={styles.pickerArrow}>{showUnitPicker ? '▲' : '▼'}</Text>
-        </TouchableOpacity>
-        {showUnitPicker && (
-          <View style={styles.pickerGrid}>
-            {COMMON_UNITS.map((u) => (
-              <TouchableOpacity
-                key={u}
-                style={[
-                  styles.unitChip,
-                  unit === u && styles.unitChipActive,
-                ]}
-                onPress={() => {
-                  markDirty('unit');
-                  setUnit(u);
-                  setShowUnitPicker(false);
-                }}
-              >
-                <Text
-                  style={[
-                    styles.unitChipText,
-                    unit === u && styles.unitChipTextActive,
-                  ]}
-                >
-                  {u}
-                </Text>
-              </TouchableOpacity>
-            ))}
-            <TextInput
-              style={styles.customUnitInput}
-              value={!COMMON_UNITS.includes(unit) ? unit : ''}
-              onChangeText={(v) => { markDirty('unit'); setUnit(v || 'pcs'); }}
-              placeholder="Custom"
-              placeholderTextColor="#bbb"
-              autoCapitalize="none"
-            />
-          </View>
-        )}
-      </View>
-
-      {/* Category */}
-      <View style={styles.section}>
-        <Text style={styles.label}>Category</Text>
-        <View style={styles.categoryGrid}>
-          {BUILT_IN_CATEGORIES.map((cat) => (
-            <TouchableOpacity
-              key={cat}
-              style={[
-                styles.categoryChip,
-                category === cat && styles.categoryChipActive,
-              ]}
-              onPress={() => { markDirty('category'); setCategory(cat); }}
-            >
-              <Text
-                style={[
-                  styles.categoryChipText,
-                  category === cat && styles.categoryChipTextActive,
-                ]}
-              >
-                {cat.charAt(0).toUpperCase() + cat.slice(1)}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      </View>
-
-      {/* Brand */}
-      <View style={styles.section}>
-        <Text style={styles.label}>Brand (optional)</Text>
-        <TextInput
-          style={styles.nameInput}
-          value={brandInput}
-          onChangeText={(v) => changeBrand(v)}
-          placeholder="Any brand, or type one"
-          placeholderTextColor="#bbb"
-          autoCapitalize="words"
-          accessibilityLabel="Preferred brand"
-        />
-        <View style={[styles.pickerGrid, styles.brandGrid]}>
-          <TouchableOpacity
-            style={[styles.unitChip, !brand && styles.unitChipActive]}
-            onPress={() => changeBrand(null)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: !brand }}
-          >
-            <Text style={[styles.unitChipText, !brand && styles.unitChipTextActive]}>Any brand</Text>
-          </TouchableOpacity>
-          {suggestedBrands.map((b) => {
-            const active = brand.toLowerCase() === b.toLowerCase();
-            return (
-              <TouchableOpacity
-                key={b}
-                style={[styles.unitChip, active && styles.unitChipActive]}
-                onPress={() => changeBrand(active ? null : b)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-              >
-                <Text style={[styles.unitChipText, active && styles.unitChipTextActive]}>{b}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-        {brand ? (
-          <Text style={styles.brandHint}>Only {brand} prices are used for this item.</Text>
-        ) : null}
-      </View>
-
-      {/* Smart Swap (Plus) */}
-      <View style={styles.section}>
-        <Text style={styles.label}>Smart Swap{isPlus ? '' : ' \u00b7 Plus'}</Text>
-        <View style={styles.pickerGrid}>
-          {SWAP_OPTIONS.map((opt) => {
-            const active = swapMode === opt.value;
-            return (
-              <TouchableOpacity
-                key={opt.label}
-                style={[styles.unitChip, active && styles.unitChipActive]}
-                onPress={() => chooseSwapMode(opt.value)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                accessibilityHint={isPlus ? undefined : 'Smart Swap is part of PantryRun Plus'}
-              >
-                <Text style={[styles.unitChipText, active && styles.unitChipTextActive]}>{opt.label}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-        <Text style={styles.brandHint}>{SWAP_HINTS[swapMode ?? 'off']}</Text>
-        {isPlus && allowsFallback(swapMode) ? (
-          <TextInput
-            style={styles.nameInput}
-            value={swapBackup}
-            onChangeText={(v) => { markDirty('swapBackup'); setSwapBackup(v); }}
-            placeholder="Backup if out of stock (optional)"
-            placeholderTextColor="#bbb"
+      <FormScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
+        <PageCard>
+          <PageInput
+            style={styles.name}
+            value={name}
+            onChangeText={(v) => { markDirty('name'); setName(v); }}
+            placeholder="Item name"
+            accessibilityLabel="Item name"
+            autoFocus={!isEditing}
             autoCapitalize="sentences"
-            accessibilityLabel="Backup if out of stock"
           />
-        ) : null}
-      </View>
-
-      {/* Notes */}
-      <View style={styles.section}>
-        <Text style={styles.label}>Notes</Text>
-        <TextInput
-          style={styles.notesInput}
-          value={notesBody}
-          onChangeText={(v) => { markDirty('notes'); setNotes(setItemBrand(v, brand || null)); }}
-          placeholder="Add notes..."
-          placeholderTextColor="#bbb"
-          multiline
-          numberOfLines={3}
-          textAlignVertical="top"
-        />
-      </View>
-
-      {/* Price History (edit mode only) */}
-      {isEditing && (
-        <>
-          {/* Price section */}
-          <View style={styles.section}>
-            <Text style={styles.label}>Price</Text>
-            {itemPrice ? (
-              <View>
-                <Text style={styles.priceValue}>
-                  ${itemPrice.price.toFixed(2)}
-                </Text>
-                <Text style={styles.priceMeta}>
-                  Source: {itemPrice.source.storeName} ·{' '}
-                  {itemPrice.confidence}
-                </Text>
-              </View>
-            ) : (
-              <Text style={styles.priceEmpty}>No price data available</Text>
-            )}
-
-            {/* Log Price button */}
+          <View style={styles.amount}>
+            <Text style={[styles.amountLabel, { color: theme.text }]}>How much</Text>
             <TouchableOpacity
-              style={styles.logPriceBtn}
-              onPress={() => setShowPriceForm(!showPriceForm)}
+              style={[styles.step, { backgroundColor: theme.inputBg }]}
+              onPress={decrementQty}
+              accessibilityRole="button"
+              accessibilityLabel="Less"
             >
-              <Text style={styles.logPriceBtnText}>
-                {showPriceForm ? 'Cancel' : 'Log Price'}
-              </Text>
+              <Ionicons name="remove" size={24} color={theme.title} />
             </TouchableOpacity>
+            <TextInput
+              style={[styles.qty, { color: theme.text }]}
+              value={String(quantity)}
+              onChangeText={handleQtyChange}
+              keyboardType="numeric"
+              selectTextOnFocus
+              accessibilityLabel="Quantity"
+            />
+            <TouchableOpacity
+              style={[styles.step, { backgroundColor: theme.inputBg }]}
+              onPress={incrementQty}
+              accessibilityRole="button"
+              accessibilityLabel="More"
+            >
+              <Ionicons name="add" size={24} color={theme.title} />
+            </TouchableOpacity>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.units} contentContainerStyle={styles.unitsContent}>
+            {units.map((u) => (
+              <Chip key={u} label={u} active={unit === u} onPress={() => { markDirty('unit'); setUnit(u); }} />
+            ))}
+          </ScrollView>
+        </PageCard>
 
-            {showPriceForm && (
-              <View style={styles.priceForm}>
-                <TextInput
-                  style={styles.priceInputField}
+        <PageCard title="Note">
+          <PageInput
+            style={styles.note}
+            value={notesBody}
+            onChangeText={(v) => { markDirty('notes'); setNotes(setItemBrand(v, brand || null)); }}
+            placeholder="Ripe ones, or the big bag"
+            autoCapitalize="sentences"
+            autoCorrect
+            accessibilityLabel="Note"
+            multiline
+            textAlignVertical="top"
+          />
+        </PageCard>
+
+        <PageCard title="Aisle">
+          <View style={styles.chips}>
+            {BUILT_IN_CATEGORIES.map((cat) => (
+              <Chip
+                key={cat}
+                label={cat.charAt(0).toUpperCase() + cat.slice(1)}
+                active={category === cat}
+                onPress={() => { markDirty('category'); setCategory(cat); }}
+              />
+            ))}
+          </View>
+        </PageCard>
+
+        <PageCard title="Brand">
+          <PageInput
+            style={suggestedBrands.length ? undefined : styles.lastInput}
+            value={brandInput}
+            onChangeText={(v) => changeBrand(v)}
+            placeholder="Any brand"
+            autoCapitalize="words"
+            accessibilityLabel="Preferred brand"
+          />
+          {suggestedBrands.length > 0 ? <View style={styles.chips}>
+            <Chip label="Any brand" active={!brand} onPress={() => changeBrand(null)} />
+            {suggestedBrands.map((b) => {
+              const active = brand.toLowerCase() === b.toLowerCase();
+              return <Chip key={b} label={b} active={active} onPress={() => changeBrand(active ? null : b)} />;
+            })}
+          </View> : null}
+          {brand ? (
+            <Text style={[styles.hint, { color: theme.secondaryText }]}>Only {brand} prices are used for this item.</Text>
+          ) : null}
+        </PageCard>
+
+        <PageCard title={isPlus ? 'Smart Swap' : 'Smart Swap \u00b7 Plus'}>
+          <Segmented<SwapMode | 'off'>
+            options={SWAP_OPTIONS.map((o) => ({ label: o.label, value: o.value ?? 'off' }))}
+            value={swapMode ?? 'off'}
+            onChange={(v) => chooseSwapMode(v === 'off' ? undefined : v)}
+          />
+          <Text style={[styles.hint, { color: theme.secondaryText }]}>{SWAP_HINTS[swapMode ?? 'off']}</Text>
+          {isPlus && allowsFallback(swapMode) ? (
+            <PageInput
+              style={styles.backup}
+              value={swapBackup}
+              onChangeText={(v) => { markDirty('swapBackup'); setSwapBackup(v); }}
+              placeholder="Backup if it’s out of stock"
+              autoCapitalize="sentences"
+              accessibilityLabel="Backup if out of stock"
+            />
+          ) : null}
+        </PageCard>
+
+        {isEditing ? (
+          <PageCard title="Price">
+            {planned ? (
+              <Text style={[styles.price, { color: theme.text }]}>
+                {formatCents(planned.costCents)}
+                <Text style={[styles.priceStore, { color: theme.secondaryText }]}>  {planned.storeName}</Text>
+              </Text>
+            ) : itemPrice ? (
+              <Text style={[styles.price, { color: theme.text }]}>
+                ${itemPrice.price.toFixed(2)}
+                <Text style={[styles.priceStore, { color: theme.secondaryText }]}>  {itemPrice.source.storeName}</Text>
+              </Text>
+            ) : (
+              <PageText tone="quiet">No price yet.</PageText>
+            )}
+            {showPriceForm ? (
+              <>
+                <PageInput
                   value={priceInput}
                   onChangeText={setPriceInput}
-                  placeholder="Price (e.g. 4.99)"
+                  placeholder="4.99"
                   keyboardType="decimal-pad"
-                  placeholderTextColor="#bbb"
+                  accessibilityLabel="Price you paid"
+                  autoFocus
                 />
-                <TextInput
-                  style={styles.priceInputField}
+                <PageInput
                   value={priceStoreInput}
                   onChangeText={setPriceStoreInput}
                   placeholder="Store name"
-                  placeholderTextColor="#bbb"
+                  autoCapitalize="words"
+                  accessibilityLabel="Store name"
                 />
-                <TouchableOpacity
-                  style={styles.submitPriceBtn}
-                  onPress={async () => {
-                    if (!priceInput || !priceStoreInput || !existingItem) return;
-                    const price = parseFloat(priceInput);
-                    if (isNaN(price) || price <= 0) {
-                      Alert.alert('Invalid', 'Enter a valid price');
-                      return;
-                    }
-                    try {
-                      await submitCrowdPrice({
-                        itemName: existingItem.name,
-                        storeId: storeIdFromName(priceStoreInput),
-                        storeName: priceStoreInput.trim(),
-                        price,
-                        unit: existingItem.unit,
-                        quantity: existingItem.quantity,
-                        submittedBy: activeMemberId ?? 'unknown',
-                      }, existingItem.id, existingItem.name);
-                      Alert.alert('Submitted', 'Price logged successfully!');
-                      setShowPriceForm(false);
-                      setPriceInput('');
-                      setPriceStoreInput('');
-                    } catch (err) {
-                      Alert.alert('Error', 'Failed to submit price');
-                    }
-                  }}
-                >
-                  <Text style={styles.submitPriceBtnText}>Submit</Text>
-                </TouchableOpacity>
-              </View>
+                <PageButton label="Save price" kind="secondary" onPress={logPrice} />
+              </>
+            ) : (
+              <PageButton label="Add a price I paid" kind="link" onPress={() => setShowPriceForm(true)} />
             )}
-          </View>
-        </>
-      )}
+          </PageCard>
+        ) : null}
 
-      {/* Delete button (edit mode only) */}
-      {isEditing && (
-        <TouchableOpacity style={styles.deleteButton} onPress={handleDelete}>
-          <Text style={styles.deleteText}>Delete Item</Text>
-        </TouchableOpacity>
-      )}
-
-      <View style={{ height: 40 }} />
-      <PlusPaywall visible={showPaywall} onClose={() => setShowPaywall(false)} />
-    </ScrollView>
+        {isEditing ? (
+          <TouchableOpacity style={styles.delete} onPress={handleDelete} accessibilityRole="button">
+            <Text style={[styles.deleteText, { color: theme.danger }]}>Delete item</Text>
+          </TouchableOpacity>
+        ) : null}
+        <PlusPaywall visible={showPaywall} onClose={() => setShowPaywall(false)} />
+      </FormScrollView>
     </View>
   );
 }
 
-// ─── Styles ──────────────────────────────────────────────────────────────────
-
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f5f5f5',
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#fff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontFamily: fonts.semibold,
-    color: '#333',
-  },
-  cancelText: {
-    fontFamily: fonts.regular,
-    fontSize: 16,
-    color: '#666',
-  },
-  saveText: {
-    fontSize: 16,
-    fontFamily: fonts.semibold,
-    color: '#4CAF50',
-  },
-  section: {
-    margin: 12,
-    marginTop: 8,
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 3,
-    elevation: 1,
-  },
-  label: {
-    fontSize: 13,
-    color: '#666',
-    fontFamily: fonts.semibold,
-    marginBottom: 8,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  nameInput: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 8,
-    padding: 12,
-    fontFamily: fonts.regular,
-    fontSize: 16,
-    color: '#333',
-    backgroundColor: '#fafafa',
-  },
-  quantityRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  qtyButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#f0f0f0',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  qtyButtonText: {
-    fontSize: 20,
-    color: '#333',
-    fontFamily: fonts.semibold,
-  },
-  qtyInput: {
-    width: 60,
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 8,
-    padding: 8,
-    fontFamily: fonts.regular,
-    fontSize: 18,
-    textAlign: 'center',
-    color: '#333',
-    backgroundColor: '#fafafa',
-  },
-  pickerButton: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 8,
-    padding: 12,
-    backgroundColor: '#fafafa',
-  },
-  pickerButtonText: {
-    fontFamily: fonts.regular,
-    fontSize: 15,
-    color: '#333',
-  },
-  pickerArrow: {
-    fontFamily: fonts.regular,
-    fontSize: 12,
-    color: '#999',
-  },
-  brandGrid: {
-    marginBottom: 4,
-  },
-  brandHint: {
-    fontFamily: fonts.regular,
-    fontSize: 12,
-    color: '#666',
-    marginTop: 6,
-  },
-  pickerGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginTop: 10,
-  },
-  unitChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    backgroundColor: '#f0f0f0',
-    borderWidth: 1,
-    borderColor: '#e0e0e0',
-  },
-  unitChipActive: {
-    backgroundColor: '#4CAF50',
-    borderColor: '#4CAF50',
-  },
-  unitChipText: {
-    fontFamily: fonts.regular,
-    fontSize: 13,
-    color: '#555',
-  },
-  unitChipTextActive: {
-    color: '#fff',
-    fontFamily: fonts.semibold,
-  },
-  customUnitInput: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    fontFamily: fonts.regular,
-    fontSize: 13,
-    color: '#333',
-    backgroundColor: '#fafafa',
-    minWidth: 80,
-  },
-  categoryGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  categoryChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: '#f0f0f0',
-    borderWidth: 1,
-    borderColor: '#e0e0e0',
-  },
-  categoryChipActive: {
-    backgroundColor: '#4CAF50',
-    borderColor: '#4CAF50',
-  },
-  categoryChipText: {
-    fontFamily: fonts.regular,
-    fontSize: 13,
-    color: '#555',
-  },
-  categoryChipTextActive: {
-    color: '#fff',
-    fontFamily: fonts.semibold,
-  },
-  notesInput: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 8,
-    padding: 12,
-    fontFamily: fonts.regular,
-    fontSize: 14,
-    color: '#333',
-    backgroundColor: '#fafafa',
-    minHeight: 72,
-  },
-  deleteButton: {
-    margin: 12,
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 14,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#f44336',
-  },
-  deleteText: {
-    fontSize: 15,
-    color: '#f44336',
-    fontFamily: fonts.semibold,
-  },
-  priceValue: {
-    fontSize: 22,
-    fontFamily: fonts.bold,
-    color: '#333',
-    marginBottom: 4,
-  },
-  priceMeta: {
-    fontFamily: fonts.regular,
-    fontSize: 12,
-    color: '#999',
-    marginBottom: 8,
-  },
-  priceEmpty: {
-    fontFamily: fonts.regular,
-    fontSize: 13,
-    color: '#999',
-    fontStyle: 'italic',
-    marginBottom: 8,
-  },
-  logPriceBtn: {
-    backgroundColor: '#4CAF50',
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  logPriceBtnText: {
-    color: '#fff',
-    fontSize: 14,
-    fontFamily: fonts.semibold,
-  },
-  priceForm: {
-    marginTop: 12,
-    gap: 8,
-  },
-  priceInputField: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 8,
-    padding: 10,
-    fontFamily: fonts.regular,
-    fontSize: 14,
-    color: '#333',
-    backgroundColor: '#fafafa',
-  },
-  submitPriceBtn: {
-    backgroundColor: '#2196F3',
-    paddingVertical: 10,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  submitPriceBtnText: {
-    color: '#fff',
-    fontSize: 14,
-    fontFamily: fonts.semibold,
-  },
+  container: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingLeft: 8, paddingRight: 16, paddingVertical: 8 },
+  close: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { flex: 1, fontFamily: fonts.extrabold, fontSize: 26, lineHeight: 34, letterSpacing: -0.3 },
+  save: { minWidth: 84, minHeight: 48, borderRadius: 24, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' },
+  saveText: { fontFamily: fonts.bold, fontSize: 17 },
+  name: { fontFamily: fonts.bold, fontSize: 20 },
+  amount: { flexDirection: 'row', alignItems: 'center' },
+  amountLabel: { flex: 1, fontFamily: fonts.semibold, fontSize: 17 },
+  step: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  qty: { minWidth: 64, paddingVertical: 6, fontFamily: fonts.bold, fontSize: 22, textAlign: 'center' },
+  units: { marginTop: 14, marginHorizontal: -18, flexGrow: 0 },
+  unitsContent: { gap: 8, paddingHorizontal: 18 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
+  hint: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, marginTop: 10 },
+  backup: { marginTop: 12, marginBottom: 0 },
+  lastInput: { marginBottom: 0 },
+  note: { minHeight: 84, marginBottom: 0 },
+  price: { fontFamily: fonts.bold, fontSize: 24, marginBottom: 6 },
+  priceStore: { fontFamily: fonts.regular, fontSize: 16 },
+  delete: { minHeight: 52, alignItems: 'center', justifyContent: 'center' },
+  deleteText: { fontFamily: fonts.bold, fontSize: 17 },
 });

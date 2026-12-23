@@ -413,12 +413,13 @@ async function persistBrandPreferences(prefs: BrandPreferenceMap): Promise<void>
   }
   try {
     const { getDoc } = await import('../sync/yjs-adapter');
+    const { syncManager } = await import('../sync/sync-manager');
+    // Registered first, so the change below is saved and sent.
+    syncManager.registerList(FAMILY_DOC_ID);
     const doc = getDoc(FAMILY_DOC_ID);
     doc.transact(() => {
       doc.getMap(FAMILY_BRAND_MAP_KEY).set('v1', prefs);
     });
-    const { syncManager } = await import('../sync/sync-manager');
-    syncManager.registerList(FAMILY_DOC_ID);
   } catch {
     // Family doc or sync may not be active yet (solo/offline)
   }

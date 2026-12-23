@@ -1,6 +1,6 @@
 # PantryRun — Store Compliance Reference
 
-> **Declarations last reviewed:** October 11, 2026, against **v1.31.0** with the
+> **Declarations last reviewed:** December 23, 2026, against **v1.31.0** with the
 > PantryRun-hosted relay as the default (`wss://relay.pantryrun.app`).
 > **Package:** `com.shiftlogichq.pantryrun`
 > **Privacy policy URL (everywhere):** `https://www.pantryrun.app/privacy`
@@ -17,12 +17,13 @@ This document contains all declarations needed for Google Play Console and Apple
 >
 > | Flow | Readable by the developer? | Retained? |
 > |---|---|---|
-> | Encrypted list updates (Yjs, XChaCha20-Poly1305) | No — ciphertext; keys never leave the family's devices | Up to 30 days (`UPDATE_TTL_MS`) |
+> | Encrypted list updates (Yjs, XChaCha20-Poly1305) | No — ciphertext; keys never leave the family's devices | Updates: 30 days (`UPDATE_TTL_MS`). The latest encrypted snapshot of each list: until the family asks for deletion |
 > | Routing metadata: family ID, list ID, device ID (app-generated random IDs), device public key, timestamps, message sizes | Yes | Enrollments: 30 days after last connect; update metadata: with the update |
 > | IP address | Yes (in memory, rate limiting; not written to relay state) | No (Cloudflare edge logs per Cloudflare's policy) |
 > | Flyer photo (user-initiated, EXIF-stripped) | Yes — not E2E encrypted | No — processed and discarded; may pass to Alibaba Cloud Qwen-VL if `QWEN_API_KEY` is set |
 > | Region code (FSA, 3 chars) for deals / shelf prices | Yes | No (response cache is keyed by FSA, not by device) |
-> | Anonymous price contribution (opt-in, blind-token, no IDs) | Yes, unlinkable | Yes (pool) |
+> | Feedback and diagnostics (opt-in in store builds: crash reports, screens opened, buttons used, app version, phone model, any message and screenshot the person sends) | Yes | Yes |
+| Anonymous price contribution (opt-in, blind-token, no IDs) | Yes, unlinkable | Yes (pool) |
 >
 > Still true: no accounts, no analytics/ads SDKs, Sentry has no DSN in any
 > build, no push tokens, Open Food Facts (and USDA only if a build sets
@@ -76,7 +77,7 @@ Answered conservatively:
 |---|---|
 | Does your app collect or share any of the required user data types? | **Yes** |
 | Is all of the user data collected by your app encrypted in transit? | **Yes** (TLS to `relay.pantryrun.app`, Open Food Facts, USDA; list content additionally E2E) |
-| Do you provide a way for users to request that their data is deleted? | **Yes** — in-app Settings → Danger Zone → Delete All Data; relay copies expire after 30 days or on request to privacy@pantryrun.app |
+| Do you provide a way for users to request that their data is deleted? | **Yes** — in-app Settings → Delete All Data; relay copies are deleted on request to privacy@pantryrun.app (single updates also expire after 30 days) |
 
 ### Data types to declare
 
@@ -84,6 +85,9 @@ Answered conservatively:
 |---|---|---|---|---|---|---|
 | **Photos and videos → Photos** | Yes | No ¹ | **Yes** | Optional (user starts a flyer scan) | App functionality | Flyer photo goes to the developer's relay unencrypted for price extraction, then is discarded |
 | **Device or other IDs** | Yes | No | No | Optional (only once you pair / invite) | App functionality | Relay stores app-generated device ID, family ID and device public key for routing, up to 30 days after last connect |
+| **App info and performance → Crash logs, Diagnostics** | Yes | No | No | Optional (off unless switched on in Settings → Privacy) | App functionality, Analytics | Crash reports and performance events go to the developer's relay |
+| **App activity → App interactions** | Yes | No | No | Optional (same switch) | Analytics | Screens opened and buttons used, never item names |
+| **App activity → Other user-generated content** | Yes | No | No | Optional | App functionality | Feedback messages and screenshots people choose to send; also covers the encrypted list copies, see below |
 | **Location → Approximate location** | Yes | No | **Yes** | Optional | App functionality | The 3-character postal prefix (FSA) is sent for regional deal / shelf-price lookups; not stored per device |
 
 ¹ If the operator sets `QWEN_API_KEY`, flyer photos are sent to Alibaba Cloud
@@ -112,7 +116,7 @@ Answered conservatively:
 - **Price contributions (opt-in):** blind-token, no device/family ID, week-level
   timestamp — anonymous; not user data under Play's definition. If in doubt,
   declare **App activity → Other actions** as optional, not linked.
-- **Crash logs:** none sent (no Sentry DSN).
+- **Sentry:** not used (no DSN). Crash reports go only through the opt-in above.
 - **IP address:** not a Play data type; disclosed in the privacy policy.
 
 ### Security Practices
@@ -237,19 +241,7 @@ native tree is committed):
 https://www.pantryrun.app/privacy
 ```
 
-**Short Description (80 chars max):**
-```
-Private family grocery lists. End-to-end encrypted sync. No accounts needed.
-```
-
-**Full Description excerpt for privacy:**
-```
-🔒 PRIVACY-FIRST
-• Your lists stay on YOUR device and sync end-to-end encrypted
-• No accounts, no sign-ups, no ads, no analytics, no tracking
-• Free sync through the PantryRun relay, which can't read your lists — or run your own server
-• Read exactly what we can and can't see: www.pantryrun.app/privacy
-```
+Name, descriptions and picture order: [PLAY_LISTING.md](PLAY_LISTING.md).
 
 ### Apple App Store Listing
 

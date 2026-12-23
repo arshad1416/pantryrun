@@ -19,9 +19,7 @@ module.exports = {
     '^expo-modules-core$': '<rootDir>/__mocks__/expo-modules-core.ts',
     '^@nozbe/watermelondb$': '<rootDir>/__mocks__/watermelondb.ts',
     '^@nozbe/watermelondb/(.*)$': '<rootDir>/__mocks__/watermelondb.ts',
-    '\\.(png|jpg|jpeg|riv)$': '<rootDir>/__mocks__/file-stub.js',
-    '^@rive-app/react-native$': '<rootDir>/__mocks__/rive-react-native.js',
-    '^lottie-react-native$': '<rootDir>/__mocks__/lottie-react-native.js',
+    '\\.(png|jpg|jpeg)$': '<rootDir>/__mocks__/file-stub.js',
     '^react-native-libsodium$': '<rootDir>/__mocks__/react-native-libsodium.js',
   },
 };

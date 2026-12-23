@@ -203,6 +203,24 @@ describe('useGroceryStore swipe toggle, delete, and undo restore round-trip', ()
     expect(restoredYjsItem?.deletedAt).toBeNull();
   });
 
+  it('clears bought items together, on this list only, and each can come back', async () => {
+    const { useGroceryStore } = await import('../src/state/useGroceryStore');
+    const store = useGroceryStore.getState();
+    const here = 'list-clear';
+    const base = { quantity: 1, unit: 'pcs', category: 'dairy', isChecked: true, sortOrder: 0, addedBy: 'me' };
+    const milk = await store.addItem({ ...base, name: 'Milk', listId: here } as never);
+    const eggs = await store.addItem({ ...base, name: 'Eggs', listId: here } as never);
+    const other = await store.addItem({ ...base, name: 'Rope', listId: 'list-other' } as never);
+
+    store.clearItems(here, [milk.id, eggs.id, other.id]);
+    const after = useGroceryStore.getState().items;
+    expect([after[milk.id].isDeleted, after[eggs.id].isDeleted, after[other.id].isDeleted]).toEqual([true, true, false]);
+    expect(extractItems(here).filter((i) => !i.isDeleted)).toHaveLength(0);
+
+    await store.restoreItem(milk.id);
+    expect(extractItems(here).filter((i) => !i.isDeleted).map((i) => i.name)).toEqual(['Milk']);
+  });
+
   it('restoreItem is a safe no-op for non-deleted or unknown items', async () => {
     const { useGroceryStore } = await import('../src/state/useGroceryStore');
     const listId = 'list-swipe-2';
@@ -283,13 +301,14 @@ describe('ItemRow, UndoToast, and GroceryListScreen swipe/undo wiring', () => {
     expect(undoToastSrc).toContain('styles.messageTouch');
     expect(undoToastSrc).not.toContain('styles.toastTouchable');
     expect(undoToastSrc).toMatch(/bottom:\s*156/);
-    expect(undoToastSrc).toMatch(/elevation:\s*16/);
+    // Elevation on a fading view flashes a hollow grey box on Android.
+    expect(undoToastSrc).not.toMatch(/elevation:\s*\d/);
   });
 
   it('GroceryListScreen passes onDelete={handleSwipeDelete}, renders UndoToast after the AddBar, and applies idempotent undoAction', () => {
     const matches = screenSrc.match(/onDelete=\{handleSwipeDelete\}/g) ?? [];
-    expect(matches.length).toBe(2);
-    expect(screenSrc).toContain('restoreItem(action.itemId)');
+    expect(matches.length).toBe(1);
+    expect(screenSrc).toContain('action.itemIds.map((id) => restoreItem(id))');
     expect(screenSrc).toContain("action.kind === 'restoreDeleted'");
     expect(screenSrc).toContain('current.isChecked !== action.targetChecked');
     expect(screenSrc).toContain('key={toastState.toastKey}');

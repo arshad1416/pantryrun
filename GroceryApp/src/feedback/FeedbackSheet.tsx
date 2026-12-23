@@ -7,9 +7,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Dimensions,
   Image,
-  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -27,6 +25,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import UndoToast from '../components/UndoToast';
 import { themeColors } from '../components/groceryTheme';
 import { fonts } from '../components/typography';
+import { useKeyboardLift } from '../hooks/useKeyboardLift';
 import { useActiveTheme } from '../state/useThemeStore';
 import {
   FEEDBACK_CATEGORIES,
@@ -61,32 +60,13 @@ export default function FeedbackSheet({
   const { height: windowHeight } = useWindowDimensions();
   const theme = themeColors[useActiveTheme()];
 
-  const [lift, setLift] = useState(0);
+  const lift = useKeyboardLift();
   const [message, setMessage] = useState('');
   const [category, setCategory] = useState<FeedbackCategory>('bug');
   const [includeScreenshot, setIncludeScreenshot] = useState(true);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
-
-  // Edge-to-edge means adjustResize no longer shrinks the window, so lift the
-  // sheet by the keyboard height ourselves on Android.
-  useEffect(() => {
-    if (Platform.OS !== 'android') return;
-    const show = Keyboard.addListener('keyboardDidShow', (e) => {
-      const computed = Dimensions.get('screen').height - e.endCoordinates.screenY;
-      setLift(
-        Number.isFinite(computed) && computed > 0
-          ? computed
-          : e.endCoordinates.height + insets.bottom,
-      );
-    });
-    const hide = Keyboard.addListener('keyboardDidHide', () => setLift(0));
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, [insets.bottom]);
 
   useEffect(() => {
     if (!visible) return;

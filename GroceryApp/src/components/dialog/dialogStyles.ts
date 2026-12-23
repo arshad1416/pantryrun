@@ -8,7 +8,7 @@ import type { ThemeColors } from '../groceryTheme';
 import { fonts } from '../typography';
 import type { DialogButton } from './dialogStore';
 
-export type ButtonVariant = 'primary' | 'destructive' | 'secondary';
+export type ButtonVariant = 'primary' | 'destructive' | 'quietDestructive' | 'secondary';
 
 export const dialogMetrics = {
   cardRadius: 24,
@@ -77,7 +77,9 @@ export function buttonColors(
     case 'primary':
       return { backgroundColor: theme.primary, color: theme.onPrimary };
     case 'destructive':
-      return { backgroundColor: theme.danger, color: '#FFFFFF' };
+      return { backgroundColor: theme.dangerFill, color: '#FFFFFF' };
+    case 'quietDestructive':
+      return { backgroundColor: theme.btnBg, color: theme.danger };
     default:
       return { backgroundColor: theme.btnBg, color: theme.btnText };
   }
@@ -92,6 +94,8 @@ export function buttonVariant(
   index: number,
   buttons: DialogButton[],
 ): ButtonVariant {
+  // Four or more is a menu of equals: nothing shouts, and delete is just red text.
+  if (buttons.length >= 4) return button.style === 'destructive' ? 'quietDestructive' : 'secondary';
   if (button.style === 'destructive') return 'destructive';
   if (button.style === 'cancel') return 'secondary';
   let lastPlain = -1;

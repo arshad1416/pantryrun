@@ -59,11 +59,12 @@ export type ConnectionState = 'disconnected' | 'connecting' | 'connected' | 'err
 /**
  * What the user sees when the relay no longer accepts this device's token.
  * Retrying cannot fix it — the token expired (30 days unused) or the relay
- * forgot the enrollment — so the client stops and says how to recover.
+ * forgot the enrollment — so the client stops. bootstrap.ts then tries once to
+ * sign this phone in again and shows this only when that fails.
  */
 export const RELAY_AUTH_REJECTED_MESSAGE =
-  "This device is no longer paired with your family's sync server. Ask a family member " +
-  'for a new invite and pair again (Settings → Pair a device). Your lists are still saved on this device.';
+  'Sharing has stopped on this phone. Ask a family member for a new invite, then tap ' +
+  'Family → Join a family. Your lists are still saved here.';
 
 export interface OfflineEntry {
   update: Uint8Array;

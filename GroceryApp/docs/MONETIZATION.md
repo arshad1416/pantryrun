@@ -79,7 +79,14 @@ Play Console:
 - Data safety: purchase history.
 - `https://www.pantryrun.app/terms` and `/privacy` must be live pages.
 
-Decision (owner, 2026-07-06): **v1 ships fully free and self-hosted-only.**
+Decision (owner, 2026-12-22): **Plus is free for everyone at launch.**
+`PLUS_FREE_EARLY_ACCESS` in `src/config/earlyAccess.ts` unlocks it in every
+build and replaces the purchase sheet with one that says it is free for now
+and that nobody is charged unless they choose to subscribe later. To start
+charging: set it to `false`, tell people in the app first (the sheet promises
+that), and have the store products above ready.
+
+Older decision (owner, 2026-07-06): **v1 ships fully free and self-hosted-only.**
 The managed-tier UI is hidden behind `MANAGED_TIER_ENABLED = false` in
 `SettingsScreen.tsx` because there is no in-app way to buy it, and Apple
 Guideline 3.1.1 requires digital features/services used in-app to be sold via

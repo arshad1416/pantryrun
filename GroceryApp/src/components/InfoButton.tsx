@@ -31,7 +31,7 @@ export default function InfoButton({ helpKey }: InfoButtonProps) {
       accessibilityHint="Shows an explanation"
       testID={`info-${helpKey}`}
     >
-      <Text style={[styles.glyph, { color: theme.primary }]}>i</Text>
+      <Text style={[styles.glyph, { color: theme.link }]}>i</Text>
     </TouchableOpacity>
   );
 }

@@ -1,24 +1,26 @@
 /**
- * Foreground notification behavior configuration.
- *
- * Configures expo-notifications to display notifications even when the app
- * is in the foreground. Call this once at app startup (before any
- * notifications arrive).
+ * What a family notification does while the app is open. Call once at startup,
+ * before any notification arrives.
  */
 
 import * as Notifications from 'expo-notifications';
+import { useGroceryStore } from '../state/useGroceryStore';
 
 /**
- * Configure how notifications are displayed when the app is in the foreground.
- * Shows banner, list entry, plays sound, and sets badge.
+ * A banner shows over other screens, but not for the list already being looked
+ * at: the item appears there by itself, with a line saying who added it.
  */
 export function configureForegroundNotificationBehavior(): void {
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: true,
-      shouldShowList: true,
-      shouldPlaySound: true,
-      shouldSetBadge: true,
-    }),
+    handleNotification: async (notification) => {
+      const listId = notification?.request?.content?.data?.listId;
+      const onScreen = !!listId && useGroceryStore.getState().openListId === listId;
+      return {
+        shouldShowBanner: !onScreen,
+        shouldShowList: !onScreen,
+        shouldPlaySound: !onScreen,
+        shouldSetBadge: !onScreen,
+      };
+    },
   });
 }

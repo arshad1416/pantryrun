@@ -1,23 +1,21 @@
 /**
- * StopOptimizer — collapsible multi-stop route optimization UI.
- *
- * Renders route proposals computed by GroceryListScreen from the same
- * basket analysis as the store cards, plus the trip-plan controls:
- * stop cap, shopping day, driving radius, confirmed memberships and whether "sale only"
- * holds are needed now. The trip sheet's plan is derived live from the
- * current analysis — never a snapshot — so an edit, refresh or clock tick
- * while it's open can't leave a stale recommendation on screen.
+ * StopOptimizer — the Shop tab's "Plan my trip": the best plan for this list,
+ * what single stores would cost, then the choices behind it (distance, stops,
+ * day, memberships). It is worked out live from the list's basket analysis,
+ * never a snapshot, so an edit or a price refresh can't leave a stale
+ * recommendation on screen.
  */
 
-import React, { useState, useMemo, useCallback } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
-import { solvePlan, type BasketAnalysis, type BasketItem } from '../pricing/basket';
-import type { StopProposal } from '../pricing/stop-optimizer';
+import React, { useCallback, useMemo, useState } from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { solvePlan, suggestPlan, type BasketAnalysis, type BasketItem } from '../pricing/basket';
 import { toTripPlan } from '../pricing/trip-plan';
 import { MEMBERSHIP_STORES, type MembershipStore } from '../pricing/membership-stores';
 import { DRIVING_RADIUS_OPTIONS_KM } from '../pricing/driving-radius';
+import { StoreLogo } from '../pricing/store-branding';
 import { useActiveTheme } from '../state/useThemeStore';
-import MaxStopsStepper from './MaxStopsStepper';
+import Segmented from './Segmented';
 import TripPlanSheet from './TripPlanSheet';
 import { themeColors } from './groceryTheme';
 import { fonts } from './typography';
@@ -35,80 +33,120 @@ export interface PlanOptions {
   requireHeld: boolean;
 }
 
+/** What the priced part of the list costs at one store. */
+export interface StoreTotal {
+  storeId: string;
+  storeName: string;
+  total: number;
+  coveredCount: number;
+  totalCount: number;
+}
+
 interface StopOptimizerProps {
   /** Basket lines the analysis was built from */
   items: BasketItem[];
   analysis: BasketAnalysis;
-  proposals: StopProposal[];
   storeNameMap: Record<string, string>;
   options: PlanOptions;
   onChangeOptions: (options: PlanOptions) => void;
+  /** Each store on its own, most items first */
+  stores: StoreTotal[];
   /** Clock the analysis was evaluated at */
   now: number;
-  selectedRouteNumStops?: number | null;
-  onSelectRouteNumStops?: (numStops: number | null) => void;
+  /** Shop this plan: the list sorted by its stores. */
+  onStart: (storeIds: string[]) => void;
+  /** Prices are still being looked up */
+  loading?: boolean;
   /** Membership stores to ask about (default: Costco only) */
   membershipStores?: MembershipStore[];
   /** Shown when nearby prices were left out for being beyond the radius */
   radiusNotice?: string | null;
 }
 
-const DAY_LABELS: Record<ShoppingDay, string> = {
-  today: 'Today',
-  tomorrow: 'Tomorrow',
-  week: 'Next 7 days',
-};
+const STOP_CHOICES = [1, 2, 3].map((n) => ({
+  value: n,
+  label: String(n),
+  accessibilityLabel: n === 1 ? 'At most 1 stop' : `At most ${n} stops`,
+}));
+const RADIUS_CHOICES = DRIVING_RADIUS_OPTIONS_KM.map((km) => ({
+  value: km as number,
+  label: String(km),
+  accessibilityLabel: `${km} kilometres`,
+}));
+const DAY_CHOICES: { value: ShoppingDay; label: string }[] = [
+  { value: 'today', label: 'Today' },
+  { value: 'tomorrow', label: 'Tomorrow' },
+  { value: 'week', label: 'This week' },
+];
+
+const money = (n: number) => `$${n.toFixed(2)}`;
+const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
 export default function StopOptimizer({
   items,
   analysis,
-  proposals,
   storeNameMap,
   options,
   onChangeOptions,
+  stores,
   now,
-  selectedRouteNumStops = null,
-  onSelectRouteNumStops,
+  onStart,
+  loading = false,
   membershipStores = MEMBERSHIP_STORES.filter((m) => m.id === 'costco'),
   radiusNotice = null,
 }: StopOptimizerProps) {
-  const [expanded, setExpanded] = useState(false);
-  const [showTripSheet, setShowTripSheet] = useState(false);
-  const activeTheme = useActiveTheme();
-  const theme = themeColors[activeTheme];
+  const [showPrices, setShowPrices] = useState(false);
+  const theme = themeColors[useActiveTheme()];
   const setOption = useCallback(
     <K extends keyof PlanOptions>(key: K, value: PlanOptions[K]) => onChangeOptions({ ...options, [key]: value }),
     [options, onChangeOptions],
   );
 
-  // Live: recomputed whenever the analysis (prices, list, rules, clock) or options change.
-  const tripPlan = useMemo(() => {
-    if (!showTripSheet) return null;
+  const plan = useMemo(() => {
     const ctx = { requireHeldItems: options.requireHeld };
     return toTripPlan(
       items,
-      solvePlan(analysis, options.maxStops, ctx),
+      suggestPlan(analysis, options.maxStops, ctx),
       solvePlan(analysis, 1, ctx),
       storeNameMap,
       now,
     );
-  }, [showTripSheet, items, analysis, options.maxStops, options.requireHeld, storeNameMap, now]);
+  }, [items, analysis, options.maxStops, options.requireHeld, storeNameMap, now]);
 
-  // "Best value" goes to the cheapest route that leaves nothing unsupplied —
-  // never to a route that's cheap because it leaves items out.
-  const bestValueNumStops = useMemo(() => {
-    let best: StopProposal | null = null;
-    for (const p of proposals) {
-      if (p.plan.fulfillment === 'incomplete') continue;
-      if (!best || p.totalCost < best.totalCost) best = p;
-    }
-    return proposals.length > 1 ? best?.numStops ?? null : null;
-  }, [proposals]);
+  const hasPlan = plan.costedCount > 0;
+  const saving = hasPlan && plan.numStops > 1 && plan.savings !== null && plan.savings >= 0.01 ? plan.savings : 0;
+  const left = plan.unassigned.length;
+  const others = stores.filter((st) => plan.numStops > 1 || st.storeId !== plan.stops[0]?.storeId).slice(0, 3);
+  // The cheapest split was skipped because it saves too little: say so.
+  const skipped = useMemo(() => {
+    if (!hasPlan) return 0;
+    const ctx = { requireHeldItems: options.requireHeld };
+    const cheapest = solvePlan(analysis, options.maxStops, ctx);
+    return cheapest.costedCount === plan.costedCount && cheapest.storeIds.length > plan.numStops
+      ? plan.totalCost - cheapest.totalCents / 100
+      : 0;
+  }, [analysis, hasPlan, options.maxStops, options.requireHeld, plan]);
 
-  // Largest honest saving: only proposals compared against the same lines
-  const maxSavings = Math.max(0, ...proposals.map((p) => p.savingsVsOneStop ?? 0));
-  const best = proposals[proposals.length - 1];
-  const noCompletePlan = proposals.length > 0 && proposals.every((p) => p.plan.fulfillment === 'incomplete');
+  const card = [styles.card, { backgroundColor: theme.cardBg }];
+  const cardTitle = [styles.cardTitle, { color: theme.title }];
+  const optionLabel = [styles.optionLabel, { color: theme.secondaryText }];
+  const check = (label: string, checked: boolean, onPress: () => void) => (
+    <TouchableOpacity
+      key={label}
+      style={styles.check}
+      onPress={onPress}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+      accessibilityLabel={label}
+    >
+      <Ionicons
+        name={checked ? 'checkbox' : 'square-outline'}
+        size={24}
+        color={checked ? theme.primary : theme.secondaryText}
+      />
+      <Text style={[styles.checkText, { color: theme.text }]}>{label}</Text>
+    </TouchableOpacity>
+  );
   const toggleMembership = (id: string) =>
     setOption(
       'memberships',
@@ -116,355 +154,182 @@ export default function StopOptimizer({
     );
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-      <TouchableOpacity
-        style={styles.header}
-        onPress={() => setExpanded((prev) => !prev)}
-        activeOpacity={0.7}
-      >
-        <View style={styles.headerLeft}>
-          <Text style={[styles.headerTitle, { color: theme.text }]}>🗺️ Smart Route Optimizer</Text>
-          {maxSavings > 0 && !expanded && !noCompletePlan && (
-            <View style={[styles.savingBadgeHeader, { backgroundColor: theme.savingsBg }]}>
-              <Text style={[styles.savingBadgeTextHeader, { color: theme.savingsText }]}>
-                Save up to ${maxSavings.toFixed(2)} vs 1 stop
-              </Text>
-            </View>
-          )}
+    <View style={styles.container}>
+      {saving > 0 ? (
+        <View style={[styles.savePill, { backgroundColor: theme.savingsBg }]}>
+          <Text style={[styles.saveText, { color: theme.savingsText }]}>Save {money(saving)} vs one store</Text>
         </View>
-        <Text style={[styles.chevron, { color: theme.secondaryText }]}>
-          {expanded ? '▲' : '▼'}
-        </Text>
-      </TouchableOpacity>
+      ) : null}
 
-      {expanded && (
-        <View style={[styles.body, { borderTopColor: theme.border }]}>
-          {noCompletePlan && best && (
-            <Text style={[styles.notice, { color: theme.unassignedText }]}>
-              No complete plan with these stores — {best.missingItemIds.length} item
-              {best.missingItemIds.length === 1 ? '' : 's'} can't be priced
-              {options.requireHeld && best.heldItemIds.length > 0
-                ? ` and ${best.heldItemIds.length} held for a sale`
-                : ''}
-              . Totals below are partial and not a cheapest-basket claim.
-            </Text>
-          )}
-          {proposals.length > 0 && (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.scrollContent}
-            >
-              {proposals.map((prop) => {
-                const isSelected = selectedRouteNumStops === prop.numStops;
-                const isBestValue = prop.numStops === bestValueNumStops;
-                const isIncomplete = prop.plan.fulfillment === 'incomplete';
-                const missing = prop.missingItemIds.length;
-                const held = prop.heldItemIds.length;
-
-                return (
-                  <TouchableOpacity
-                    key={prop.numStops}
-                    style={[
-                      styles.card,
-                      {
-                        backgroundColor: theme.cardBg,
-                        borderColor: isSelected
-                          ? theme.primary
-                          : isBestValue
-                          ? theme.bestValueBorder
-                          : theme.border,
-                        borderWidth: isSelected || isBestValue ? 2 : 1,
-                      },
-                    ]}
-                    onPress={() => onSelectRouteNumStops?.(isSelected ? null : prop.numStops)}
-                    activeOpacity={0.8}
-                  >
-                    {isBestValue && (
-                      <View style={[styles.bestValueBadge, { backgroundColor: theme.bestValueBg }]}>
-                        <Text style={[styles.bestValueText, { color: theme.bestValueText }]}>
-                          {prop.plan.claim === 'verified' ? 'BEST VALUE' : 'LOWEST ESTIMATE'}
-                        </Text>
-                      </View>
-                    )}
-                    <Text style={[styles.cardTitle, { color: theme.text }]}>
-                      {prop.numStops} {prop.numStops === 1 ? 'STOP' : 'STOPS'}
-                    </Text>
-                    <Text style={[styles.cardTotal, { color: theme.text }]}>
-                      {isIncomplete ? 'Partial: ' : prop.plan.claim === 'verified' ? 'Total: ' : 'Est. Total: '}
-                      <Text style={[styles.bold, { color: theme.text }]}>
-                        ${prop.totalCost.toFixed(2)}
-                      </Text>
-                    </Text>
-                    <Text style={[styles.cardStores, { color: theme.secondaryText }]} numberOfLines={2}>
-                      {prop.stores.map((s) => s.storeName).join(' + ')}
-                    </Text>
-                    <Text style={[styles.cardStores, { color: missing > 0 ? theme.unassignedText : theme.secondaryText }]}>
-                      {`${prop.coveredCount} of ${prop.totalCount} items priced`}
-                      {held > 0 ? ` · ${held} held (sale only)` : ''}
-                      {missing > 0 ? ` · ${missing} not priced` : ''}
-                    </Text>
-                    {prop.savingsVsOneStop === null && prop.numStops > 1 && (
-                      <Text style={[styles.cardStores, { color: theme.secondaryText }]}>
-                        Savings unavailable — 1 stop prices different items
-                      </Text>
-                    )}
-                    {prop.savingsVsOneStop !== null && prop.savingsVsOneStop > 0 && (
-                      <View style={[styles.savingsBadge, { backgroundColor: theme.savingsBg }]}>
-                        <Text style={[styles.savingsText, { color: theme.savingsText }]}>
-                          * Saves ${prop.savingsVsOneStop.toFixed(2)} vs 1 stop
-                        </Text>
-                      </View>
-                    )}
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          )}
-          {/* Plan controls + Plan My Trip button */}
-          <View style={styles.planSection}>
-            <Text style={[styles.planLabel, { color: theme.secondaryText }]}>
-              Max stops:
-            </Text>
-            <MaxStopsStepper value={options.maxStops} onChange={(n) => setOption('maxStops', n)} />
-            <Text style={[styles.planLabel, { color: theme.secondaryText }]}>
-              Shopping:
-            </Text>
-            <View style={styles.chipRow}>
-              {(Object.keys(DAY_LABELS) as ShoppingDay[]).map((day) => {
-                const active = options.shoppingDay === day;
-                return (
-                  <TouchableOpacity
-                    key={day}
-                    style={[styles.chip, { borderColor: active ? theme.primary : theme.border, backgroundColor: active ? theme.primary : 'transparent' }]}
-                    onPress={() => setOption('shoppingDay', day)}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                  >
-                    <Text style={[styles.chipText, { color: active ? '#FFFFFF' : theme.text }]}>{DAY_LABELS[day]}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-            <Text style={[styles.planLabel, { color: theme.secondaryText }]}>
-              Driving radius:
-            </Text>
-            <View style={styles.chipRow}>
-              {DRIVING_RADIUS_OPTIONS_KM.map((km) => {
-                const active = options.radiusKm === km;
-                return (
-                  <TouchableOpacity
-                    key={km}
-                    style={[styles.chip, { borderColor: active ? theme.primary : theme.border, backgroundColor: active ? theme.primary : 'transparent' }]}
-                    onPress={() => setOption('radiusKm', km)}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    accessibilityLabel={`Driving radius ${km} kilometres`}
-                  >
-                    <Text style={[styles.chipText, { color: active ? '#FFFFFF' : theme.text }]}>{km} km</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-            {radiusNotice ? (
-              <Text style={[styles.notice, { color: theme.unassignedText }]}>{radiusNotice}</Text>
-            ) : null}
-            <Text style={[styles.planLabel, { color: theme.secondaryText }]}>
-              Memberships:
-            </Text>
-            <View style={styles.chipRow}>
-              {membershipStores.map((m) => {
-                const confirmed = options.memberships.includes(m.id);
-                return (
-                  <TouchableOpacity
-                    key={m.id}
-                    style={[styles.chip, { borderColor: confirmed ? theme.primary : theme.border }]}
-                    onPress={() => toggleMembership(m.id)}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: confirmed }}
-                  >
-                    <Text style={[styles.chipText, { color: theme.text }]}>
-                      {confirmed ? '☑' : '☐'} I have a {m.name} membership
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-            <View style={styles.chipRow}>
-              <TouchableOpacity
-                style={[styles.chip, { borderColor: options.requireHeld ? theme.primary : theme.border }]}
-                onPress={() => setOption('requireHeld', !options.requireHeld)}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: options.requireHeld }}
-              >
-                <Text style={[styles.chipText, { color: theme.text }]}>
-                  {options.requireHeld ? '☑' : '☐'} Need "sale only" items now
-                </Text>
-              </TouchableOpacity>
-            </View>
-            <TouchableOpacity
-              style={[styles.planButton, { backgroundColor: theme.primary }]}
-              onPress={() => setShowTripSheet(true)}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.planButtonText}>Plan My Trip</Text>
-            </TouchableOpacity>
+      {hasPlan ? (
+        <View style={[styles.plan, { backgroundColor: theme.cardBg }]}>
+          <View style={[styles.planHeader, { backgroundColor: theme.sectionBg }]}>
+            <Text style={[styles.planTitle, { color: theme.title }]}>{plan.numStops === 1 ? 'Best plan: one stop' : `Best plan: ${plan.numStops} stops`}</Text>
+            <MaterialCommunityIcons name="map-marker-path" size={28} color={theme.coral} />
           </View>
+          {plan.stops.map((stop) => (
+            <View key={stop.storeId} style={[styles.stop, { borderBottomColor: theme.divider }]}>
+              <StoreLogo storeId={stop.storeId} size={32} />
+              <View style={styles.flex}>
+                <Text style={[styles.stopName, { color: theme.text }]} numberOfLines={2}>{stop.storeName}</Text>
+                <Text style={[styles.stopCount, { color: theme.secondaryText }]}>{count(stop.items.length, 'item')}</Text>
+              </View>
+              <Text style={[styles.stopTotal, { color: theme.text }]}>{money(stop.subtotal)}</Text>
+            </View>
+          ))}
+          <View style={styles.total}>
+            <Text style={[styles.planTitle, styles.flex, { color: theme.title }]}>
+              {plan.claim === 'verified' ? 'Total' : 'Estimated total'}
+            </Text>
+            <Text style={[styles.totalValue, { color: theme.title }]}>{money(plan.totalCost)}</Text>
+          </View>
+          {left > 0 || plan.held.length > 0 ? (
+            <Text style={[styles.planNote, { color: theme.secondaryText }]}>
+              {[
+                left > 0 ? `No price yet for ${count(left, 'item')}, so ${left === 1 ? "it isn't" : "they aren't"} in the total.` : null,
+                plan.held.length > 0 ? `${count(plan.held.length, 'item')} waiting for a sale.` : null,
+              ].filter(Boolean).join(' ')}
+            </Text>
+          ) : null}
+          {skipped >= 0.01 ? (
+            <Text style={[styles.planNote, { color: theme.secondaryText }]}>
+              A second stop would save only {money(skipped)}, so it isn't worth the drive.
+            </Text>
+          ) : null}
+        </View>
+      ) : (
+        <View style={card}>
+          <Text style={cardTitle}>
+            {items.length === 0 ? 'Your list is empty' : loading ? 'Looking for prices…' : 'No prices for this list yet'}
+          </Text>
+          <Text style={[styles.note, { color: theme.secondaryText, marginTop: 0 }]}>
+            {items.length === 0
+              ? 'Add a few things and the best place to buy them shows up here.'
+              : loading
+                ? 'This takes a few seconds.'
+                : 'Nearby stores have no match for these items right now. Try driving a little farther, or simpler names like "milk".'}
+          </Text>
         </View>
       )}
-      {/* Trip Plan Sheet */}
-      <TripPlanSheet
-        visible={showTripSheet}
-        plan={tripPlan}
-        onClose={() => setShowTripSheet(false)}
-      />
+
+      {hasPlan ? (
+        <>
+          <TouchableOpacity
+            style={[styles.start, { backgroundColor: theme.primary }]}
+            onPress={() => onStart(plan.stops.map((s) => s.storeId))}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="Start shopping"
+          >
+            <Text style={[styles.startText, { color: theme.onPrimary }]}>Start shopping</Text>
+            <Ionicons name="arrow-forward" size={22} color={theme.onPrimary} />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.link} onPress={() => setShowPrices(true)} accessibilityRole="button">
+            <Text style={[styles.linkText, { color: theme.title }]}>See every price</Text>
+          </TouchableOpacity>
+        </>
+      ) : null}
+
+      {hasPlan && others.length > 0 ? (
+        <View style={card}>
+          <Text style={cardTitle}>Or go to one store</Text>
+          {others.map((st) => (
+            <TouchableOpacity
+              key={st.storeId}
+              style={styles.other}
+              onPress={() => onStart([st.storeId])}
+              accessibilityRole="button"
+              accessibilityLabel={`Shop at ${st.storeName}, ${money(st.total)} for ${st.coveredCount} of ${st.totalCount} items`}
+            >
+              <StoreLogo storeId={st.storeId} size={32} />
+              <View style={styles.flex}>
+                <Text style={[styles.stopName, { color: theme.text }]} numberOfLines={2}>{st.storeName}</Text>
+                <Text style={[styles.stopCount, { color: theme.secondaryText }]}>
+                  {st.coveredCount === st.totalCount
+                    ? count(st.totalCount, 'item')
+                    : `Prices for ${st.coveredCount} of ${st.totalCount} items`}
+                </Text>
+              </View>
+              <Text style={[styles.stopTotal, { color: theme.text }]}>{money(st.total)}</Text>
+              <Ionicons name="chevron-forward" size={18} color={theme.secondaryText} />
+            </TouchableOpacity>
+          ))}
+        </View>
+      ) : null}
+
+      <View style={card}>
+        <Text style={cardTitle}>Your trip</Text>
+        <Text style={optionLabel}>How far you'll drive, in km</Text>
+        <Segmented options={RADIUS_CHOICES} value={options.radiusKm} onChange={(km) => setOption('radiusKm', km)} />
+        {radiusNotice ? <Text style={[styles.note, { color: theme.secondaryText }]}>{radiusNotice}</Text> : null}
+        <Text style={optionLabel}>Most stops</Text>
+        <Segmented
+          options={STOP_CHOICES}
+          value={Math.min(options.maxStops, STOP_CHOICES.length)}
+          onChange={(n) => setOption('maxStops', n)}
+        />
+        <Text style={optionLabel}>When you're going</Text>
+        <Segmented options={DAY_CHOICES} value={options.shoppingDay} onChange={(d) => setOption('shoppingDay', d)} />
+        <View style={styles.checks}>
+          {membershipStores.map((m) =>
+            check(`I have a ${m.name} membership`, options.memberships.includes(m.id), () => toggleMembership(m.id)),
+          )}
+          {check('Buy "sale only" items even at full price', options.requireHeld, () =>
+            setOption('requireHeld', !options.requireHeld),
+          )}
+        </View>
+      </View>
+
+      <TripPlanSheet visible={showPrices && hasPlan} plan={plan} onClose={() => setShowPrices(false)} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    marginHorizontal: 12,
-    marginBottom: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  header: {
+  container: { paddingHorizontal: 16, paddingTop: 4, gap: 12 },
+  flex: { flex: 1 },
+  savePill: { alignSelf: 'flex-start', borderRadius: 20, paddingHorizontal: 16, paddingVertical: 7, marginLeft: 4 },
+  saveText: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 24 },
+  card: { borderRadius: 22, padding: 16 },
+  cardTitle: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 24, marginBottom: 4 },
+  optionLabel: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, marginTop: 12, marginBottom: 6 },
+  note: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, marginTop: 10 },
+  other: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 6 },
+  checks: { marginTop: 12 },
+  check: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
+  checkText: { flex: 1, fontFamily: fonts.semibold, fontSize: 16, lineHeight: 21 },
+  plan: { borderRadius: 22, overflow: 'hidden' },
+  planHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 14,
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
     paddingVertical: 12,
   },
-  headerLeft: {
+  planTitle: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 26 },
+  stop: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  headerTitle: {
-    fontSize: 14,
-    fontFamily: fonts.semibold,
-  },
-  savingBadgeHeader: {
-    marginLeft: 8,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  savingBadgeTextHeader: {
-    fontSize: 10,
-    fontFamily: fonts.bold,
-  },
-  chevron: {
-    fontFamily: fonts.regular,
-    fontSize: 10,
-  },
-  body: {
+    gap: 12,
+    marginHorizontal: 16,
     paddingVertical: 12,
-    borderTopWidth: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  scrollContent: {
-    paddingHorizontal: 12,
-    paddingTop: 8, // space for BEST VALUE badge overlay
-  },
-  card: {
-    width: 170,
-    padding: 12,
-    marginRight: 10,
-    borderRadius: 12,
-    position: 'relative',
-    justifyContent: 'space-between',
-    minHeight: 115,
-  },
-  bestValueBadge: {
-    position: 'absolute',
-    top: -10,
-    right: 8,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-    borderWidth: 1,
-    borderColor: '#10B981',
-  },
-  bestValueText: {
-    fontSize: 8,
-    fontFamily: fonts.extrabold,
-  },
-  cardTitle: {
-    fontSize: 12,
-    fontFamily: fonts.bold,
-    letterSpacing: 0.5,
-    marginBottom: 4,
-  },
-  cardTotal: {
-    fontFamily: fonts.regular,
-    fontSize: 13,
-    marginBottom: 4,
-  },
-  cardStores: {
-    fontFamily: fonts.regular,
-    fontSize: 11,
-    lineHeight: 14,
-    marginBottom: 6,
-    flex: 1,
-  },
-  bold: {
-    fontFamily: fonts.bold,
-  },
-  savingsBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-    borderRadius: 6,
-    alignSelf: 'flex-start',
-  },
-  savingsText: {
-    fontSize: 10,
-    fontFamily: fonts.bold,
-  },
-  planSection: {
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingBottom: 12,
-    paddingTop: 4,
-    gap: 10,
-  },
-  notice: {
-    fontFamily: fonts.regular,
-    fontSize: 12,
-    lineHeight: 16,
-    paddingHorizontal: 14,
-    paddingBottom: 8,
-  },
-  chipRow: {
+  stopName: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 22 },
+  stopCount: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 19 },
+  stopTotal: { fontFamily: fonts.bold, fontSize: 17, fontVariant: ['tabular-nums'] },
+  total: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14 },
+  totalValue: { fontFamily: fonts.extrabold, fontSize: 26, lineHeight: 32, fontVariant: ['tabular-nums'] },
+  planNote: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, paddingHorizontal: 16, paddingBottom: 14 },
+  start: {
+    minHeight: 56,
+    borderRadius: 28,
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 8,
   },
-  chip: {
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  chipText: {
-    fontSize: 12,
-    fontFamily: fonts.semibold,
-  },
-  planLabel: {
-    fontSize: 12,
-    fontFamily: fonts.semibold,
-  },
-  planButton: {
-    paddingVertical: 10,
-    paddingHorizontal: 24,
-    borderRadius: 10,
-    alignSelf: 'stretch',
-    alignItems: 'center',
-  },
-  planButtonText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontFamily: fonts.bold,
-  },
+  startText: { fontFamily: fonts.bold, fontSize: 19 },
+  link: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  linkText: { fontFamily: fonts.bold, fontSize: 16, textDecorationLine: 'underline' },
 });

@@ -9,7 +9,7 @@
  * a throwing read generated a new identity.
  *
  * Now the read failure is a KeyReadError: bootstrap stops (App.tsx shows its
- * error screen with Retry and "Restore with recovery phrase"), nothing is
+ * error screen with Retry and "Restore with recovery words"), nothing is
  * written, and restoring over an unreadable key needs the same explicit
  * confirmation as replacing a different key.
  */
@@ -108,7 +108,7 @@ describe('startup error screen (App.tsx)', () => {
   });
 
   it('offers recovery from the phrase, opening Recovery in recover mode', () => {
-    expect(app).toMatch(/Restore with recovery phrase/);
+    expect(app).toMatch(/Restore with recovery words/);
     expect(app).toMatch(/navigate\('Recovery', \{ mode: 'recover' \}\)/);
   });
 });

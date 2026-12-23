@@ -49,6 +49,8 @@ import {
   TERMS_OF_USE_URL,
   PRIVACY_POLICY_URL,
 } from '../config/plus-paywall';
+import { PLUS_FREE_EARLY_ACCESS } from '../config/earlyAccess';
+import PlusFreeSheet from './PlusFreeSheet';
 import { fonts } from './typography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTrackedPress, reportPressError } from '../diagnostics/useTrackedPress';
@@ -78,7 +80,12 @@ interface PlusPaywallProps {
   onClose: () => void;
 }
 
-export default function PlusPaywall({ visible, onClose }: PlusPaywallProps) {
+/** The paywall, or the "free for now" explainer while Plus is free for everyone. */
+export default function PlusPaywall(props: PlusPaywallProps) {
+  return PLUS_FREE_EARLY_ACCESS ? <PlusFreeSheet {...props} /> : <PurchasePaywall {...props} />;
+}
+
+function PurchasePaywall({ visible, onClose }: PlusPaywallProps) {
   const activeTheme = useActiveTheme();
   const isDark = activeTheme === 'dark';
   const theme = isDark ? themeColors.dark : themeColors.light;
@@ -162,7 +169,7 @@ export default function PlusPaywall({ visible, onClose }: PlusPaywallProps) {
 
             {isPlus ? (
               <>
-                <Text style={[styles.active, { color: theme.primary }]}>
+                <Text style={[styles.active, { color: theme.link }]}>
                   ✨ Plus is active for your family.
                 </Text>
                 <TouchableOpacity
@@ -226,16 +233,16 @@ export default function PlusPaywall({ visible, onClose }: PlusPaywallProps) {
             ))}
 
             <TouchableOpacity onPress={openManageSubscriptions} accessibilityRole="link">
-              <Text style={[styles.link, { color: theme.primary }]}>Manage subscription</Text>
+              <Text style={[styles.link, { color: theme.link }]}>Manage subscription</Text>
             </TouchableOpacity>
 
             <View style={styles.legalRow}>
               <TouchableOpacity onPress={() => openLink(TERMS_OF_USE_URL)} accessibilityRole="link">
-                <Text style={[styles.link, { color: theme.primary }]}>Terms of Use</Text>
+                <Text style={[styles.link, { color: theme.link }]}>Terms of Use</Text>
               </TouchableOpacity>
               <Text style={[styles.legalSep, { color: theme.secondaryText }]}>·</Text>
               <TouchableOpacity onPress={() => openLink(PRIVACY_POLICY_URL)} accessibilityRole="link">
-                <Text style={[styles.link, { color: theme.primary }]}>Privacy Policy</Text>
+                <Text style={[styles.link, { color: theme.link }]}>Privacy Policy</Text>
               </TouchableOpacity>
             </View>
 

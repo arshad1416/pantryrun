@@ -92,6 +92,11 @@ describe('dialog button styling', () => {
     expect(del.map((b, i) => buttonVariant(b, i, del))).toEqual(['secondary', 'destructive']);
   });
 
+  it('keeps a menu of four or more quiet, with delete as red text', () => {
+    const menu = [{ text: 'Edit' }, { text: 'View prices' }, { text: 'Delete', style: 'destructive' as const }, { text: 'Cancel', style: 'cancel' as const }];
+    expect(menu.map((b, i) => buttonVariant(b, i, menu))).toEqual(['secondary', 'secondary', 'quietDestructive', 'secondary']);
+  });
+
   it('puts cancel left in a row of two and last in a stack of three', () => {
     const two = orderButtons([{ text: 'OK' }, { text: 'Cancel', style: 'cancel' }]);
     expect(two.layout).toBe('row');

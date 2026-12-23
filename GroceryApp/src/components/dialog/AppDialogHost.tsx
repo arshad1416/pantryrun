@@ -53,9 +53,11 @@ export default function AppDialogHost() {
   const press = (button: DialogButton) => resolveDialog(request.id, button);
   const dismiss = () => resolveDialog(request.id, null);
 
-  // Android back: acts like Cancel, else dismisses only if allowed.
+  // Android back: acts like Cancel, or like the only button; else dismisses
+  // only if allowed.
   const onRequestClose = () => {
     if (cancelButton) press(cancelButton);
+    else if (request.buttons.length === 1) press(request.buttons[0]);
     else if (cancelable) dismiss();
   };
 

@@ -1,12 +1,12 @@
 /**
  * ItemRow — Renders a single grocery item as a rounded card: check circle,
- * item picture, name, quantity stepper, brand/notes, price, who added it, and
+ * item picture, name and amount, brand/notes, price, who added it, and
  * bidirectional swipe gestures:
  *   - Swipe right → Check / Uncheck
  *   - Swipe left  → Delete
  */
 
-import React, { memo, useCallback, useEffect, useRef } from 'react';
+import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -21,14 +21,13 @@ import {
 import type { GroceryItem } from '../types';
 import type { PriceResult } from '../pricing/types';
 import type { LineOption } from '../pricing/basket';
-import { formatCents } from '../pricing/quantity';
+import { biggerPackNote, formatCents, usefulBreakdown } from '../pricing/quantity';
 import type { CheaperBrand } from '../pricing/smart-swap';
 import { useActiveTheme } from '../state/useThemeStore';
 import { useFamilyStore } from '../state/useFamilyStore';
 import { themeColors } from './groceryTheme';
 import { listRowPalette } from './listRowTheme';
 import { Ionicons } from '@expo/vector-icons';
-import QuantityStepper from './QuantityStepper';
 import ItemIcon from './ItemIcon';
 import CheckOffAnimation from './CheckOffAnimation';
 import {
@@ -37,7 +36,9 @@ import {
   shouldClaimHorizontalSwipe,
   SWIPE_ACTION_THRESHOLD,
 } from './swipeGesture';
+import { memberColor } from '../utils/memberColor';
 import { fonts } from './typography';
+import { quantityLabel } from '../utils/quantityLabel';
 
 export interface ItemRowProps {
   item: GroceryItem;
@@ -45,10 +46,6 @@ export interface ItemRowProps {
   onPress: (item: GroceryItem) => void;
   onLongPress?: (id: string, name: string) => void;
   onDelete?: (id: string, name: string) => void;
-  onMoveUp?: (id: string) => void;
-  onMoveDown?: (id: string) => void;
-  isFirst: boolean;
-  isLast: boolean;
   price?: PriceResult | null;
   /**
    * The costed line: what buying this item's quantity costs at the chosen
@@ -57,11 +54,6 @@ export interface ItemRowProps {
    */
   line?: LineOption | null;
   priceLoading?: boolean;
-  onClaim?: (id: string) => void;
-  onUnclaim?: (id: string) => void;
-  claimerName?: string;
-  claimExpired?: boolean;
-  onQuantityChange?: (id: string, delta: number) => void;
   /** Smart Swap (Plus): a cheaper brand of the same product, if one is known. */
   cheaperSwap?: CheaperBrand | null;
   /** Apply the cheaper brand to the item. */
@@ -69,13 +61,12 @@ export interface ItemRowProps {
 }
 
 /** Deep enough that white initials pass 4.5:1 on each. */
-const MEMBER_COLORS = ['#B45309', '#0369A1', '#7E22CE', '#BE185D', '#0F766E', '#4D7C0F'];
-
-function memberColor(id: string): string {
-  let h = 0;
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
-  return MEMBER_COLORS[h % MEMBER_COLORS.length];
-}
+/** How long a tapped item shows its tick before moving to "In the cart". */
+const TICK_HOLD_MS = 420;
+/** Then the row closes up, so the rows below glide instead of jumping. */
+const CLOSE_MS = 180;
+/** If a closed row is still here after this, the change failed: show it again. */
+const REOPEN_MS = 1500;
 
 const ItemRow = memo(function ItemRow({
   item,
@@ -83,14 +74,9 @@ const ItemRow = memo(function ItemRow({
   onPress,
   onLongPress,
   onDelete,
-  onMoveUp: _onMoveUp,
-  onMoveDown: _onMoveDown,
-  isFirst: _isFirst,
-  isLast: _isLast,
   price,
   line,
   priceLoading,
-  onQuantityChange,
   cheaperSwap,
   onSwapBrand,
 }: ItemRowProps) {
@@ -99,16 +85,19 @@ const ItemRow = memo(function ItemRow({
   const isDark = activeTheme === 'dark';
   const palette = listRowPalette(isDark);
 
-  // Who added it: shown only when the family has other members to tell apart.
-  const adder = useFamilyStore((st) => st.members[item.addedBy]);
-  const memberCount = useFamilyStore((st) => Object.keys(st.members).length);
-  const addedByName = adder && memberCount > 1 ? adder.displayName : null;
+  // Who added it, when it was someone else.
+  const members = useFamilyStore((st) => st.members);
+  const activeMemberId = useFamilyStore((st) => st.activeMemberId);
+  const addedByName = item.addedBy === activeMemberId ? null : (members[item.addedBy]?.displayName ?? null);
 
   // Animation values
-  const strikeAnim = useRef(new Animated.Value(item.isChecked ? 1 : 0)).current;
   const translateX = useRef(new Animated.Value(0)).current;
   const isSwiping = useRef(false);
   const isDismissing = useRef(false);
+  const rowHeight = useRef(0);
+  const closing = useRef(new Animated.Value(1)).current;
+  const [closingFrom, setClosingFrom] = useState<number | null>(null);
+  const reopenTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Stable refs so PanResponder never operates on stale item props or callbacks
   const itemRef = useRef(item);
@@ -122,27 +111,80 @@ const ItemRow = memo(function ItemRow({
   onLongPressRef.current = onLongPress;
   onDeleteRef.current = onDelete;
 
-  const handleCheckToggle = useCallback(() => {
-    const targetValue = itemRef.current.isChecked ? 0 : 1;
-    Animated.timing(strikeAnim, {
-      toValue: targetValue,
-      duration: 200,
-      useNativeDriver: false,
-    }).start();
-
-    onToggleRef.current(itemRef.current.id);
-  }, [strikeAnim]);
-
-  const handleCheckToggleRef = useRef(handleCheckToggle);
-  handleCheckToggleRef.current = handleCheckToggle;
-
-  // Reset swipe position & strikethrough when item identity or checked state changes
-  useEffect(() => {
+  // A tapped item shows its tick for a moment before it leaves the list, so
+  // people see what they checked. The change is never lost: leaving the
+  // screen mid-tick applies it at once.
+  const [ticking, setTicking] = useState(false);
+  const tickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // What the row will do once it has closed; also run if it unmounts first.
+  const afterClose = useRef<(() => void) | null>(null);
+  const finishClose = useCallback(() => {
+    const apply = afterClose.current;
+    afterClose.current = null;
+    apply?.();
+  }, []);
+  const reopen = useCallback(() => {
+    if (reopenTimer.current) clearTimeout(reopenTimer.current);
+    reopenTimer.current = null;
     isDismissing.current = false;
     isSwiping.current = false;
+    closing.setValue(1);
     translateX.setValue(0);
-    strikeAnim.setValue(item.isChecked ? 1 : 0);
-  }, [item.id, item.isChecked, translateX, strikeAnim]);
+    setClosingFrom(null);
+    setTicking(false);
+  }, [closing, translateX]);
+  const closeRow = useCallback(
+    (apply: () => void) => {
+      afterClose.current = apply;
+      isDismissing.current = true;
+      setClosingFrom(rowHeight.current);
+      Animated.timing(closing, { toValue: 0, duration: CLOSE_MS, useNativeDriver: false }).start(({ finished }) => {
+        if (!finished) return;
+        finishClose();
+        reopenTimer.current = setTimeout(reopen, REOPEN_MS);
+      });
+    },
+    [closing, finishClose, reopen],
+  );
+  const closeRowRef = useRef(closeRow);
+  closeRowRef.current = closeRow;
+  const applyToggle = useCallback(() => {
+    if (tickTimer.current) clearTimeout(tickTimer.current);
+    tickTimer.current = null;
+    onToggleRef.current(itemRef.current.id);
+  }, []);
+  const handleCheckTap = useCallback(() => {
+    if (tickTimer.current) {
+      // Tapped again before it left: changed their mind.
+      clearTimeout(tickTimer.current);
+      tickTimer.current = null;
+      setTicking(false);
+      return;
+    }
+    if (itemRef.current.isChecked) {
+      applyToggle();
+      return;
+    }
+    setTicking(true);
+    tickTimer.current = setTimeout(() => {
+      tickTimer.current = null;
+      closeRow(applyToggle);
+    }, TICK_HOLD_MS);
+  }, [applyToggle, closeRow]);
+  useEffect(
+    () => () => {
+      if (tickTimer.current) applyToggle();
+      if (reopenTimer.current) clearTimeout(reopenTimer.current);
+      finishClose();
+    },
+    [applyToggle, finishClose],
+  );
+  const shownChecked = item.isChecked || ticking;
+
+  // Reset the row when it shows another item or the item is checked/unchecked
+  useEffect(() => {
+    reopen();
+  }, [item.id, item.isChecked, reopen]);
 
   const resetSwipe = useCallback(() => {
     Animated.spring(translateX, {
@@ -208,11 +250,11 @@ const ItemRow = memo(function ItemRow({
             duration: 160,
             useNativeDriver: true,
           }).start(() => {
-            onDeleteRef.current?.(itemRef.current.id, itemRef.current.name);
+            closeRowRef.current(() => onDeleteRef.current?.(itemRef.current.id, itemRef.current.name));
           });
         } else if (outcome === 'toggle') {
           resetSwipe();
-          handleCheckToggleRef.current();
+          onToggleRef.current(itemRef.current.id);
         } else {
           resetSwipe();
         }
@@ -230,15 +272,25 @@ const ItemRow = memo(function ItemRow({
     }),
   ).current;
 
-  const strikeWidth = strikeAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0%', '100%'],
-    extrapolate: 'clamp',
-  });
+  const amount = quantityLabel(item.quantity, item.unit);
+  // What the price covers, when that isn't plain from the row itself.
+  const priceNote = line
+    ? usefulBreakdown(line.purchase.breakdown) ?? biggerPackNote(item.quantity, item.unit, line.purchase)
+    : null;
 
   return (
-    <View
-      style={styles.swipeContainer}
+    <Animated.View
+      style={[
+        styles.swipeContainer,
+        closingFrom !== null && {
+          height: closing.interpolate({ inputRange: [0, 1], outputRange: [0, closingFrom] }),
+          marginBottom: closing.interpolate({ inputRange: [0, 1], outputRange: [0, ROW_GAP] }),
+          opacity: closing,
+        },
+      ]}
+      onLayout={(e) => {
+        if (closingFrom === null) rowHeight.current = e.nativeEvent.layout.height;
+      }}
       accessibilityHint="Swipe right to check or uncheck, swipe left to delete"
     >
       {/* Left backdrop — revealed on swipe right (Check / Uncheck) */}
@@ -296,7 +348,7 @@ const ItemRow = memo(function ItemRow({
             styles.swipeBackdrop,
             styles.swipeBackdropRight,
             {
-              backgroundColor: theme.danger,
+              backgroundColor: theme.dangerFill,
               opacity: translateX.interpolate({
                 inputRange: [-28, -8, 0],
                 outputRange: [1, 0, 0],
@@ -348,11 +400,11 @@ const ItemRow = memo(function ItemRow({
             style={styles.checkboxTouch}
             onPress={() => {
               if (isSwiping.current || isDismissing.current) return;
-              handleCheckToggle();
+              handleCheckTap();
             }}
             activeOpacity={0.8}
             accessibilityRole="checkbox"
-            accessibilityState={{ checked: item.isChecked }}
+            accessibilityState={{ checked: shownChecked }}
             accessibilityLabel={
               item.isChecked
                 ? `${item.name}, checked off`
@@ -360,9 +412,9 @@ const ItemRow = memo(function ItemRow({
             }
           >
             <CheckOffAnimation
-              checked={item.isChecked}
+              checked={shownChecked}
               color={palette.action}
-              borderColor={isDark ? theme.border : '#B8AE9E'}
+              borderColor={palette.control}
               tickColor={palette.onAction}
             />
           </TouchableOpacity>
@@ -384,31 +436,41 @@ const ItemRow = memo(function ItemRow({
             }}
             activeOpacity={0.7}
           >
-            <ItemIcon name={item.name} tileColor={palette.tileBg} />
+            <View>
+              <ItemIcon name={item.name} tileColor={palette.tileBg} />
+              {addedByName ? (
+                <View
+                  style={[
+                    styles.memberDot,
+                    { backgroundColor: memberColor(item.addedBy, Object.values(members)), borderColor: theme.cardBg },
+                  ]}
+                  accessible
+                  accessibilityLabel={`Added by ${addedByName}`}
+                >
+                  <Text style={styles.memberInitial} maxFontSizeMultiplier={1}>
+                    {addedByName.trim().charAt(0).toUpperCase()}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
 
             {/* Item info */}
             <View style={styles.itemInfo}>
-              <View style={styles.itemNameContainer}>
-                <Text
-                  style={[
-                    styles.itemName,
-                    item.isChecked && styles.itemNameChecked,
-                    { color: palette.text },
-                  ]}
-                  numberOfLines={2}
-                >
-                  {item.name}
-                </Text>
-                {item.isChecked && (
-                  <Animated.View
-                    style={[
-                      styles.strikethrough,
-                      { width: strikeWidth, backgroundColor: palette.secondaryText },
-                    ]}
-                    pointerEvents="none"
-                  />
-                )}
-              </View>
+              <Text
+                style={[
+                  styles.itemName,
+                  { color: palette.text },
+                  shownChecked && styles.itemNameChecked,
+                ]}
+                numberOfLines={2}
+              >
+                {item.name}
+                {amount ? (
+                  <Text style={[styles.itemAmount, { color: palette.secondaryText }]}>
+                    {' ·\u00a0'}{amount}
+                  </Text>
+                ) : null}
+              </Text>
               {item.notes ? (
                 <Text
                   style={[styles.itemNotes, { color: palette.secondaryText }]}
@@ -419,54 +481,40 @@ const ItemRow = memo(function ItemRow({
               ) : null}
               {cheaperSwap && onSwapBrand && !item.isChecked ? (
                 <TouchableOpacity
-                  style={[styles.swapChip, { borderColor: palette.action }]}
+                  style={[styles.swapChip, { borderColor: palette.accent }]}
                   onPress={() => onSwapBrand(item.id, cheaperSwap.brand)}
                   hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
                   accessibilityRole="button"
                   accessibilityHint="Sets this item's brand for the whole family"
                   accessibilityLabel={`Swap to ${cheaperSwap.brand} at ${cheaperSwap.storeName}, saves ${formatCents(Math.round(cheaperSwap.saving * 100))}`}
                 >
-                  <Ionicons name="swap-horizontal" size={12} color={palette.action} />
-                  <Text style={[styles.swapChipText, { color: palette.action }]} numberOfLines={1}>
+                  <Ionicons name="swap-horizontal" size={12} color={palette.accent} />
+                  <Text style={[styles.swapChipText, { color: palette.accent }]} numberOfLines={1}>
                     Swap: {cheaperSwap.brand} · save {formatCents(Math.round(cheaperSwap.saving * 100))}
                   </Text>
                 </TouchableOpacity>
               ) : null}
-
-              {/* Quantity in real units: stepper, or plain text without one */}
-              {onQuantityChange ? (
-                <View style={styles.quantityRow}>
-                  <QuantityStepper
-                    quantity={item.quantity}
-                    unit={item.unit}
-                    onIncrement={() => onQuantityChange(item.id, 1)}
-                    onDecrement={() => onQuantityChange(item.id, -1)}
-                  />
-                </View>
-              ) : (
-                <Text style={[styles.quantityText, { color: palette.secondaryText }]}>
-                  {item.quantity} {item.unit}
-                </Text>
-              )}
             </View>
 
-            {/* Price, sale label, and who added it */}
+            {/* Price and sale label */}
             <View style={styles.trailing}>
               {line && !priceLoading ? (
                 <View style={styles.priceContainer}>
-                  <Text style={[styles.priceText, { color: palette.action }]}>
+                  <Text style={[styles.priceText, { color: palette.accent }]}>
                     {formatCents(line.purchase.costCents)}
                   </Text>
-                  <Text
-                    style={[styles.priceBreakdown, { color: palette.secondaryText }]}
-                    numberOfLines={1}
-                  >
-                    {line.purchase.breakdown}
-                  </Text>
+                  {priceNote ? (
+                    <Text
+                      style={[styles.priceBreakdown, { color: palette.secondaryText }]}
+                      numberOfLines={1}
+                    >
+                      {priceNote}
+                    </Text>
+                  ) : null}
                 </View>
               ) : price && !priceLoading ? (
                 <View style={styles.priceContainer}>
-                  <Text style={[styles.priceText, { color: palette.action }]}>
+                  <Text style={[styles.priceText, { color: palette.accent }]}>
                     ${price.price.toFixed(2)}
                   </Text>
                 </View>
@@ -477,26 +525,17 @@ const ItemRow = memo(function ItemRow({
                   <Text style={styles.saleChipText}>Sale</Text>
                 </View>
               ) : null}
-              {addedByName ? (
-                <View
-                  style={[styles.memberDot, { backgroundColor: memberColor(item.addedBy) }]}
-                  accessible
-                  accessibilityLabel={`Added by ${addedByName}`}
-                >
-                  <Text style={styles.memberInitial}>
-                    {addedByName.trim().charAt(0).toUpperCase()}
-                  </Text>
-                </View>
-              ) : null}
             </View>
           </TouchableOpacity>
         </View>
       </Animated.View>
-    </View>
+    </Animated.View>
   );
 });
 
 export default ItemRow;
+
+const ROW_GAP = 8;
 
 const styles = StyleSheet.create({
   swipeContainer: {
@@ -504,7 +543,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderRadius: 20,
     marginHorizontal: 16,
-    marginBottom: 10,
+    marginBottom: ROW_GAP,
   },
   swipeBackdrop: {
     position: 'absolute',
@@ -563,36 +602,20 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
-  itemNameContainer: {
-    position: 'relative',
-    alignSelf: 'flex-start',
-    maxWidth: '100%',
-  },
   itemName: {
     fontSize: 17,
     fontFamily: fonts.semibold,
   },
-  itemNameChecked: {
-    opacity: 0.7,
+  itemAmount: {
+    fontSize: 16,
+    fontFamily: fonts.regular,
   },
-  strikethrough: {
-    position: 'absolute',
-    left: 0,
-    top: '50%',
-    height: 1.5,
-    borderRadius: 1,
+  itemNameChecked: {
+    textDecorationLine: 'line-through',
   },
   itemNotes: {
     fontFamily: fonts.regular,
     fontSize: 14,
-  },
-  quantityRow: {
-    alignSelf: 'flex-start',
-    marginTop: 2,
-  },
-  quantityText: {
-    fontSize: 15,
-    fontFamily: fonts.semibold,
   },
   trailing: {
     alignItems: 'flex-end',
@@ -639,15 +662,20 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bold,
   },
   memberDot: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    position: 'absolute',
+    right: -7,
+    bottom: -5,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
     justifyContent: 'center',
     alignItems: 'center',
   },
   memberInitial: {
     color: '#FFFFFF',
     fontSize: 11,
+    lineHeight: 14,
     fontFamily: fonts.bold,
   },
 });

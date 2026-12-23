@@ -1,7 +1,6 @@
 /**
  * useVoiceAssistantLink — state + handlers for linking a voice assistant
- * (Alexa / Home Assistant). Extracted from SettingsScreen; the privacy notice
- * alert is unchanged.
+ * (Alexa / Home Assistant).
  *
  * The relay never holds the assistant private key (sealed RSA-OAEP custody;
  * see assistant-keygen.js). Linking shows an explicit in-app privacy
@@ -34,21 +33,21 @@ export function useVoiceAssistantLink() {
       if (!result.ok) {
         console.warn('[useVoiceAssistantLink:LinkVoice] link failed:', result.error);
         Alert.alert(
-          'Error Linking Assistant',
-          "We couldn't link your voice assistant. Check the pairing code and try again." + SUPPORT_HINT,
+          "Couldn't link it",
+          "Check the code and try again." + SUPPORT_HINT,
         );
         return;
       }
       Alert.alert(
-        'Voice Assistant Linked',
-        'Alexa or Home Assistant is securely linked. Items it adds will sync to every connected family device.',
+        'Voice assistant linked',
+        'What you ask Alexa or Home Assistant to add will show up on everyone\'s phone.',
         [{ text: 'OK', onPress: () => setVoicePairingCodeState('') }],
       );
     } catch (err) {
       console.error('[useVoiceAssistantLink:LinkVoice]', err);
       Alert.alert(
-        'Error Linking Assistant',
-        "We couldn't link your voice assistant. Please try again." + SUPPORT_HINT,
+        "Couldn't link it",
+        "Please try again." + SUPPORT_HINT,
       );
     } finally {
       setLinkingVoice(false);
@@ -57,17 +56,17 @@ export function useVoiceAssistantLink() {
 
   const handleLinkVoice = useCallback(() => {
     if (!voicePairingCode || voicePairingCode.length < 6) {
-      Alert.alert('Error', 'Please enter a valid pairing code.');
+      Alert.alert('Check the code', 'It should be at least 6 letters and numbers.');
       return;
     }
 
     Alert.alert(
-      'Link Voice Assistant?',
-      'Privacy notice: linking a cloud voice assistant seals a copy of your family encryption key for the voice assistant webhook so it can decrypt and add items to your shared list. The relay still cannot decrypt your lists. To stop voice access later, leave the family and set up a new one, or contact support.',
+      'Link your voice assistant?',
+      'To add what you say, PantryRun\'s voice service gets a copy of your family\'s key. It is used only for that.\n\nTo stop it later, leave the family and start a new one, or write to support.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'I Understand, Link',
+          text: 'Link',
           onPress: () => {
             void performVoiceLink();
           },

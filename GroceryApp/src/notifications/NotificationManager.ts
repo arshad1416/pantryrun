@@ -59,7 +59,7 @@ export async function ensureNotificationChannel(): Promise<void> {
       vibrationPattern: [0, 250, 250, 250],
       enableVibrate: true,
       enableLights: true,
-      lightColor: '#10B981',
+      lightColor: '#15803D',
       sound: 'default',
     })
       .then(() => undefined)
@@ -240,6 +240,17 @@ export async function sendFamilyNotification(
 
 // ─── Delivery Helper ──────────────────────────────────────────────────────────
 
+/** The name a family member chose, or null when we don't have one. */
+async function senderName(deviceId: string): Promise<string | null> {
+  try {
+    const { useFamilyStore } = await import('../state/useFamilyStore');
+    const member = useFamilyStore.getState().members[deviceId];
+    return member && member.nameIsSet !== false ? member.displayName || null : null;
+  } catch {
+    return null;
+  }
+}
+
 async function deliverLocalNotification(
   record: NotificationRecord,
   options?: { persist?: boolean },
@@ -257,7 +268,7 @@ async function deliverLocalNotification(
   unreadCount += 1;
   const nextBadge = unreadCount;
 
-  const { title, body } = buildNotificationText(record);
+  const { title, body } = buildNotificationText(record, await senderName(record.senderDeviceId));
   const content: Notifications.NotificationContentInput = {
     title,
     body,
@@ -271,7 +282,7 @@ async function deliverLocalNotification(
     badge: nextBadge,
     ...(Platform.OS === 'android' && {
       priority: Notifications.AndroidNotificationPriority?.HIGH ?? ('high' as any),
-      color: '#10B981',
+      color: '#15803D',
     }),
   };
 
@@ -345,6 +356,8 @@ export async function notifyRemoteItemAdded(params: {
   itemId: string;
   itemName: string;
   itemCategory: string;
+  /** Which phone added it, when the item says so. */
+  addedBy?: string;
   createdAt?: number;
   fromHistory?: boolean;
 }): Promise<NotificationRecord | null> {
@@ -389,7 +402,7 @@ export async function notifyRemoteItemAdded(params: {
       id: await generateNotificationId(),
       eventType: 'item_added',
       timestamp: params.createdAt ?? Date.now(),
-      senderDeviceId: 'remote-sync',
+      senderDeviceId: params.addedBy || 'remote-sync',
       listId: params.listId,
       listName: params.listName || 'Grocery List',
       itemId: params.itemId,
@@ -415,8 +428,8 @@ export async function sendTestNotification(): Promise<boolean> {
 
   const badgeCount = Math.max(unreadCount + 1, 1);
   const content: Notifications.NotificationContentInput = {
-    title: 'PantryRun Notifications Active',
-    body: 'New family items will appear here and badge your app icon.',
+    title: 'Notifications are on',
+    body: 'When someone in your family adds an item, it shows up here.',
     data: {
       eventType: 'test',
     },
@@ -424,7 +437,7 @@ export async function sendTestNotification(): Promise<boolean> {
     badge: badgeCount,
     ...(Platform.OS === 'android' && {
       priority: Notifications.AndroidNotificationPriority?.HIGH ?? ('high' as any),
-      color: '#10B981',
+      color: '#15803D',
     }),
   };
 
@@ -445,41 +458,26 @@ export async function sendTestNotification(): Promise<boolean> {
 
 // ─── Display Text Builder ─────────────────────────────────────────────────────
 
-function buildNotificationText(payload: NotificationPayload): { title: string; body: string } {
-  const { eventType, itemName, listName } = payload;
-  const truncatedItem = itemName.length > 50 ? itemName.slice(0, 50) + '…' : itemName;
-  const truncatedList = listName.length > 30 ? listName.slice(0, 30) + '…' : listName;
+function buildNotificationText(payload: NotificationPayload, who: string | null): { title: string; body: string } {
+  const clip = (text: string, max: number) => (text.length > max ? text.slice(0, max) + '…' : text);
+  const item = clip(payload.itemName, 50);
+  const list = clip(payload.listName, 30);
 
-  switch (eventType) {
+  switch (payload.eventType) {
     case 'item_added':
-      return {
-        title: 'Item Added',
-        body: `"${truncatedItem}" was added to ${truncatedList}`,
-      };
+      return { title: who ? `${who} added ${item}` : `${item} added`, body: list };
     case 'item_checked':
-      return {
-        title: 'Item Purchased',
-        body: `"${truncatedItem}" was checked off in ${truncatedList}`,
-      };
+      return { title: who ? `${who} got ${item}` : `${item} is in the cart`, body: list };
     case 'item_unchecked':
-      return {
-        title: 'Item Unchecked',
-        body: `"${truncatedItem}" was unchecked in ${truncatedList}`,
-      };
+      return { title: `${item} is back on the list`, body: list };
     case 'item_deleted':
-      return {
-        title: 'Item Removed',
-        body: `"${truncatedItem}" was removed from ${truncatedList}`,
-      };
+      return { title: who ? `${who} removed ${item}` : `${item} removed`, body: list };
     case 'list_deleted':
-      return {
-        title: 'List Deleted',
-        body: `"${truncatedList}" was deleted`,
-      };
+      return { title: `${list} was deleted`, body: who ? `By ${who}` : 'It is gone from every phone in the family.' };
     default:
       return {
-        title: 'List Updated',
-        body: `${truncatedList} has been updated`,
+        title: `${list} was updated`,
+        body: who ? `By ${who}` : 'Open PantryRun to see what changed.',
       };
   }
 }

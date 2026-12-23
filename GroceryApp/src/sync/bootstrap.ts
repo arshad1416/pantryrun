@@ -107,8 +107,14 @@ export async function bootstrapSync(): Promise<'no-key' | 'local-only' | 'connec
     // on success, bootstrap again to connect and download the lists.
     import('../identity/familyRejoin')
       .then(({ retryPendingRejoin }) => retryPendingRejoin())
-      .then((rejoined) => {
-        if (rejoined) bootstrapSync().catch(() => {});
+      .then(async (rejoined) => {
+        if (rejoined) {
+          await bootstrapSync();
+          return;
+        }
+        // Backup asked for while offline (listBackup.ts connects by itself).
+        const { retryListBackup } = await import('../identity/listBackup');
+        await retryListBackup();
       })
       .catch(() => {});
     return 'local-only';
@@ -166,6 +172,7 @@ export async function bootstrapSync(): Promise<'no-key' | 'local-only' | 'connec
               itemId: item.id,
               itemName: item.name,
               itemCategory: item.category,
+              addedBy: item.addedBy,
               createdAt: item.createdAt,
               fromHistory: meta.isStoredHistory,
             }),

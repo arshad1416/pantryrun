@@ -32,6 +32,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { MenuAnchor } from './ContextMenu';
 import { useActiveTheme } from '../state/useThemeStore';
 import { themeColors } from './groceryTheme';
+import ItemIcon from './ItemIcon';
 import { fonts } from './typography';
 
 // ─── Constants ──────────────────────────────────────────────────────────────
@@ -42,8 +43,22 @@ const LONG_PRESS_MS = 500;
 
 // ─── Props ──────────────────────────────────────────────────────────────────
 
+export interface ListPreview {
+  toGet: number;
+  inCart: number;
+  names: string[];
+}
+
+function previewLine({ toGet, inCart }: ListPreview): string {
+  if (toGet + inCart === 0) return 'Nothing on it yet';
+  if (toGet === 0) return 'Everything is in the cart';
+  return inCart > 0 ? `${toGet} to get · ${inCart} in the cart` : `${toGet} to get`;
+}
+
 interface SwipeableListCardProps {
   list: { id: string; name: string; description?: string; storePreference?: string };
+  /** What's on it: how many are still to get and in the cart, and the first few names. */
+  items: ListPreview;
   onPress: () => void;
   onDelete: () => void;
   onMenuPress: (anchor: MenuAnchor) => void;
@@ -55,6 +70,7 @@ interface SwipeableListCardProps {
 
 export default function SwipeableListCard({
   list,
+  items,
   onPress,
   onDelete,
   onMenuPress,
@@ -172,7 +188,8 @@ export default function SwipeableListCard({
           activeOpacity={0.8}
         >
           <View style={styles.cardInfo}>
-            <Text style={[styles.cardName, { color: theme.text }]}>{list.name}</Text>
+            <Text style={[styles.cardName, { color: theme.text }]} numberOfLines={2}>{list.name}</Text>
+            <Text style={[styles.cardDesc, { color: theme.secondaryText }]}>{previewLine(items)}</Text>
             {list.description ? (
               <Text style={[styles.cardDesc, { color: theme.secondaryText }]} numberOfLines={1}>
                 {list.description}
@@ -180,8 +197,18 @@ export default function SwipeableListCard({
             ) : null}
             {list.storePreference ? (
               <Text style={[styles.cardStore, { color: theme.secondaryText }]}>
-                🏪 {list.storePreference}
+                {list.storePreference}
               </Text>
+            ) : null}
+            {items.names.length > 0 ? (
+              <View style={styles.pictures}>
+                {items.names.map((name) => (
+                  <ItemIcon key={name} name={name} tileColor={theme.inputBg} size={36} />
+                ))}
+                {items.toGet > items.names.length ? (
+                  <Text style={[styles.more, { color: theme.secondaryText }]}>+{items.toGet - items.names.length}</Text>
+                ) : null}
+              </View>
             ) : null}
           </View>
           <Animated.View
@@ -211,7 +238,6 @@ export default function SwipeableListCard({
             >
               <Ionicons name="ellipsis-vertical" size={20} color={theme.secondaryText} />
             </TouchableOpacity>
-            <Text style={[styles.cardArrow, { color: theme.secondaryText }]}>›</Text>
           </Animated.View>
         </TouchableOpacity>
 
@@ -236,7 +262,7 @@ export default function SwipeableListCard({
 const styles = StyleSheet.create({
   swipeContainer: {
     position: 'relative',
-    borderRadius: 12,
+    borderRadius: 20,
     overflow: 'hidden',
   },
   swipeRow: {
@@ -244,10 +270,10 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   deletePanel: {
-    backgroundColor: '#EF4444',
+    backgroundColor: '#DC2626',
     justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: 20,
   },
   deletePanelText: {
     color: '#FFFFFF',
@@ -257,24 +283,27 @@ const styles = StyleSheet.create({
   cardTouchable: {
     width: '100%',
     flexDirection: 'row',
-    alignItems: 'center',
-    padding: 16,
+    alignItems: 'flex-start',
+    paddingVertical: 16,
+    paddingLeft: 18,
+    paddingRight: 8,
   },
   cardInfo: {
     flex: 1,
   },
   cardName: {
-    fontSize: 16,
-    fontFamily: fonts.semibold,
+    fontSize: 19,
+    lineHeight: 25,
+    fontFamily: fonts.bold,
   },
   cardDesc: {
     fontFamily: fonts.regular,
-    fontSize: 13,
+    fontSize: 15,
     marginTop: 2,
   },
   cardStore: {
     fontFamily: fonts.regular,
-    fontSize: 12,
+    fontSize: 15,
     marginTop: 2,
   },
   cardActions: {
@@ -289,8 +318,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cardArrow: {
-    fontSize: 20,
-    fontFamily: fonts.regular,
-  },
+  pictures: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
+  more: { fontFamily: fonts.bold, fontSize: 14 },
 });

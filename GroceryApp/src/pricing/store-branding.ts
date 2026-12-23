@@ -2,12 +2,12 @@
  * store-branding — Shared store logo, color, and initial helpers.
  *
  * Single source of truth for store visuals used by StoreCard,
- * TripPlanSheet, StoreTotalBar, and any future component.
+ * TripPlanSheet and any future component.
  *
  * Supports Turso-backed branding with static fallback.
  */
 
-import { Image, ImageSourcePropType } from 'react-native';
+import { Image, ImageSourcePropType, View } from 'react-native';
 import React from 'react';
 
 type StoreLogoSize = 18 | 24 | 32 | 40;
@@ -105,25 +105,27 @@ export function getStoreLogo(storeId: string, size: StoreLogoSize = 32): ImageSo
 export function StoreLogo({ storeId, size = 32 }: { storeId: string; size?: StoreLogoSize }) {
   const [imgError, setImgError] = React.useState(false);
   const source = getStoreLogo(storeId, size);
+  if (!source || imgError) return null;
 
-  if (!source) return null;
-
-  // If the remote image failed, show the initial letter instead
-  if (imgError) {
-    return React.createElement(
-      // Simple fallback: just render an empty view to avoid crash
-      // Components using StoreLogo should handle null gracefully
-      'View',
-      { style: { width: size, height: size } },
-    );
-  }
-
-  return React.createElement(Image, {
-    source,
-    style: { width: size, height: size, borderRadius: size >= 32 ? 4 : 3 },
-    resizeMode: 'contain',
-    onError: () => setImgError(true),
-  });
+  // Logos are drawn for white paper, so they keep a white tile in dark mode.
+  return React.createElement(
+    View,
+    {
+      style: {
+        width: size,
+        height: size,
+        padding: 2,
+        borderRadius: size >= 32 ? 6 : 4,
+        backgroundColor: '#FFFFFF',
+      },
+    },
+    React.createElement(Image, {
+      source,
+      style: { width: size - 4, height: size - 4 },
+      resizeMode: 'contain',
+      onError: () => setImgError(true),
+    }),
+  );
 }
 
 /**

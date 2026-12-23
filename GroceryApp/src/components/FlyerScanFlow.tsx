@@ -4,7 +4,7 @@
  * Ties together the pieces that already existed but were never wired:
  *   1. Store picker (flyer prices are per-store; the extractor can't know
  *      which store a photographed flyer belongs to)
- *   2. CameraScanner in `flyer` capture mode (multi-page capture)
+ *   2. FlyerCamera (multi-page capture)
  *   3. processFlyerImage() pipeline (EXIF strip → RelayExtractor → confidence
  *      gate → image discard)
  *   4. flyerScanAdapter.submitScannedPrices() so prices surface through the
@@ -27,13 +27,16 @@ import {
   ScrollView,
 } from 'react-native';
 
-import CameraScanner from './CameraScanner';
+import { Ionicons } from '@expo/vector-icons';
+import FlyerCamera from './FlyerCamera';
+import { PageButton, PageCard, PageHeader, PageText } from './PageKit';
 import { processFlyerImage } from '../pricing/flyer-pipeline';
 import { relayExtractor } from '../pricing/relay-extractor';
 import { flyerScanAdapter } from '../pricing/flyer-scan';
 import type { ScannedFlyerPrice } from '../pricing/flyer-types';
 import { themeColors } from './groceryTheme';
 import { fonts } from './typography';
+import { friendlyError } from '../utils/friendlyError';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // ─── Props ──────────────────────────────────────────────────────────────────
@@ -103,7 +106,7 @@ export default function FlyerScanFlow({
             console.warn('[flyer-scan] extraction error:', pipelineError);
           }
           setErrorMessage(
-            "We couldn't read any prices from that photo. Try a sharper, well-lit shot of the flyer — or add the price manually.",
+            "We couldn't read any prices from that photo. Try a sharper, well-lit photo of one page at a time.",
           );
           setStep('error');
           return;
@@ -114,193 +117,97 @@ export default function FlyerScanFlow({
         setStep('done');
         onComplete(allPrices.length, store.storeName);
       } catch (err) {
-        setErrorMessage(err instanceof Error ? err.message : String(err));
+        setErrorMessage(friendlyError(err, "We couldn't read that photo. Try again in a moment."));
         setStep('error');
       }
     },
     [store, onComplete],
   );
 
-  const renderStorePicker = () => (
-    <View style={[styles.card, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-      <Text style={[styles.title, { color: theme.text }]}>Scan a Store Flyer</Text>
-      <Text style={[styles.subtitle, { color: theme.secondaryText }]}>
-        Which store is this flyer from? Extracted prices are stored on this
-        device and used for trip planning.
-      </Text>
-      <ScrollView style={styles.storeList}>
-        {stores.map((s) => (
-          <TouchableOpacity
-            key={s.storeId}
-            style={[styles.storeRow, { borderColor: theme.border }]}
-            onPress={() => {
-              setStore(s);
-              setStep('capture');
-            }}
-          >
-            <Text style={[styles.storeName, { color: theme.text }]}>{s.storeName}</Text>
-          </TouchableOpacity>
-        ))}
-        {stores.length === 0 && (
-          <Text style={[styles.subtitle, { color: theme.secondaryText }]}>
-            No stores configured yet — add stores in price settings first.
-          </Text>
-        )}
-      </ScrollView>
-      <Text style={[styles.privacyNote, { color: theme.secondaryText }]}>
-        Privacy: the flyer photo (with location metadata removed) is sent to
-        your sync relay (PantryRun’s by default, or your own if you self-host)
-        for AI price extraction, then discarded. Unlike list sync, the relay
-        and its vision extractor can see the flyer image contents.
-      </Text>
-      <TouchableOpacity style={[styles.cancelBtn, { borderColor: theme.border }]} onPress={handleClose}>
-        <Text style={[styles.cancelText, { color: theme.secondaryText }]}>Cancel</Text>
-      </TouchableOpacity>
-    </View>
-  );
-
   const renderBody = () => {
     switch (step) {
       case 'store':
-        return renderStorePicker();
-      case 'capture':
         return (
-          <CameraScanner
-            captureMode="flyer"
-            onScan={() => {}}
-            onCancel={handleClose}
-            onFlyerCapture={handleImages}
-          />
+          <PageCard title="Which store is this flyer from?">
+            <ScrollView style={styles.storeList}>
+              {stores.map((s) => (
+                <TouchableOpacity
+                  key={s.storeId}
+                  style={[styles.storeRow, { borderColor: theme.border }]}
+                  onPress={() => {
+                    setStore(s);
+                    setStep('capture');
+                  }}
+                  accessibilityRole="button"
+                >
+                  <Text style={[styles.storeName, { color: theme.text }]}>{s.storeName}</Text>
+                  <Ionicons name="chevron-forward" size={20} color={theme.secondaryText} />
+                </TouchableOpacity>
+              ))}
+              {stores.length === 0 ? <PageText tone="quiet">Look up prices on the Shop tab first, then come back.</PageText> : null}
+            </ScrollView>
+            <PageText tone="quiet">
+              Your photo is sent to PantryRun’s server (or your own, if you run one) to read the prices, then deleted. Unlike your
+              lists, the server can see it. Location details are removed first.
+            </PageText>
+          </PageCard>
         );
+      case 'capture':
+        return <FlyerCamera onDone={handleImages} onCancel={handleClose} />;
       case 'processing':
         return (
-          <View style={[styles.card, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-            <ActivityIndicator size="large" color={theme.primary} />
-            <Text style={[styles.title, { color: theme.text, marginTop: 16 }]}>
-              Reading flyer prices…
-            </Text>
-            <Text style={[styles.subtitle, { color: theme.secondaryText }]}>
-              The AI extractor is scanning your photos for items and prices.
-            </Text>
-          </View>
+          <PageCard>
+            <ActivityIndicator size="large" color={theme.link} style={styles.spinner} />
+            <PageText>Reading the prices. This can take a minute.</PageText>
+          </PageCard>
         );
       case 'done':
         return (
-          <View style={[styles.card, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-            <Text style={[styles.title, { color: theme.text }]}>
-              {resultCount} price{resultCount === 1 ? '' : 's'} captured
-            </Text>
-            <Text style={[styles.subtitle, { color: theme.secondaryText }]}>
-              Prices from {store?.storeName} are now used for price badges and
-              trip planning on this device.
-            </Text>
-            <TouchableOpacity
-              style={[styles.primaryBtn, { backgroundColor: theme.primary }]}
-              onPress={handleClose}
-            >
-              <Text style={styles.primaryBtnText}>Done</Text>
-            </TouchableOpacity>
-          </View>
+          <PageCard title={resultCount === 1 ? 'Found 1 price' : `Found ${resultCount} prices`}>
+            <PageText>{store?.storeName} prices now count when you compare stores and plan a trip.</PageText>
+            <PageButton label="Done" onPress={handleClose} />
+          </PageCard>
         );
       case 'error':
         return (
-          <View style={[styles.card, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-            <Text style={[styles.title, { color: theme.text }]}>Nothing extracted</Text>
-            <Text style={[styles.subtitle, { color: theme.secondaryText }]}>{errorMessage}</Text>
-            <TouchableOpacity
-              style={[styles.primaryBtn, { backgroundColor: theme.primary }]}
-              onPress={() => setStep('capture')}
-            >
-              <Text style={styles.primaryBtnText}>Try Again</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={[styles.cancelBtn, { borderColor: theme.border }]} onPress={handleClose}>
-              <Text style={[styles.cancelText, { color: theme.secondaryText }]}>Close</Text>
-            </TouchableOpacity>
-          </View>
+          <PageCard title="No prices found">
+            <PageText>{errorMessage}</PageText>
+            <PageButton label="Try another photo" onPress={() => setStep('capture')} />
+          </PageCard>
         );
     }
   };
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={handleClose}>
-      <View
-        style={[
-          styles.container,
-          { backgroundColor: theme.bg, paddingTop: 20 + insets.top, paddingBottom: 20 + insets.bottom },
-        ]}
-      >
-        {renderBody()}
-      </View>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      onRequestClose={handleClose}
+      statusBarTranslucent
+      navigationBarTranslucent
+    >
+      {step === 'capture' ? (
+        renderBody()
+      ) : (
+        <View style={[styles.container, { backgroundColor: theme.bg, paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+          <PageHeader title="Scan a flyer" onBack={handleClose} />
+          {renderBody()}
+        </View>
+      )}
     </Modal>
   );
 }
 
-// ─── Styles ─────────────────────────────────────────────────────────────────
-
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    padding: 20,
-  },
-  card: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 20,
-    alignItems: 'stretch',
-  },
-  title: {
-    fontSize: 20,
-    fontFamily: fonts.bold,
-    textAlign: 'center',
-  },
-  subtitle: {
-    fontFamily: fonts.regular,
-    fontSize: 14,
-    textAlign: 'center',
-    marginTop: 8,
-    lineHeight: 20,
-  },
-  storeList: {
-    marginTop: 16,
-    maxHeight: 320,
-  },
+  container: { flex: 1 },
+  storeList: { maxHeight: 360, marginBottom: 14 },
   storeRow: {
-    paddingVertical: 14,
-    paddingHorizontal: 12,
+    minHeight: 54,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  storeName: {
-    fontSize: 16,
-    fontFamily: fonts.semibold,
-  },
-  privacyNote: {
-    fontFamily: fonts.regular,
-    fontSize: 12,
-    marginTop: 16,
-    lineHeight: 16,
-    textAlign: 'center',
-  },
-  primaryBtn: {
-    marginTop: 20,
-    borderRadius: 12,
-    paddingVertical: 14,
-    alignItems: 'center',
-  },
-  primaryBtnText: {
-    color: '#fff',
-    fontSize: 16,
-    fontFamily: fonts.bold,
-  },
-  cancelBtn: {
-    marginTop: 12,
-    borderRadius: 12,
-    paddingVertical: 12,
-    alignItems: 'center',
-    borderWidth: 1,
-  },
-  cancelText: {
-    fontSize: 15,
-    fontFamily: fonts.semibold,
-  },
+  storeName: { fontSize: 17, fontFamily: fonts.semibold },
+  spinner: { marginVertical: 20 },
 });

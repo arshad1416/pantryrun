@@ -21,8 +21,13 @@ import {
   getFamilyId,
 } from '../src/identity/family';
 import { generatePairingCode, parsePairingCode } from '../src/setup/self-host';
-import { parseInviteUrl, INVITE_URL_PREFIX } from '../src/setup/invite-url';
-import { inviteTokenToUrl } from '../src/identity/invite-link';
+import {
+  findInvite,
+  inviteMessage,
+  inviteUrl,
+  parseInviteUrl,
+  PANTRYRUN_INVITE_URL_PREFIX,
+} from '../src/setup/invite-url';
 import type { PairingCode } from '../src/types';
 
 beforeAll(async () => {
@@ -68,11 +73,14 @@ describe('Combined invite payload (QR contents)', () => {
     expect(parseInviteUrl('pantryrun://invite?token=abc%7B1%7D')).toBe('abc{1}');
   });
 
-  it('inviteTokenToUrl uses the correct scheme and round-trips through parseInviteUrl', () => {
+  it('inviteUrl uses the PantryRun scheme and round-trips through parseInviteUrl', () => {
     const combined = JSON.stringify({ pairingCode: { relayUrl: 'ws://h:8080' }, invite: { nonce: 'x' } });
-    const url = inviteTokenToUrl(combined);
-    expect(url.startsWith(INVITE_URL_PREFIX)).toBe(true);
+    const url = inviteUrl(combined);
+    expect(url.startsWith(PANTRYRUN_INVITE_URL_PREFIX)).toBe(true);
     expect(parseInviteUrl(url)).toBe(combined);
+    // Messaging apps don't link custom schemes, so the whole message is pasted.
+    expect(findInvite(`Hi!\n${inviteMessage(url)}\nSent from my phone`)).toBe(combined);
+    expect(findInvite('hello')).toBeNull();
   });
 });
 

@@ -13,7 +13,7 @@ import * as Y from 'yjs';
 import { holdRecoveryCopyQueue, prepareRecoveryCopy, markRecoveryCopyReady, loadRecoveryCopyOperation, repairRecoveryCopyOutbox, type RecoveryCopyOperation } from './recovery-copy-store';
 import { getDatabase } from '../storage/database';
 import { encrypt, decrypt, encryptionKeyFingerprint } from '../crypto';
-import { YjsWebSocketClient, type WebSocketConfig, type ConnectionState } from './y-websocket';
+import { RELAY_AUTH_REJECTED_MESSAGE, YjsWebSocketClient, type WebSocketConfig, type ConnectionState } from './y-websocket';
 import {
   getDoc,
   getActiveDocIds,
@@ -77,6 +77,10 @@ function transactionChanged(tr: Y.Transaction): boolean {
 
 // ─── Sync Manager ────────────────────────────────────────────────────────────
 
+/** Who is in the family. Shared like a list; other `__` docs stay on this phone. */
+const FAMILY_DOC_ID = '__family__';
+const isSharedDoc = (id: string) => id === FAMILY_DOC_ID || !id.startsWith('__');
+
 export class SyncManager {
   private pendingWrites = new Set<Promise<void>>();
   /** Per list: a queued write that has not started, and the revision it will write. */
@@ -126,6 +130,16 @@ export class SyncManager {
     };
     this.wsClient.onError = (err) => {
       if (!current()) return;
+      if (err.message === RELAY_AUTH_REJECTED_MESSAGE) {
+        // This phone's sign-in lapsed: renew it, and report only if that fails.
+        import('../identity/serverConnection')
+          .then(({ renewServerConnection }) => renewServerConnection())
+          .catch(() => false)
+          .then((renewed) => {
+            if (!renewed && current()) this.callbacks.onSyncError?.(err);
+          });
+        return;
+      }
       this.callbacks.onSyncError?.(err);
     };
     this.wsClient.onDecryptRecovered = (listId) => {
@@ -269,7 +283,7 @@ export class SyncManager {
     if (!this.wsClient) return;
     this.reconciledAtConnect = new Set(getActiveDocIds());
     for (const listId of getActiveDocIds()) {
-      if (listId.startsWith('__')) continue;
+      if (!isSharedDoc(listId)) continue;
       if (this.recoveryPending.has(listId)) this.wsClient.requestRecovery(listId);
       else if (!this.unpublishedCopyTargets.has(listId)) {
         // Copies need discovery even if a peer has never seen their new ID.
@@ -289,12 +303,12 @@ export class SyncManager {
     const client = this.wsClient;
     if (!client) return;
     for (const listId of getActiveDocIds()) {
-      if (listId.startsWith('__') || !this.observedDocs.has(listId)) continue;
+      if (!isSharedDoc(listId) || !this.observedDocs.has(listId)) continue;
       if (this.recoveryPending.has(listId) || this.unpublishedCopyTargets.has(listId)) continue;
       const doc = getDoc(listId);
       // A doc with unresolved dependencies is missing history; a snapshot of
       // it would tell the relay to drop entries it has not integrated.
-      if (doc.store.pendingStructs || doc.store.pendingDs || !extractList(listId)) continue;
+      if (doc.store.pendingStructs || doc.store.pendingDs || (listId !== FAMILY_DOC_ID && !extractList(listId))) continue;
       if (!this.reconciledAtConnect.has(listId)) client.sendStateVector(listId, Y.encodeStateVector(doc));
       if (client.needsSnapshot(listId)) client.sendSnapshot(listId, Y.encodeStateAsUpdate(doc));
     }

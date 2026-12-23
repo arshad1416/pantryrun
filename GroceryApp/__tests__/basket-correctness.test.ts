@@ -211,7 +211,7 @@ describe('3. expired, stale and demo prices are ineligible', () => {
 
   it('evidence labels say where a price came from', () => {
     expect(describeEvidence(price(1, { isDemo: true }))).toBe('Demo');
-    expect(describeEvidence(price(1, { timestamp: NOW - 3 * DAY }, 'crowd'), NOW)).toBe('Crowd · 3d ago');
+    expect(describeEvidence(price(1, { timestamp: NOW - 3 * DAY }, 'crowd'), NOW)).toBe('From a shopper · 3 days ago');
     expect(describeEvidence(price(1, { validTo: NOW + DAY }, 'flyer'))).toMatch(/^Flyer · ends /);
   });
 });

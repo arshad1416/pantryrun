@@ -21,8 +21,8 @@ import {
 import { getDatabase } from '../src/storage/database';
 import { getDoc } from '../src/sync/yjs-adapter';
 import { leaveFamily } from '../src/identity/family';
-// Exercise real gating, not the testing-period unlock.
-jest.mock('../src/config/plusTesting', () => ({ PLUS_UNLOCKED_FOR_TESTING: false }));
+// Exercise real gating, not the free early-access unlock.
+jest.mock('../src/config/earlyAccess', () => ({ PLUS_FREE_EARLY_ACCESS: false }));
 
 
 const SecureStore = require('expo-secure-store');

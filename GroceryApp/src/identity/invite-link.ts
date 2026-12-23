@@ -13,14 +13,9 @@
  * list share emitted a bare {listId,familyId} blob the join flow couldn't use).
  */
 
-import { getSettings } from '../config/settings';
 import { getDeviceId, getDeviceKeypair } from './device';
-import {
-  createFamilyInvite,
-  acceptFamilyInvite,
-  getFamilyId,
-} from './family';
-import { getRelayToken, enrollWithRelay } from './enroll';
+import { createFamilyInvite, ensureFamilyMembership } from './family';
+import { configuredRelayBase, connectToServer } from './serverConnection';
 import { generatePairingCode } from '../setup/self-host';
 
 export interface InviteLinkResult {
@@ -33,69 +28,26 @@ export interface InviteLinkResult {
 }
 
 /**
- * Build the relay base URL with exactly one port. `settings.relayUrl` may
- * already contain a port (it's saved verbatim from scanned pairing codes), so
- * a naive `${url}:${port}` can produce `ws://host:8080:8080`.
- */
-function relayBaseWithPort(relayUrl: string, relayPort: number): string {
-  const withoutScheme = relayUrl.replace(/^[a-z]+:\/\//i, '');
-  const hasPort = /:\d+(\/|$)/.test(withoutScheme);
-  return hasPort ? relayUrl : `${relayUrl}:${relayPort}`;
-}
-
-/**
  * Create a shareable family invite for the current device's family.
  *
  * - Reuses this device's family, or founds one on the first invite.
- * - Ensures THIS device is enrolled with the relay (so the inviter also
- *   syncs), using a separate single-use invite.
- * - Returns the token to embed and whether self-enrollment succeeded.
+ * - Signs THIS phone in to the server first (so the inviter also syncs; an
+ *   invite is one-time, so the inviter can't reuse the invitee's).
+ * - Returns the token to embed and whether that sign-in worked.
  *
- * Requires a configured relay (`settings.relayUrl`). Throws otherwise.
+ * Requires a configured server (`settings.relayUrl`). Throws otherwise.
  */
 export async function createFamilyInviteLink(): Promise<InviteLinkResult> {
-  const settings = getSettings();
-  if (!settings.relayUrl) {
-    throw new Error(
-      'Family sharing needs a sync server (a small, free server you or a tech-savvy family member run at home). ' +
-        'Set one up under Settings → Pair a device, then invite the rest of your family.',
-    );
+  const relayBase = configuredRelayBase();
+  if (!relayBase) {
+    throw new Error('Sharing needs a server. Choose the PantryRun server in Settings → Advanced → Server, then try again.');
   }
-
-  const deviceId = getDeviceId();
   const keypair = getDeviceKeypair();
-  const relayBase = relayBaseWithPort(settings.relayUrl, settings.relayPort || 8080);
-
-  const existingFamilyId = await getFamilyId();
-  const invite = await createFamilyInvite(keypair, undefined, existingFamilyId ?? undefined);
-  if (!existingFamilyId) {
-    await acceptFamilyInvite(invite, keypair);
-  }
-
-  // Self-enroll so the inviter holds a relayToken too (invites are one-time,
-  // so the inviter can't reuse the invitee's).
-  let selfEnrollFailed = false;
-  try {
-    if (!(await getRelayToken())) {
-      const selfInvite = await createFamilyInvite(keypair, undefined, invite.familyId);
-      const httpBase = relayBase.replace(/^ws:/, 'http:').replace(/^wss:/, 'https:');
-      await enrollWithRelay(httpBase, deviceId, JSON.stringify(selfInvite), keypair);
-      const { bootstrapSync } = await import('../sync/bootstrap');
-      bootstrapSync().catch(() => {});
-    }
-  } catch (err) {
-    console.warn('[invite-link] Self-enrollment failed (invite still generated):', err);
-    selfEnrollFailed = true;
-  }
-
-  const pairingCode = await generatePairingCode(deviceId, invite.familyId, relayBase);
-  const token = JSON.stringify({ pairingCode, invite });
-  return { token, familyId: invite.familyId, selfEnrollFailed };
-}
-
-/** Build the deep-link URL that wraps an invite token. */
-export function inviteTokenToUrl(token: string): string {
-  return `groceryapp://invite?token=${encodeURIComponent(token)}`;
+  const { familyId } = await ensureFamilyMembership(keypair);
+  const invite = await createFamilyInvite(keypair, undefined, familyId);
+  const selfEnrollFailed = (await connectToServer()) !== 'connected';
+  const pairingCode = await generatePairingCode(getDeviceId(), familyId, relayBase);
+  return { token: JSON.stringify({ pairingCode, invite }), familyId, selfEnrollFailed };
 }
 
 const B64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';

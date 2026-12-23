@@ -1,47 +1,43 @@
 /**
- * ItemIcon — the picture for a grocery item on a soft rounded tile: the
- * bundled 3D render when one exists (src/data/itemIcons.ts), otherwise the
- * item's emoji, otherwise nothing but the tile.
+ * ItemIcon — the picture for a grocery item on a soft rounded tile: its emoji,
+ * or a plain basket when the item isn't one we know.
  */
 
 import React from 'react';
-import { View, Text, Image, StyleSheet } from 'react-native';
-import { iconSourceForItem } from '../data/itemIcons';
+import { StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { emojiForItem } from '../pricing/emoji-map';
+import { useActiveTheme } from '../state/useThemeStore';
+import { themeColors } from './groceryTheme';
 import { fonts } from './typography';
-
-export const ITEM_ICON_TILE_SIZE = 44;
 
 interface ItemIconProps {
   name: string;
   tileColor: string;
+  size?: number;
 }
 
-export default function ItemIcon({ name, tileColor }: ItemIconProps) {
-  const source = iconSourceForItem(name);
+export default function ItemIcon({ name, tileColor, size = 44 }: ItemIconProps) {
+  const theme = themeColors[useActiveTheme()];
+  const emoji = emojiForItem(name);
   return (
     <View
-      style={[styles.tile, { backgroundColor: tileColor }]}
+      style={[styles.tile, { width: size, height: size, borderRadius: size * 0.32, backgroundColor: tileColor }]}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      {source ? (
-        <Image source={source} style={styles.image} resizeMode="contain" />
+      {emoji ? (
+        <Text style={[styles.emoji, { fontSize: size * 0.55 }]} allowFontScaling={false}>
+          {emoji}
+        </Text>
       ) : (
-        <Text style={styles.emoji}>{emojiForItem(name)}</Text>
+        <Ionicons name="basket-outline" size={size * 0.52} color={theme.secondaryText} />
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  tile: {
-    width: ITEM_ICON_TILE_SIZE,
-    height: ITEM_ICON_TILE_SIZE,
-    borderRadius: 14,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  image: { width: 34, height: 34 },
-  emoji: { fontFamily: fonts.regular, fontSize: 24 },
+  tile: { justifyContent: 'center', alignItems: 'center' },
+  emoji: { fontFamily: fonts.regular },
 });
