@@ -168,8 +168,8 @@ export default function PrivacyScreen({ navigation }: Props) {
 
         <PageCard title="Deleting your data">
           <PageText tone="quiet">
-            Settings → Delete All Data clears this phone. Some secure-storage entries may remain after deletion or uninstalling.
-            Copies on other family devices or your relay are not erased.
+            Settings → Delete all data clears this phone. The phone's secure storage may still hold old key
+            entries. Copies on your family's phones and the server are not erased.
           </PageText>
           <PageText tone="quiet">
             To remove the locked copy on PantryRun's server too, write to privacy@pantryrun.app.

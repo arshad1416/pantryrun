@@ -166,7 +166,7 @@ describe('Delete All Data — UI wiring and policy text (source scan)', () => {
   it('does not promise key destruction when a wipe stage failed', () => {
     const src = read('src/screens/SettingsScreen.tsx');
     expect(src).not.toContain('Your encryption keys were destroyed, but');
-    expect(src).toContain('Some local data or encryption keys may remain');
+    expect(src).toContain('Some data or keys may still be on this phone');
   });
 
   it('does not claim successful erasure when cleanup helpers can swallow errors', () => {
@@ -174,12 +174,12 @@ describe('Delete All Data — UI wiring and policy text (source scan)', () => {
     const html = read('privacy/index.html');
     const privacyScreen = read('src/screens/PrivacyScreen.tsx');
     expect(privacyScreen).not.toContain('(or uninstall the app)');
-    expect(privacyScreen).toContain('Some secure-storage entries may remain after deletion or uninstalling');
-    expect(privacyScreen).toContain('Copies on other family devices or your relay are not erased');
+    expect(privacyScreen).toMatch(/secure storage may still hold old key\s+entries/);
+    expect(privacyScreen).toContain("Copies on your family's phones and the server are not erased");
     expect(src).not.toContain('Permanently erase everything');
     expect(src).not.toContain("'All Data Deleted'");
-    expect(src).toContain("'Local Deletion Finished'");
-    expect(src).toContain('Some secure-storage cleanup failures may not be reported');
+    expect(src).toContain("'Deleted from this phone'");
+    expect(src).toContain('secure storage may still hold old key entries');
     expect(html).not.toContain('the app reports the failed steps');
     expect(html).toContain('completion is not a guarantee that every key was erased');
     expect(html).toContain('Some secure-storage cleanup failures may not be reported');
@@ -188,7 +188,7 @@ describe('Delete All Data — UI wiring and policy text (source scan)', () => {
   it('does not promise erasure of family or relay copies', () => {
     const src = read('src/screens/SettingsScreen.tsx');
     expect(src).not.toContain('can never be decrypted again');
-    expect(src).toContain('does not erase copies on other family devices or your relay');
+    expect(src).toMatch(/phones and the locked copy on the server are not erased/);
   });
 
   it('links to the privacy and terms pages used by the store', () => {
@@ -201,11 +201,11 @@ describe('Delete All Data — UI wiring and policy text (source scan)', () => {
     const src = read('src/screens/SettingsScreen.tsx');
     expect(src).toContain("import('../services/dataWipe')");
     expect(src).toContain('deleteAllLocalData');
-    expect(src).toContain('Delete All Data?');
+    expect(src).toContain('Delete all data?');
     // The confirmation must say plainly that this is irreversible without
     // the recovery phrase — E2EE, no server-side reset.
-    expect(src).toContain('UNRECOVERABLE');
-    expect(src).toContain('recovery phrase');
+    expect(src).toMatch(/they can\\?'t be brought back/);
+    expect(src).toContain('12 recovery words');
     expect(src).toContain("style: 'destructive'");
   });
 

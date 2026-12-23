@@ -1048,11 +1048,11 @@ export default function SettingsScreen({ navigation }: Props) {
         </>
       )}
 
-      {/* ── Danger Zone: Delete All Data (store-required deletion path) ── */}
+      {/* ── Delete All Data (store-required deletion path) ── */}
       <View style={[styles.section, { backgroundColor: theme.cardBg }]}>
-        <Text style={[styles.sectionTitle, { color: theme.danger }]}>Danger Zone</Text>
+        <Text style={[styles.sectionTitle, { color: theme.danger }]}>Delete your data</Text>
         <Text style={[styles.note, { color: theme.secondaryText }]}>
-          Deletes the lists, settings, encryption keys, and device identity stored on this device. A few secure-storage entries from earlier families or passkeys may remain, and copies on other family devices or the relay are not affected.
+          Removes your lists, settings and keys from this phone. Your family's phones and the locked copy on the server keep theirs.
         </Text>
         <WithInfo info="deleteAll">
           <TouchableOpacity
@@ -1061,12 +1061,12 @@ export default function SettingsScreen({ navigation }: Props) {
             accessibilityLabel="Delete all data"
             onPress={() => {
               Alert.alert(
-                'Delete All Data?',
-                'This attempts to delete local grocery lists, settings, and encryption keys this install can address, and the automatic backup of your family\'s key in your Apple or Google account. Without your 12-word recovery phrase (or another family device), deleted data is UNRECOVERABLE — there is no account and no server-side reset. This does not erase copies on other family devices or your relay. Forgotten recovery or passkey entries may remain in secure storage.',
+                'Delete all data?',
+                'This removes your lists, settings and keys from this phone, and the spare key in your Google or Apple account.\n\nWithout your 12 recovery words or another phone in the family, they can\'t be brought back. We can\'t reset it for you.\n\nYour family\'s phones and the locked copy on the server are not erased.',
                 [
                   { text: 'Cancel', style: 'cancel' },
                   {
-                    text: 'Delete Everything',
+                    text: 'Delete everything',
                     style: 'destructive',
                     onPress: async () => {
                       try {
@@ -1075,18 +1075,18 @@ export default function SettingsScreen({ navigation }: Props) {
                         const failed = Object.keys(result.errors);
                         if (failed.length === 0) {
                           Alert.alert(
-                            'Local Deletion Finished',
-                            'The app finished its local deletion steps. Some secure-storage cleanup failures may not be reported, and forgotten recovery or passkey entries may remain. Copies on other family devices or your relay were not erased. Restart the app to start fresh.',
+                            'Deleted from this phone',
+                            'Close PantryRun and open it again to start fresh. The phone\'s secure storage may still hold old key entries we can\'t see. Copies on your family\'s phones and the server were not erased.',
                           );
                         } else {
                           Alert.alert(
-                            'Deleted With Warnings',
-                            `Some local data or encryption keys may remain because these steps failed: ${failed.join(', ')}. Restart the app and retry deletion. Copies on other family devices or your relay were not erased.`,
+                            'Not everything was deleted',
+                            `Some data or keys may still be on this phone (${failed.join(', ')}). Close PantryRun, open it again and try once more.`,
                           );
                         }
                       } catch (err) {
                         console.error('[SettingsScreen:DeleteAll]', err);
-                        Alert.alert('Delete Failed', 'We could not finish deleting your data. Please try again.' + SUPPORT_HINT);
+                        Alert.alert("Couldn't delete your data", 'Please try again.' + SUPPORT_HINT);
                       }
                     },
                   },
@@ -1094,7 +1094,7 @@ export default function SettingsScreen({ navigation }: Props) {
               );
             }}
           >
-            <Text style={[styles.deleteText, { color: theme.danger }]}>Delete All Data</Text>
+            <Text style={[styles.deleteText, { color: theme.danger }]}>Delete all data</Text>
           </TouchableOpacity>
         </WithInfo>
       </View>
@@ -1127,11 +1127,6 @@ export default function SettingsScreen({ navigation }: Props) {
           } as any);
         }}
         onCancel={() => {
-          setShowContributeConsent(false);
-          setContributeConsentShown(true);
-          handleUpdate({ contributeConsentShown: true } as any);
-        }}
-        onSkip={() => {
           setShowContributeConsent(false);
           setContributeConsentShown(true);
           handleUpdate({ contributeConsentShown: true } as any);

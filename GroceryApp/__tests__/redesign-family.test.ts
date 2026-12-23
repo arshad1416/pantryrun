@@ -92,8 +92,8 @@ describe('invite security behaviour lives in useFamilyInvite', () => {
 describe('Voice assistant privacy notice lives in useVoiceAssistantLink', () => {
   const src = read('src/hooks/useVoiceAssistantLink.ts');
   it('keeps the privacy alert', () => {
-    expect(src).toContain('Privacy notice: linking a cloud voice assistant seals a copy of your family encryption key');
-    expect(src).toContain('I Understand, Link');
+    expect(src).toMatch(/gets a copy of your family\\?'s key/);
+    expect(src).toContain("text: 'Link'");
   });
 });
 
@@ -120,8 +120,8 @@ describe('SettingsScreen restructure', () => {
     expect(src).toContain('>App fixes and updates<');
   });
 
-  it('keeps Danger Zone after the Advanced block', () => {
-    expect(src.indexOf('{advancedOpen && (')).toBeLessThan(src.indexOf('Danger Zone</Text>'));
+  it('keeps deleting data after the Advanced block', () => {
+    expect(src.indexOf('{advancedOpen && (')).toBeLessThan(src.indexOf('Delete your data</Text>'));
   });
 
   it('puts Help & Contact before the everyday options', () => {

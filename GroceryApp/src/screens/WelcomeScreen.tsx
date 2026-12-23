@@ -500,7 +500,7 @@ export default function WelcomeScreen({ navigation }: Props) {
           accessibilityState={{ disabled: busy }}
           accessibilityLabel="Join a family"
         >
-          <Text style={styles.linkText}>I was invited — join a family</Text>
+          <Text style={styles.linkText}>I was invited to a family</Text>
         </TouchableOpacity>
       </View>
     </View>

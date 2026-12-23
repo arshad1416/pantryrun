@@ -471,7 +471,7 @@ export default function HomeScreen({ navigation }: Props) {
         setShowNewProductForm(true);
       }
     } catch (err) {
-      Alert.alert('Scan Error', err instanceof Error ? err.message : 'Failed to look up barcode');
+      Alert.alert("Couldn't look up that barcode", 'Try again, or type the item instead.');
       setScanMode(false);
     } finally {
       setLookupLoading(false);
@@ -541,7 +541,7 @@ export default function HomeScreen({ navigation }: Props) {
       setScanResult(null);
       setScanMode(false);
     } catch (err) {
-      Alert.alert('Error', err instanceof Error ? err.message : 'Failed to add item');
+      Alert.alert("Couldn't add it", err instanceof Error ? err.message : 'Please try again.');
     }
   }, [scanResult, newProductName, newProductCategory, newProductQty, newProductUnit, lists, activeMemberId]);
 
@@ -578,7 +578,7 @@ export default function HomeScreen({ navigation }: Props) {
       setPendingDealToAdd(null);
       setShowListSelector(false);
     } catch (err) {
-      Alert.alert('Error', err instanceof Error ? err.message : 'Failed to add deal');
+      Alert.alert("Couldn't add it", err instanceof Error ? err.message : 'Please try again.');
     }
   }, [pendingDealToAdd, lists, activeMemberId]);
 
@@ -1019,7 +1019,7 @@ export default function HomeScreen({ navigation }: Props) {
             <View key={`recovery-${list.id}`} style={[styles.recoveryBanner, {backgroundColor: isDark ? 'rgba(255, 152, 0, 0.12)' : '#FFF8E1'}]}>
               <View style={styles.recoveryBannerTextWrap}>
                 <Text style={[styles.recoveryBannerTitle, {color: theme.text}]}>{list.name}</Text>
-                <Text style={[styles.syncText, {color: theme.secondaryText}]}>Saved on this device — sharing paused</Text>
+                <Text style={[styles.syncText, {color: theme.secondaryText}]}>Saved on this phone. Sharing is paused.</Text>
                 <TouchableOpacity onPress={() => handleSharedRecoveryCopy(list)} disabled={!!copyingListId}
                   accessibilityRole="button" accessibilityLabel={`Create a new shared recovery copy of ${list.name}`}>
                   <Text style={[styles.recoveryBannerTitle, {color: '#C05621', marginTop: 8}]}>
