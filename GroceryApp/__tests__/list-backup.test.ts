@@ -143,6 +143,16 @@ describe('prices without a backup', () => {
     expect(await turnOnListBackup()).toBe('connected');
     expect(await isListBackupOn()).toBe(true);
     expect(mockBootstrap).toHaveBeenCalledTimes(1);
+    // The same sign-in: a second one would use up a place in the family.
+    expect(relay.tokens).toBe(1);
+  });
+
+  it('signs in again for backup when the server no longer accepts the prices sign-in', async () => {
+    await connectForPrices();
+    relay.refuse = 'tok-1';
+    expect(await turnOnListBackup()).toBe('connected');
+    expect(await isListBackupOn()).toBe(true);
+    expect(await getRelayToken()).toBe('tok-2');
   });
 
   it('does not claim a backup that could not reach the server', async () => {
