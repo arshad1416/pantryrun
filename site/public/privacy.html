@@ -305,7 +305,8 @@
   <p>
     To show this week's deals and recent shelf prices, the app asks the relay for the
     prices in your region, identified only by the first three characters of your
-    postal code (for example <code>M5V</code>). This works without backing up your lists. The relay reads them from its operator's
+    postal code (for example <code>M5V</code>). This works without backing up your
+    lists. (In build 1045 and earlier, turning on store prices also turns on backup.) The relay reads them from its operator's
     price database (hosted with Turso) using that region code alone. Your list, item
     names and full postal code are never sent; the request is authenticated with your
     device's relay token, so the relay knows which enrolled device asked for which
