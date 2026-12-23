@@ -24,13 +24,13 @@ export default function CategoryHeader({ category, count, subtotal }: CategoryHe
     <View
       style={[styles.categoryHeader, { backgroundColor: theme.sectionBg }]}
       accessibilityRole="header"
-      accessibilityLabel={`${name}, ${count} ${count === 1 ? 'item' : 'items'}`}
+      accessibilityLabel={`${name}, ${count} ${count === 1 ? 'item' : 'items'}${subtotal === undefined ? '' : `, $${subtotal.toFixed(2)}`}`}
     >
       <Text style={[styles.categoryTitle, { color: theme.title }]}>{name}</Text>
       <View style={styles.trailing}>
         {subtotal !== undefined && (
           <Text style={[styles.subtotal, { color: theme.link }]}>
-            Subtotal: ${subtotal.toFixed(2)}
+            ${subtotal.toFixed(2)}
           </Text>
         )}
         <Text style={[styles.categoryCount, { color: theme.secondaryText }]}>{count}</Text>
@@ -43,7 +43,7 @@ const styles = StyleSheet.create({
   categoryHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 48,
+    minHeight: 40,
     paddingHorizontal: 18,
     marginHorizontal: 12,
     marginTop: 12,
@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
   },
   categoryTitle: {
     flex: 1,
-    fontSize: 20,
+    fontSize: 18,
     fontFamily: fonts.extrabold,
   },
   trailing: {
@@ -62,8 +62,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   subtotal: {
-    fontSize: 14,
-    fontFamily: fonts.semibold,
+    fontSize: 16,
+    fontFamily: fonts.bold,
   },
   categoryCount: {
     fontSize: 14,

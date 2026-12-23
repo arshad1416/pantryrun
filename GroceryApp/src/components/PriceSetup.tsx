@@ -63,10 +63,13 @@ export default function PriceSetup({ onReady }: { onReady: () => void }) {
           invalid={!!error}
         />
         {error ? <PageText tone="danger">{error}</PageText> : null}
+        <PageText>
+          Prices come from PantryRun's server, so this also keeps a locked backup of your lists there. Only your family can
+          open it.
+        </PageText>
         <PageButton label={busy ? 'One moment…' : 'Show prices near me'} onPress={turnOn} busy={busy} />
         <PageText tone="quiet">
-          Only the first three characters are used. Your items are matched on this phone and never sent. This also keeps a
-          locked backup of your lists on PantryRun's server, which only your family can open.
+          Only the first three characters are used. Your items are matched on this phone and never sent.
         </PageText>
       </PageCard>
     </View>

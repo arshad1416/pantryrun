@@ -24,7 +24,6 @@ import {
 import { Alert } from '../components/dialog/dialogStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { StatusBar } from 'expo-status-bar';
 import PantryRunLogo, { Sparkle } from '../components/PantryRunLogo';
 import type { RootStackParamList } from '../navigation/deepLinks';
 import { launchSettled } from '../navigation/launchGate';
@@ -245,7 +244,6 @@ export default function WelcomeScreen({ navigation }: Props) {
     }
     return (
       <View style={[styles.root, { paddingTop: insets.top }]}>
-        <StatusBar style="dark" />
         {header}
         <ScrollView style={styles.flex} contentContainerStyle={styles.pageContent} showsVerticalScrollIndicator={false}>
           {renderPage({
@@ -299,7 +297,6 @@ export default function WelcomeScreen({ navigation }: Props) {
   if (offerBackup) {
     return (
       <View style={[styles.root, { paddingTop: insets.top }]}>
-        <StatusBar style="dark" />
         {header}
         <ScrollView style={styles.flex} contentContainerStyle={styles.pageContent} showsVerticalScrollIndicator={false}>
           {renderPage({
@@ -335,7 +332,6 @@ export default function WelcomeScreen({ navigation }: Props) {
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <StatusBar style="dark" />
       {header}
 
       <ScrollView

@@ -34,7 +34,9 @@ import { useEntitlementStore } from '../config/entitlements';
 import { allowsFallback, normalizeSwapMode } from '../pricing/swap-mode';
 import { useTrackedPress, reportPressError } from '../diagnostics/useTrackedPress';
 import PlusPaywall from '../components/PlusPaywall';
+import FormScrollView from '../components/FormScrollView';
 import { Chip, PageButton, PageCard, PageInput, PageText, usePageTheme } from '../components/PageKit';
+import { formatCents } from '../pricing/quantity';
 import Segmented from '../components/Segmented';
 import { fonts } from '../components/typography';
 import { friendlyError } from '../utils/friendlyError';
@@ -57,14 +59,14 @@ const SWAP_OPTIONS: { label: string; value: SwapMode | undefined }[] = [
 ];
 
 const SWAP_HINTS: Record<SwapMode | 'off', string> = {
-  off: 'No swaps for this item.',
+  off: 'Turn on to hear about a cheaper brand, or to keep a backup for when it\u2019s sold out.',
   cheaper: 'Suggests a cheaper brand of the same product and size.',
   fallback: 'If it\u2019s out of stock, offers your backup or a similar item.',
   both: 'Cheaper brand suggestions, plus a backup if it\u2019s out of stock.',
 };
 
 export default function ItemEditScreen({ route, navigation }: Props) {
-  const { listId, itemId } = route.params;
+  const { listId, itemId, planned } = route.params;
   const theme = usePageTheme();
   const insets = useSafeAreaInsets();
   const isEditing = !!itemId;
@@ -294,10 +296,7 @@ export default function ItemEditScreen({ route, navigation }: Props) {
           )}
         </TouchableOpacity>
       </View>
-      <ScrollView
-        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
-        keyboardShouldPersistTaps="handled"
-      >
+      <FormScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
         <PageCard>
           <PageInput
             style={styles.name}
@@ -410,7 +409,12 @@ export default function ItemEditScreen({ route, navigation }: Props) {
 
         {isEditing ? (
           <PageCard title="Price">
-            {itemPrice ? (
+            {planned ? (
+              <Text style={[styles.price, { color: theme.text }]}>
+                {formatCents(planned.costCents)}
+                <Text style={[styles.priceStore, { color: theme.secondaryText }]}>  {planned.storeName}</Text>
+              </Text>
+            ) : itemPrice ? (
               <Text style={[styles.price, { color: theme.text }]}>
                 ${itemPrice.price.toFixed(2)}
                 <Text style={[styles.priceStore, { color: theme.secondaryText }]}>  {itemPrice.source.storeName}</Text>
@@ -449,7 +453,7 @@ export default function ItemEditScreen({ route, navigation }: Props) {
           </TouchableOpacity>
         ) : null}
         <PlusPaywall visible={showPaywall} onClose={() => setShowPaywall(false)} />
-      </ScrollView>
+      </FormScrollView>
     </View>
   );
 }

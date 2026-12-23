@@ -64,6 +64,7 @@ describe('quantityLabel', () => {
     [1, 'loaf', '1 loaf'],
     [0.5, 'kg', '0.5 kg'],
   ])('%s %s reads "%s"', (q, u, expected) => {
-    expect(quantityLabel(q, u)).toBe(expected);
+    // The space inside an amount never breaks across lines.
+    expect(quantityLabel(q, u)).toBe(expected.replace(' ', '\u00a0'));
   });
 });

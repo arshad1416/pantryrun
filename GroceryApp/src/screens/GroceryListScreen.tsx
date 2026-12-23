@@ -28,6 +28,7 @@ import type { PriceResult } from '../pricing/types';
 import { friendlyError } from '../utils/friendlyError';
 import { BUILT_IN_CATEGORIES, STORE_PLAN_CATEGORY_ORDER } from '../types';
 import { useGroceryStore } from '../state/useGroceryStore';
+import { useFamilyStore } from '../state/useFamilyStore';
 import { getListMeta, yjsSweepExpiredClaims } from '../sync/yjs-adapter';
 import { launchSettled } from '../navigation/launchGate';
 import type { RootStackParamList } from '../navigation/deepLinks';
@@ -45,7 +46,7 @@ import { proposalsFromAnalysis } from '../pricing/stop-optimizer';
 import { selectBestAutoRoute } from '../pricing/trip-plan';
 import { analyzeBasket, planForStores, selectBasketItems, type PlanContext, type LineOption } from '../pricing/basket';
 import { addLocalDays, deviceTimeZone, localDate } from '../pricing/eligibility';
-import type { PlanOptions } from '../components/StopOptimizer';
+import type { PlanOptions, StoreTotal } from '../components/StopOptimizer';
 import { discoverStores } from '../pricing/store-discovery';
 import { getLivePriceStatus, getRadiusExclusion, normalizeFsa, refreshLivePrices, type RadiusExclusion } from '../pricing/live-prices';
 import { DEFAULT_DRIVING_RADIUS_KM, drivingRadiusKm } from '../pricing/driving-radius';
@@ -75,7 +76,7 @@ import { useBrandPreferenceStore, learnBrandPreference } from '../pricing/brand-
 
 import SearchBar from '../components/SearchBar';
 import CategoryPill from '../components/CategoryPill';
-import StoreCard from '../components/StoreCard';
+import SortChip from '../components/SortChip';
 import BottomTabBar, { useTabBarHeight, type TabName } from '../components/BottomTabBar';
 import { fonts } from '../components/typography';
 import { useTrackedPress, reportPressError, wrapTrackedPress } from '../diagnostics/useTrackedPress';
@@ -111,15 +112,6 @@ type ToastUndoAction =
   | { kind: 'setChecked'; itemId: string; targetChecked: boolean }
   | { kind: 'restoreDeleted'; itemId: string }
   | { kind: 'deleteImported'; itemIds: string[] };
-
-interface StoreTotal {
-  storeId: string;
-  storeName: string;
-  /** Cost of the items this store covers */
-  total: number;
-  coveredCount: number;
-  totalCount: number;
-}
 
 export default function GroceryListScreen({ route, navigation }: Props) {
   const { listId, initialTab } = route.params;
@@ -182,12 +174,18 @@ export default function GroceryListScreen({ route, navigation }: Props) {
   const [showFlyerScan, setShowFlyerScan] = useState(false);
   const [listName, setListName] = useState('Grocery List');
   const [gotItExpanded, setGotItExpanded] = useState(false);
+  const sectionList = useRef<SectionList<GroceryItem, ListSection>>(null);
+  // The count at the top opens what's already in the cart, at the end of the list.
+  const showCart = useCallback(() => {
+    setGotItExpanded(true);
+    setTimeout(() => sectionList.current?.getScrollResponder()?.scrollToEnd({ animated: true }), 80);
+  }, []);
   const toastCounterRef = useRef(0);
   const [toastState, setToastState] = useState<{
     visible: boolean;
     message: string;
     toastKey: number;
-    undoAction: ToastUndoAction;
+    undoAction?: ToastUndoAction;
   } | null>(null);
   const [selectedStoreId, setSelectedStoreId] = useState<string | null>(null);
   const [selectedRouteNumStops, setSelectedRouteNumStops] = useState<number | null>(null);
@@ -366,6 +364,16 @@ export default function GroceryListScreen({ route, navigation }: Props) {
     [analysis, selectedStoreId, selectedRoute, bestLines],
   );
 
+  const plannedPrice = useCallback(
+    (itemId: string) => {
+      const line = getItemLine(itemId);
+      return line
+        ? { costCents: line.purchase.costCents, storeName: storeNameMap[line.storeId] ?? line.offer.source.storeName }
+        : undefined;
+    },
+    [getItemLine, storeNameMap],
+  );
+
   const getItemPrice = useCallback(
     (itemId: string): PriceResult | null => getItemLine(itemId)?.offer ?? null,
     [getItemLine],
@@ -496,7 +504,8 @@ export default function GroceryListScreen({ route, navigation }: Props) {
     return ['All', ...builtIn.filter(c => cats.has(c)), ...Array.from(cats).filter(c => !builtIn.includes(c)).sort()];
   }, [items, listId]);
   // Aisle pills earn their space only on a long list spread over many aisles.
-  const showAislePills = basketItems.length >= MIN_ITEMS_FOR_AISLES && availableCategories.length > 3;
+  // Sorted by store, the sections are stops, so aisle filters don't apply.
+  const showAislePills = !selectedStoreId && !selectedRoute && basketItems.length >= MIN_ITEMS_FOR_AISLES && availableCategories.length > 3;
   const aisle = showAislePills && availableCategories.includes(activeCategory) ? activeCategory : 'All';
 
   // Grouped sections
@@ -664,7 +673,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
       const data = storeGroups[store.storeId];
       if (data && data.length > 0) {
         sections.push({
-          title: `Stop ${idx + 1}: ${store.storeName}`,
+          title: stores.length > 1 ? `Stop ${idx + 1}: ${store.storeName}` : store.storeName,
           data,
           subtotal: storeSubtotals[store.storeId],
         });
@@ -732,9 +741,9 @@ export default function GroceryListScreen({ route, navigation }: Props) {
   const handleItemPress = useCallback(
     (item: GroceryItem) => {
       setPriceSummaryItem(null);
-      navigation.navigate('ItemEdit', { listId, itemId: item.id });
+      navigation.navigate('ItemEdit', { listId, itemId: item.id, planned: plannedPrice(item.id) });
     },
-    [navigation, listId],
+    [navigation, listId, plannedPrice],
   );
 
   const [togglingItems, setTogglingItems] = useState<Set<string>>(new Set());
@@ -747,7 +756,6 @@ export default function GroceryListScreen({ route, navigation }: Props) {
       setTogglingItems((prev) => new Set(prev).add(id));
 
       const wasChecked = item.isChecked;
-      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       if (!wasChecked) {
         // Passively learn household brand preference from checked-off matched offers
         const matchedOffer = getItemPrice(item.id);
@@ -816,7 +824,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
   const handleAddStarter = useTrackedPress('list.addItem', addStarterInner);
 
   const handleUndo = useCallback(() => {
-    if (!toastState) return;
+    if (!toastState?.undoAction) return;
     const action = toastState.undoAction;
     setToastState(null);
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -836,6 +844,33 @@ export default function GroceryListScreen({ route, navigation }: Props) {
       Alert.alert('Something went wrong', friendlyError(err));
     });
   }, [toastState, toggleChecked, deleteItem, restoreItem]);
+
+  // This list is on screen, so its notifications don't cover it.
+  useEffect(() => {
+    if (!isFocused) return undefined;
+    useGroceryStore.setState({ openListId: listId });
+    return () => useGroceryStore.setState({ openListId: null });
+  }, [isFocused, listId]);
+
+  // Say who added something while the list is open; the row may be off screen.
+  const knownIds = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!opened) return;
+    const mine = Object.values(items).filter((i) => i.listId === listId && !i.isDeleted);
+    const known = knownIds.current;
+    knownIds.current = new Set(mine.map((i) => i.id));
+    if (!known || !isFocused) return;
+    const { members, activeMemberId } = useFamilyStore.getState();
+    const added = mine.filter((i) => !known.has(i.id) && members[i.addedBy] && i.addedBy !== activeMemberId);
+    if (added.length === 0) return;
+    const member = members[added[0].addedBy];
+    const who = member.nameIsSet === false ? 'Someone' : member.displayName;
+    setToastState({
+      visible: true,
+      message: `${who} added ${added.length === 1 ? added[0].name : `${added.length} items`}`,
+      toastKey: ++toastCounterRef.current,
+    });
+  }, [items, listId, opened, isFocused]);
 
   const handleDismissToast = useCallback(() => {
     setToastState(null);
@@ -884,7 +919,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
         {
           text: 'Edit',
           onPress: () => {
-            navigation.navigate('ItemEdit', { listId, itemId: id });
+            navigation.navigate('ItemEdit', { listId, itemId: id, planned: plannedPrice(id) });
           },
         },
         {
@@ -1061,6 +1096,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
           now={clock}
           loading={isRefreshingPrices || basketItems.some((i) => itemLoading[i.id])}
           onStart={handleStartTrip}
+          stores={pricedStores}
         />
       )}
     </>
@@ -1284,12 +1320,30 @@ export default function GroceryListScreen({ route, navigation }: Props) {
     ? cartItems.filter((i) => i.name.toLowerCase().includes(searchQuery.toLowerCase())).length
     : cartCount;
 
+  // By store or by aisle; one store picked in Shop shows its name.
+  const pickedStore = selectedStoreId ? storeNameMap[selectedStoreId] ?? selectedStoreId : null;
+  const sortChip = pickedStore ? (
+    <SortChip label={pickedStore} icon="close" hint="Shows prices from every store" onPress={() => setSelectedStoreId(null)} />
+  ) : TRIP_OPTIMIZER_ENABLED && isPlus && stopProposals.length > 0 ? (
+    <SortChip
+      label={autoSortByRoute && selectedRoute ? 'By store' : 'By aisle'}
+      icon="swap-vertical"
+      hint={autoSortByRoute ? 'Sorts the list by aisle' : 'Sorts the list by the cheapest store'}
+      onPress={() => {
+        const next = !autoSortByRoute;
+        setAutoSortByRoute(next);
+        if (!next) setSelectedRouteNumStops(null);
+        updateSettings({ autoSortByRoute: next }).catch(() => {});
+      }}
+    />
+  ) : null;
+
   return (
     <View style={[styles.container, { backgroundColor: listRowPalette(activeTheme === 'dark').pageBg }]}>
       {/* Header */}
       <ScreenHeader
         title={activeTab === 'shop' ? 'Plan my trip' : listName}
-        onBack={() => navigation.goBack()}
+        onBack={activeTab === 'lists' ? () => navigation.goBack() : undefined}
         backLabel="All lists"
         actions={[
           ...(activeTab === 'lists' && totalItems > 0
@@ -1312,10 +1366,13 @@ export default function GroceryListScreen({ route, navigation }: Props) {
       >
         {activeTab === 'lists' && (
           <View style={styles.headerMeta}>
-            <ListProgress checked={cartCount} total={totalItems} />
+            <View style={styles.headerProgress}>
+              <ListProgress checked={cartCount} total={totalItems} onPress={cartCount > 0 ? showCart : undefined} />
+            </View>
             <View style={styles.headerFamily}>
               <MemberAvatars />
               <SyncIndicator listId={listId} onlyProblems />
+              {sortChip}
             </View>
           </View>
         )}
@@ -1333,73 +1390,6 @@ export default function GroceryListScreen({ route, navigation }: Props) {
               onClose={() => setSearchOpen(false)}
             />
           )}
-
-          {/* Store card row: only stores that have a price for something on the list */}
-          {pricedStores.length > 0 && (() => {
-            const visibleStoreTotals = isPlus ? pricedStores : pricedStores.slice(0, 1);
-            const extraStoresCount = pricedStores.length - visibleStoreTotals.length;
-            const fullTotals = visibleStoreTotals.filter((st) => st.coveredCount === st.totalCount);
-            const cheapestStoreId = visibleStoreTotals.length >= 2 && fullTotals.length > 0
-              ? fullTotals.reduce((a, b) => (b.total < a.total ? b : a)).storeId
-              : null;
-
-            return (
-              <View style={styles.storeCardRow}>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.storeCardScroll}
-                >
-                  {visibleStoreTotals.map((st) => (
-                    <StoreCard
-                      key={st.storeId}
-                      storeName={st.storeName}
-                      storeId={st.storeId}
-                      total={st.total}
-                      coveredCount={st.coveredCount}
-                      totalCount={st.totalCount}
-                      isSelected={selectedStoreId === st.storeId}
-                      isCheapest={st.storeId === cheapestStoreId}
-                      onPress={() => {
-                        if (selectedStoreId === st.storeId) {
-                          setSelectedStoreId(null);
-                        } else {
-                          setSelectedStoreId(st.storeId);
-                          setSelectedRouteNumStops(null);
-                        }
-                      }}
-                    />
-                  ))}
-                  {!isPlus && extraStoresCount > 0 && (
-                    <TouchableOpacity
-                      style={[
-                        styles.findPricesBtn,
-                        {
-                          marginHorizontal: 0,
-                          marginVertical: 0,
-                          paddingHorizontal: 14,
-                          minWidth: 132,
-                          minHeight: 44,
-                          justifyContent: 'center',
-                          borderRadius: 22,
-                          borderWidth: 1,
-                          borderColor: isDark ? '#FFC107' : '#B28704',
-                          backgroundColor: isDark ? 'rgba(255, 193, 7, 0.10)' : 'rgba(255, 179, 0, 0.12)',
-                        },
-                      ]}
-                      onPress={handlePlusUpsell}
-                      activeOpacity={0.75}
-                    >
-                      <Ionicons name="lock-closed" size={14} color={isDark ? '#FFC107' : '#B28704'} />
-                      <Text style={[styles.findPricesText, { color: isDark ? '#FFC107' : '#B28704' }]}>
-                        +{extraStoresCount} stores (Plus)
-                      </Text>
-                    </TouchableOpacity>
-                  )}
-                </ScrollView>
-              </View>
-            );
-          })()}
 
           {/* Aisle pills */}
           {showAislePills && <View style={styles.categoryPillContainer}>
@@ -1421,34 +1411,6 @@ export default function GroceryListScreen({ route, navigation }: Props) {
               ))}
             </ScrollView>
           </View>}
-
-          {/* Auto-sort by best store route pill (Plus) */}
-          {TRIP_OPTIMIZER_ENABLED && isPlus && stopProposals.length > 0 && !selectedStoreId && (
-            <TouchableOpacity
-              style={[
-                styles.findPricesBtn,
-                {
-                  backgroundColor: theme.chipBg,
-                },
-              ]}
-              onPress={() => {
-                const next = !autoSortByRoute;
-                setAutoSortByRoute(next);
-                if (!next) setSelectedRouteNumStops(null);
-                updateSettings({ autoSortByRoute: next }).catch(() => {});
-              }}
-              activeOpacity={0.75}
-            >
-              <Ionicons
-                name={autoSortByRoute ? 'swap-vertical' : 'list-outline'}
-                size={14}
-                color={autoSortByRoute ? theme.primary : theme.secondaryText}
-              />
-              <Text style={[styles.findPricesText, { color: autoSortByRoute ? theme.primary : theme.secondaryText }]}>
-                {autoSortByRoute && selectedRoute ? 'Sorted by store · show aisles' : 'Sort by cheapest store'}
-              </Text>
-            </TouchableOpacity>
-          )}
 
           {/* PantryRun Plus upsell — shown where the Trip Optimizer would be */}
           {TRIP_OPTIMIZER_ENABLED && !isPlus && (
@@ -1540,6 +1502,8 @@ export default function GroceryListScreen({ route, navigation }: Props) {
             }
             return (
               <SectionList
+                ref={sectionList}
+                onScrollToIndexFailed={() => {}}
                 sections={activeSections}
                 keyExtractor={(item) => item.id}
                 refreshControl={
@@ -1617,7 +1581,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
         <UndoToast
           key={toastState.toastKey}
           message={toastState.message}
-          onUndo={handleUndo}
+          onUndo={toastState.undoAction ? handleUndo : undefined}
           duration={5000}
           onDismiss={handleDismissToast}
           bottomOffset={tabBarHeight + ADD_BAR_TOTAL_HEIGHT + 12}
@@ -1709,8 +1673,16 @@ const styles = StyleSheet.create({
     fontFamily: fonts.semibold,
   },
   headerMeta: {
-    gap: 10,
-    marginTop: 4,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: 12,
+    rowGap: 6,
+  },
+  headerProgress: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 190,
   },
   headerFamily: {
     flexDirection: 'row',
@@ -1723,13 +1695,6 @@ const styles = StyleSheet.create({
   categoryPillScroll: {
     paddingHorizontal: 16,
     gap: 0,
-  },
-  storeCardRow: {
-    paddingVertical: 8,
-  },
-  storeCardScroll: {
-    paddingHorizontal: 16,
-    alignItems: 'center',
   },
   listContent: {
     paddingBottom: 16,

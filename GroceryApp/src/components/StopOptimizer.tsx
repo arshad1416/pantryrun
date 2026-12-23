@@ -1,20 +1,20 @@
 /**
- * StopOptimizer — the Shop tab's "Plan my trip": how far, which memberships,
- * how many stops, and the best plan for this list. The plan is worked out
- * live from the same basket analysis as the store cards, never a snapshot, so
- * an edit or a price refresh can't leave a stale recommendation on screen.
+ * StopOptimizer — the Shop tab's "Plan my trip": the best plan for this list,
+ * what single stores would cost, then the choices behind it (distance, stops,
+ * day, memberships). It is worked out live from the list's basket analysis,
+ * never a snapshot, so an edit or a price refresh can't leave a stale
+ * recommendation on screen.
  */
 
 import React, { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { solvePlan, type BasketAnalysis, type BasketItem } from '../pricing/basket';
+import { solvePlan, suggestPlan, type BasketAnalysis, type BasketItem } from '../pricing/basket';
 import { toTripPlan } from '../pricing/trip-plan';
 import { MEMBERSHIP_STORES, type MembershipStore } from '../pricing/membership-stores';
 import { DRIVING_RADIUS_OPTIONS_KM } from '../pricing/driving-radius';
 import { StoreLogo } from '../pricing/store-branding';
 import { useActiveTheme } from '../state/useThemeStore';
-import RadiusMap from './RadiusMap';
 import Segmented from './Segmented';
 import TripPlanSheet from './TripPlanSheet';
 import { themeColors } from './groceryTheme';
@@ -33,6 +33,15 @@ export interface PlanOptions {
   requireHeld: boolean;
 }
 
+/** What the priced part of the list costs at one store. */
+export interface StoreTotal {
+  storeId: string;
+  storeName: string;
+  total: number;
+  coveredCount: number;
+  totalCount: number;
+}
+
 interface StopOptimizerProps {
   /** Basket lines the analysis was built from */
   items: BasketItem[];
@@ -40,6 +49,8 @@ interface StopOptimizerProps {
   storeNameMap: Record<string, string>;
   options: PlanOptions;
   onChangeOptions: (options: PlanOptions) => void;
+  /** Each store on its own, most items first */
+  stores: StoreTotal[];
   /** Clock the analysis was evaluated at */
   now: number;
   /** Shop this plan: the list sorted by its stores. */
@@ -77,6 +88,7 @@ export default function StopOptimizer({
   storeNameMap,
   options,
   onChangeOptions,
+  stores,
   now,
   onStart,
   loading = false,
@@ -84,7 +96,6 @@ export default function StopOptimizer({
   radiusNotice = null,
 }: StopOptimizerProps) {
   const [showPrices, setShowPrices] = useState(false);
-  const [showMore, setShowMore] = useState(false);
   const theme = themeColors[useActiveTheme()];
   const setOption = useCallback(
     <K extends keyof PlanOptions>(key: K, value: PlanOptions[K]) => onChangeOptions({ ...options, [key]: value }),
@@ -95,7 +106,7 @@ export default function StopOptimizer({
     const ctx = { requireHeldItems: options.requireHeld };
     return toTripPlan(
       items,
-      solvePlan(analysis, options.maxStops, ctx),
+      suggestPlan(analysis, options.maxStops, ctx),
       solvePlan(analysis, 1, ctx),
       storeNameMap,
       now,
@@ -105,9 +116,20 @@ export default function StopOptimizer({
   const hasPlan = plan.costedCount > 0;
   const saving = hasPlan && plan.numStops > 1 && plan.savings !== null && plan.savings >= 0.01 ? plan.savings : 0;
   const left = plan.unassigned.length;
+  const others = stores.filter((st) => plan.numStops > 1 || st.storeId !== plan.stops[0]?.storeId).slice(0, 3);
+  // The cheapest split was skipped because it saves too little: say so.
+  const skipped = useMemo(() => {
+    if (!hasPlan) return 0;
+    const ctx = { requireHeldItems: options.requireHeld };
+    const cheapest = solvePlan(analysis, options.maxStops, ctx);
+    return cheapest.costedCount === plan.costedCount && cheapest.storeIds.length > plan.numStops
+      ? plan.totalCost - cheapest.totalCents / 100
+      : 0;
+  }, [analysis, hasPlan, options.maxStops, options.requireHeld, plan]);
 
   const card = [styles.card, { backgroundColor: theme.cardBg }];
   const cardTitle = [styles.cardTitle, { color: theme.title }];
+  const optionLabel = [styles.optionLabel, { color: theme.secondaryText }];
   const check = (label: string, checked: boolean, onPress: () => void) => (
     <TouchableOpacity
       key={label}
@@ -139,41 +161,10 @@ export default function StopOptimizer({
         </View>
       ) : null}
 
-      <View style={card}>
-        <View style={styles.driveRow}>
-          <View style={styles.flex}>
-            <Text style={cardTitle}>How far will you drive?</Text>
-            <Text style={[styles.radius, { color: theme.link }]}>{options.radiusKm} km</Text>
-          </View>
-          <RadiusMap
-            fraction={
-              Math.max(0, RADIUS_CHOICES.findIndex((r) => r.value >= options.radiusKm)) / (RADIUS_CHOICES.length - 1)
-            }
-          />
-        </View>
-        <Segmented options={RADIUS_CHOICES} value={options.radiusKm} onChange={(km) => setOption('radiusKm', km)} />
-        {radiusNotice ? <Text style={[styles.note, { color: theme.secondaryText }]}>{radiusNotice}</Text> : null}
-      </View>
-
-      <View style={styles.pair}>
-        <View style={[card, styles.half]}>
-          <Text style={cardTitle}>Memberships</Text>
-          {membershipStores.map((m) => check(m.name, options.memberships.includes(m.id), () => toggleMembership(m.id)))}
-        </View>
-        <View style={[card, styles.half]}>
-          <Text style={cardTitle}>Most stops</Text>
-          <Segmented
-            options={STOP_CHOICES}
-            value={Math.min(options.maxStops, STOP_CHOICES.length)}
-            onChange={(n) => setOption('maxStops', n)}
-          />
-        </View>
-      </View>
-
       {hasPlan ? (
         <View style={[styles.plan, { backgroundColor: theme.cardBg }]}>
           <View style={[styles.planHeader, { backgroundColor: theme.sectionBg }]}>
-            <Text style={[styles.planTitle, { color: theme.title }]}>Best plan: {count(plan.numStops, 'stop')}</Text>
+            <Text style={[styles.planTitle, { color: theme.title }]}>{plan.numStops === 1 ? 'Best plan: one stop' : `Best plan: ${plan.numStops} stops`}</Text>
             <MaterialCommunityIcons name="map-marker-path" size={28} color={theme.coral} />
           </View>
           {plan.stops.map((stop) => (
@@ -198,6 +189,11 @@ export default function StopOptimizer({
                 left > 0 ? `No price yet for ${count(left, 'item')}, so ${left === 1 ? "it isn't" : "they aren't"} in the total.` : null,
                 plan.held.length > 0 ? `${count(plan.held.length, 'item')} waiting for a sale.` : null,
               ].filter(Boolean).join(' ')}
+            </Text>
+          ) : null}
+          {skipped >= 0.01 ? (
+            <Text style={[styles.planNote, { color: theme.secondaryText }]}>
+              A second stop would save only {money(skipped)}, so it isn't worth the drive.
             </Text>
           ) : null}
         </View>
@@ -234,25 +230,55 @@ export default function StopOptimizer({
         </>
       ) : null}
 
-      <TouchableOpacity
-        style={styles.link}
-        onPress={() => setShowMore((v) => !v)}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: showMore }}
-      >
-        <Text style={[styles.linkText, { color: theme.title }]}>{showMore ? 'Fewer options' : 'More options'}</Text>
-      </TouchableOpacity>
-      {showMore ? (
+      {hasPlan && others.length > 0 ? (
         <View style={card}>
-          <Text style={cardTitle}>When are you going?</Text>
-          <Segmented options={DAY_CHOICES} value={options.shoppingDay} onChange={(d) => setOption('shoppingDay', d)} />
-          <View style={styles.moreCheck}>
-            {check('Buy "sale only" items even at full price', options.requireHeld, () =>
-              setOption('requireHeld', !options.requireHeld),
-            )}
-          </View>
+          <Text style={cardTitle}>Or go to one store</Text>
+          {others.map((st) => (
+            <TouchableOpacity
+              key={st.storeId}
+              style={styles.other}
+              onPress={() => onStart([st.storeId])}
+              accessibilityRole="button"
+              accessibilityLabel={`Shop at ${st.storeName}, ${money(st.total)} for ${st.coveredCount} of ${st.totalCount} items`}
+            >
+              <StoreLogo storeId={st.storeId} size={32} />
+              <View style={styles.flex}>
+                <Text style={[styles.stopName, { color: theme.text }]} numberOfLines={2}>{st.storeName}</Text>
+                <Text style={[styles.stopCount, { color: theme.secondaryText }]}>
+                  {st.coveredCount === st.totalCount
+                    ? count(st.totalCount, 'item')
+                    : `Prices for ${st.coveredCount} of ${st.totalCount} items`}
+                </Text>
+              </View>
+              <Text style={[styles.stopTotal, { color: theme.text }]}>{money(st.total)}</Text>
+              <Ionicons name="chevron-forward" size={18} color={theme.secondaryText} />
+            </TouchableOpacity>
+          ))}
         </View>
       ) : null}
+
+      <View style={card}>
+        <Text style={cardTitle}>Your trip</Text>
+        <Text style={optionLabel}>How far you'll drive, in km</Text>
+        <Segmented options={RADIUS_CHOICES} value={options.radiusKm} onChange={(km) => setOption('radiusKm', km)} />
+        {radiusNotice ? <Text style={[styles.note, { color: theme.secondaryText }]}>{radiusNotice}</Text> : null}
+        <Text style={optionLabel}>Most stops</Text>
+        <Segmented
+          options={STOP_CHOICES}
+          value={Math.min(options.maxStops, STOP_CHOICES.length)}
+          onChange={(n) => setOption('maxStops', n)}
+        />
+        <Text style={optionLabel}>When you're going</Text>
+        <Segmented options={DAY_CHOICES} value={options.shoppingDay} onChange={(d) => setOption('shoppingDay', d)} />
+        <View style={styles.checks}>
+          {membershipStores.map((m) =>
+            check(`I have a ${m.name} membership`, options.memberships.includes(m.id), () => toggleMembership(m.id)),
+          )}
+          {check('Buy "sale only" items even at full price', options.requireHeld, () =>
+            setOption('requireHeld', !options.requireHeld),
+          )}
+        </View>
+      </View>
 
       <TripPlanSheet visible={showPrices && hasPlan} plan={plan} onClose={() => setShowPrices(false)} />
     </View>
@@ -265,12 +291,11 @@ const styles = StyleSheet.create({
   savePill: { alignSelf: 'flex-start', borderRadius: 20, paddingHorizontal: 16, paddingVertical: 7, marginLeft: 4 },
   saveText: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 24 },
   card: { borderRadius: 22, padding: 16 },
-  cardTitle: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 24, marginBottom: 8 },
-  driveRow: { flexDirection: 'row', gap: 12, marginBottom: 12 },
-  radius: { fontFamily: fonts.extrabold, fontSize: 32, lineHeight: 40 },
+  cardTitle: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 24, marginBottom: 4 },
+  optionLabel: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, marginTop: 12, marginBottom: 6 },
   note: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, marginTop: 10 },
-  pair: { flexDirection: 'row', gap: 12 },
-  half: { flex: 1 },
+  other: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 6 },
+  checks: { marginTop: 12 },
   check: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
   checkText: { flex: 1, fontFamily: fonts.semibold, fontSize: 16, lineHeight: 21 },
   plan: { borderRadius: 22, overflow: 'hidden' },
@@ -307,5 +332,4 @@ const styles = StyleSheet.create({
   startText: { fontFamily: fonts.bold, fontSize: 19 },
   link: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   linkText: { fontFamily: fonts.bold, fontSize: 16, textDecorationLine: 'underline' },
-  moreCheck: { marginTop: 8 },
 });

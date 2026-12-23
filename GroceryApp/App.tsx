@@ -50,6 +50,7 @@ const FIRST_SCREEN_MAX_MS = 2500;
 function App() {
   const [ready, setReady] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
+  const [onWelcome, setOnWelcome] = useState(false);
   // The first screen has its content and can be uncovered.
   const [settled, setSettled] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -457,7 +458,10 @@ function App() {
             <NavigationContainer
               ref={navigationRef}
               linking={Screens.linkingConfig}
-              onStateChange={handleNavigationStateChange}
+              onStateChange={(state) => {
+                handleNavigationStateChange(state);
+                setOnWelcome(state?.routes[state.index]?.name === 'Welcome');
+              }}
               onReady={() => {
                 if (startRoute === 'Recovery') {
                   (navigationRef as any).navigate('Recovery', { mode: 'recover' });
@@ -492,7 +496,8 @@ function App() {
           {showSplash ? null : <FeedbackButton />}
           <AppDialogHost />
           {showSplash ? null : <DiagnosticsNotice />}
-          <StatusBar style={showSplash ? 'light' : statusBarStyle} />
+          {/* Welcome is always light; the green launch screen sets its own. */}
+          <StatusBar style={showSplash ? 'light' : onWelcome ? 'dark' : statusBarStyle} />
         </ErrorBoundary>
       ) : null}
       {showSplash ? <SplashScreen canFinish={settled} onFinish={() => setShowSplash(false)} /> : null}

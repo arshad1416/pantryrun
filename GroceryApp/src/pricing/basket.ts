@@ -450,6 +450,31 @@ export function solvePlan(
   return best ?? planForStores(analysis, [], { ...base, exact: false });
 }
 
+/** What another store has to save before it is worth the drive. */
+export const EXTRA_STOP_MIN_SAVING_CENTS = 300;
+
+/** Whether `more` earns its extra stops over `fewer`: it prices more of the
+ *  list, or saves enough at each additional store. */
+export function worthExtraStops(more: BasketPlan, fewer: BasketPlan): boolean {
+  if (more.costedCount !== fewer.costedCount) return more.costedCount > fewer.costedCount;
+  const stops = more.storeIds.length - fewer.storeIds.length;
+  return fewer.totalCents - more.totalCents >= Math.max(1, stops * EXTRA_STOP_MIN_SAVING_CENTS);
+}
+
+/** The plan to suggest: up to `maxStops` stores, but no stop for a few cents. */
+export function suggestPlan(
+  analysis: BasketAnalysis,
+  maxStops: number,
+  opts: { requireHeldItems?: boolean } = {},
+): BasketPlan {
+  let best = solvePlan(analysis, Math.min(1, maxStops), opts);
+  for (let k = 2; k <= Math.min(maxStops, analysis.storeIds.length); k++) {
+    const plan = solvePlan(analysis, k, opts);
+    if (worthExtraStops(plan, best)) best = plan;
+  }
+  return best;
+}
+
 // ─── Savings ────────────────────────────────────────────────────────────────
 
 export type Savings =
@@ -525,10 +550,10 @@ export function lineCost(item: Pick<BasketItem, 'quantity' | 'unit'>, pr: PriceR
 // ─── Evidence ───────────────────────────────────────────────────────────────
 
 const TIER_LABELS: Record<string, string> = {
-  official: 'Store',
+  official: 'Store price',
   flyer: 'Flyer',
-  crowd: 'Crowd',
-  scraping: 'Web',
+  crowd: 'From a shopper',
+  scraping: 'Online price',
 };
 
 function shortDate(d: Date, timeZone?: string): string {
@@ -544,7 +569,7 @@ export function describeEvidence(pr: PriceResult, now: number = Date.now()): str
   if (pr.isDemo) return 'Demo';
   if (pr.unavailable === 'withdrawn') return 'No longer offered';
   const tier = TIER_LABELS[pr.source.tier] ?? pr.source.tier;
-  if (pr.refreshFailedAt !== undefined) return `${tier} · last known (refresh failed)`;
+  if (pr.refreshFailedAt !== undefined) return `${tier} · last known price`;
   if (pr.validThroughDate !== undefined) {
     // Date-only end: format the calendar date itself, not an instant.
     const [y, m, d] = pr.validThroughDate.split('-').map(Number);
@@ -554,7 +579,7 @@ export function describeEvidence(pr: PriceResult, now: number = Date.now()): str
     return `${tier} · ends ${shortDate(new Date(pr.validTo), pr.source.timeZone)}`;
   }
   const days = Math.floor((now - pr.timestamp) / (24 * 60 * 60 * 1000));
-  return `${tier} · ${days <= 0 ? 'today' : `${days}d ago`}`;
+  return `${tier} · ${days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`}`;
 }
 
 const REASON_LABELS: Record<string, string> = {

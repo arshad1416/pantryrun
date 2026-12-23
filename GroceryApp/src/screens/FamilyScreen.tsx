@@ -13,7 +13,6 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  ScrollView,
   StyleSheet,
   ActivityIndicator,
   useWindowDimensions,
@@ -26,6 +25,7 @@ import type { RootStackParamList } from '../navigation/deepLinks';
 import { pickShopList } from '../navigation/pickShopList';
 import BottomTabBar, { type TabName } from '../components/BottomTabBar';
 import InfoButton from '../components/InfoButton';
+import FormScrollView from '../components/FormScrollView';
 import ScreenHeader from '../components/ScreenHeader';
 import QRCode from '../components/QRCode';
 import { useActiveTheme } from '../state/useThemeStore';
@@ -213,7 +213,7 @@ export default function FamilyScreen({ navigation }: Props) {
                       {!isSelf && m.nameIsSet !== false ? (
                         <Ionicons name="checkmark-circle" size={18} color={theme.link} style={{ marginRight: 4 }} />
                       ) : null}
-                      <Text style={[styles.memberSub, { color: theme.secondaryText }]} numberOfLines={1}>
+                      <Text style={[styles.memberSub, styles.shrink, { color: theme.secondaryText }]}>
                         {sub}
                       </Text>
                     </View>
@@ -242,7 +242,7 @@ export default function FamilyScreen({ navigation }: Props) {
               </TouchableOpacity>
             </View>
           ) : (
-            <View style={[styles.nameRow, styles.cardPad]}>
+            <View style={styles.namePad}>
               <Text style={[styles.step, { color: theme.text }]}>What should your family call you?</Text>
               <TextInput
                 style={[
@@ -260,12 +260,12 @@ export default function FamilyScreen({ navigation }: Props) {
                 accessibilityLabel="Your name"
               />
               <TouchableOpacity
-                style={[...primaryBtn, (!nameDraft.trim() || savingName) && styles.btnDisabled]}
+                style={[...primaryBtn, (!nameDraft.trim() || savingName) && { backgroundColor: theme.disabledBg }]}
                 onPress={() => void saveName()}
                 disabled={!nameDraft.trim() || savingName}
                 accessibilityRole="button"
               >
-                <Text style={styles.btnText}>Save name</Text>
+                <Text style={[styles.btnText, !nameDraft.trim() && { color: theme.secondaryText }]}>Save name</Text>
               </TouchableOpacity>
               <Text style={[styles.memberSub, { color: theme.secondaryText }]}>
                 Only your family can see this.
@@ -375,7 +375,7 @@ export default function FamilyScreen({ navigation }: Props) {
         actions={[{ icon: 'settings-outline', label: 'Settings', onPress: () => navigation.navigate('Settings') }]}
       />
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <FormScrollView contentContainerStyle={styles.content}>
         {/* On your own, adding people comes first; in a family, who's in does. */}
         {hasOthers ? whosIn : addSomeone}
         {hasOthers ? addSomeone : whosIn}
@@ -429,7 +429,7 @@ export default function FamilyScreen({ navigation }: Props) {
                 <TouchableOpacity
                   style={[
                     ...primaryBtn,
-                    (voice.voicePairingCode.length < 6 || voice.linkingVoice) && styles.btnDisabled,
+                    (voice.voicePairingCode.length < 6 || voice.linkingVoice) && { backgroundColor: theme.disabledBg },
                   ]}
                   onPress={voice.handleLinkVoice}
                   disabled={voice.voicePairingCode.length < 6 || voice.linkingVoice}
@@ -438,7 +438,7 @@ export default function FamilyScreen({ navigation }: Props) {
                   {voice.linkingVoice ? (
                     <ActivityIndicator size="small" color="#fff" />
                   ) : (
-                    <Text style={styles.btnText}>Link</Text>
+                    <Text style={[styles.btnText, voice.voicePairingCode.length < 6 && { color: theme.secondaryText }]}>Link</Text>
                   )}
                 </TouchableOpacity>
               </View>
@@ -477,8 +477,8 @@ export default function FamilyScreen({ navigation }: Props) {
           </Text>
           {!listsBackedUp ? (
             <TouchableOpacity
-              style={[...primaryBtn, backup.busy && styles.btnDisabled]}
-              onPress={() => void backup.turnOn()}
+              style={[...primaryBtn, backup.busy && { backgroundColor: theme.disabledBg }]}
+              onPress={() => void backup.turnOn(() => navigation.navigate('Recovery', { mode: 'show' }))}
               disabled={backup.busy || !backup.status}
               accessibilityRole="button"
             >
@@ -497,7 +497,7 @@ export default function FamilyScreen({ navigation }: Props) {
             </TouchableOpacity>
           ) : null}
         </View>
-      </ScrollView>
+      </FormScrollView>
 
       <BottomTabBar activeTab="family" onTabPress={handleTabPress} />
     </View>
@@ -519,9 +519,10 @@ const styles = StyleSheet.create({
   cardPad: { paddingVertical: 16 },
   cardTitle: { fontSize: 22, fontFamily: fonts.bold, marginBottom: 8 },
   body: { fontFamily: fonts.regular, fontSize: 17, lineHeight: 24, marginBottom: 12 },
-  step: { fontSize: 17, fontFamily: fonts.bold, marginTop: 8, marginBottom: 6 },
+  step: { fontSize: 17, fontFamily: fonts.bold, marginTop: 4, marginBottom: 6 },
   row: { flexDirection: 'row', alignItems: 'center' },
   flex: { flex: 1 },
+  shrink: { flexShrink: 1 },
   btn: {
     minHeight: 52,
     borderRadius: 14,
@@ -533,7 +534,6 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   btnOutline: { backgroundColor: 'transparent', borderWidth: 1.5 },
-  btnDisabled: { opacity: 0.5 },
   btnText: { color: '#fff', fontSize: 17, fontFamily: fonts.bold, textAlign: 'center' },
   addRow: { flexDirection: 'row', gap: 12 },
   // Icon above the label: side by side, the label ran past the button's
@@ -583,14 +583,15 @@ const styles = StyleSheet.create({
     fontSize: 17,
     marginBottom: 8,
   },
-  memberRow: { flexDirection: 'row', alignItems: 'center', minHeight: 92, paddingVertical: 12 },
+  memberRow: { flexDirection: 'row', alignItems: 'center', minHeight: 80, paddingVertical: 12 },
   memberSub: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 20 },
   familyOf: { fontFamily: fonts.bold, fontSize: 17, paddingTop: 16 },
   nameRow: { marginTop: 4 },
+  namePad: { paddingBottom: 16 },
   avatar: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 16,

@@ -10,8 +10,8 @@ const reader = require(path.join(relayDir, 'prices/turso-reader.js'));
 
 const STORES = {
   nofrills: ['No Frills', 1],
-  freshco: ['FreshCo', 1.04],
-  walmart: ['Walmart', 0.98],
+  freshco: ['FreshCo', 0.95],
+  walmart: ['Walmart', 1.06],
   'real-canadian-superstore': ['Real Canadian Superstore', 1.02],
   costco: ['Costco', 0.9],
 };
@@ -38,7 +38,7 @@ function shelfRows() {
     Object.entries(STORES)
       .filter(([id]) => where === 'all' || where.split(' ').includes(id))
       .map(([id, [storeName, factor]], s) => {
-        const price = Math.round(base * factor * (1 + ((g * 7 + s * 5) % 9) / 40) * 100) / 100;
+        const price = Math.round(base * factor * (1 + ((g * 7 + s * 5) % 9) / 18) * 100) / 100;
         return {
           store_id: id, store_name: storeName, name, name_clean: name.toLowerCase(),
           price: price.toFixed(2), price_real: price, unit: `${amount} ${unit}`, image_url: null,

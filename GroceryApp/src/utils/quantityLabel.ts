@@ -28,5 +28,6 @@ export function quantityLabel(quantity: number, unit: string | null | undefined)
   const amount = formatAmount(quantity);
   if (COUNT_UNITS.has(u.toLowerCase())) return quantity === 1 ? '' : amount;
   const plural = PLURALS[u.toLowerCase()];
-  return `${amount} ${quantity > 1 && plural ? plural : u}`;
+  // The space never breaks, so "2 lb" stays on one line.
+  return `${amount}\u00a0${quantity > 1 && plural ? plural : u}`;
 }

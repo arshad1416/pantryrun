@@ -33,14 +33,15 @@ describe('safe areas', () => {
     const src = read(file);
     // The status-bar strip belongs to a non-scrolling wrapper, so scrolled
     // content can never slide under it.
-    expect(src).toMatch(/<View style=\{\[styles\.container, \{[^}]*paddingTop: insets\.top \}\]\}>[\s\S]*?<ScrollView/);
-    expect(src).not.toMatch(/<ScrollView[^>]*paddingTop: insets\.top/);
+    expect(src).toMatch(/<View style=\{\[styles\.container, \{[^}]*paddingTop: insets\.top \}\]\}>[\s\S]*?<(Form)?ScrollView/);
+    expect(src).not.toMatch(/<(Form)?ScrollView[^>]*paddingTop: insets\.top/);
     expect(src).toMatch(/contentContainerStyle=\{\{ paddingBottom: insets\.bottom \+ 24 \}\}/);
   });
 
   it('Settings keeps its last rows above the navigation bar and scrolled rows out from under the clock', () => {
     const src = read('src/screens/SettingsScreen.tsx');
     expect(src).toMatch(/contentContainerStyle=\{\{ paddingBottom: insets\.bottom \+ 24 \}\}/);
-    expect(src).toMatch(/position: 'absolute', top: 0, left: 0, right: 0, height: insets\.top, backgroundColor: theme\.bg/);
+    // The header sits above the scrolling part, so nothing slides under the clock.
+    expect(src.indexOf('<ScreenHeader')).toBeLessThan(src.indexOf('<FormScrollView'));
   });
 });

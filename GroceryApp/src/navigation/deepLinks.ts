@@ -24,7 +24,12 @@ export type RootStackParamList = {
   Home: undefined;
   /** atLaunch: opened under the launch screen, so it must not slide in. */
   GroceryList: { listId: string; initialTab?: 'lists' | 'shop'; atLaunch?: boolean };
-  ItemEdit: { listId: string; itemId?: string };
+  ItemEdit: {
+    listId: string;
+    itemId?: string;
+    /** What the list says this line costs, so both screens agree. */
+    planned?: { costCents: number; storeName: string };
+  };
   // token is present when opened from an invite deep link (groceryapp://invite?token=)
   Pairing: { token?: string } | undefined;
   Settings: undefined;

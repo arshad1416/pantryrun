@@ -36,7 +36,7 @@ export async function readListBackupStatus(): Promise<ListBackupStatus> {
 export function howToGetListsBack(account: ListBackupStatus['account']): string {
   return account
     ? `On a new phone, sign in to the same ${account} and PantryRun will offer to bring your lists back.`
-    : 'Keep your 12 recovery words safe. You need them to open your lists on a new phone.';
+    : 'You need your 12 recovery words to open them on a new phone. Write them down and keep them somewhere safe.';
 }
 
 export function backupResultCopy(

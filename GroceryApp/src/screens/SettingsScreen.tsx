@@ -10,7 +10,6 @@ import {
   TextInput,
   TouchableOpacity,
   Switch,
-  ScrollView,
   StyleSheet,
   ActivityIndicator,
   Linking,
@@ -58,6 +57,7 @@ import {
 import { themeColors } from '../components/groceryTheme';
 import { SUPPORT_HINT } from '../content/supportHint';
 import { fonts } from '../components/typography';
+import FormScrollView from '../components/FormScrollView';
 import ScreenHeader from '../components/ScreenHeader';
 
 function getFallbackAppVersion(): string {
@@ -263,7 +263,7 @@ function ToggleRow({ label, value, onValueChange, disabled, info, theme }: Toggl
         value={value}
         onValueChange={onValueChange}
         disabled={disabled}
-        trackColor={{ false: theme.border, true: theme.primary }}
+        trackColor={{ false: theme.control, true: theme.primary }}
         thumbColor="#fff"
         accessibilityLabel={label}
       />
@@ -304,6 +304,8 @@ export default function SettingsScreen({ navigation }: Props) {
   // Version + OTA channel footer
   const [appVersion, setAppVersion] = useState<string>(FALLBACK_APP_VERSION);
   const [buildVersion, setBuildVersion] = useState<string | null>(null);
+  // Build details are for support; a tap on the version shows them.
+  const [showBuild, setShowBuild] = useState(false);
   const [otaFooterDetail, setOtaFooterDetail] = useState<string>('');
   const [notificationStatus, setNotificationStatus] = useState<
     'granted' | 'denied' | 'undetermined'
@@ -589,8 +591,8 @@ export default function SettingsScreen({ navigation }: Props) {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.bg }]}>
-    <ScrollView style={[styles.container, { backgroundColor: theme.bg }]} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
       <ScreenHeader title="Settings" onBack={() => navigation.goBack()} />
+    <FormScrollView style={styles.container} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
 
       {/* ── Help & Contact (mockup s6: coral card) ─────────────────────── */}
       <TouchableOpacity
@@ -629,7 +631,7 @@ export default function SettingsScreen({ navigation }: Props) {
                 );
               }
             }}
-            trackColor={{ false: theme.border, true: theme.primary }}
+            trackColor={{ false: theme.control, true: theme.primary }}
             thumbColor="#fff"
             accessibilityLabel="Notifications"
           />
@@ -656,7 +658,7 @@ export default function SettingsScreen({ navigation }: Props) {
               }
               void handleUpdate({ brandLearningEnabled: v });
             }}
-            trackColor={{ false: theme.border, true: theme.primary }}
+            trackColor={{ false: theme.control, true: theme.primary }}
             thumbColor="#fff"
             accessibilityLabel="Learn favourite brands"
           />
@@ -665,7 +667,7 @@ export default function SettingsScreen({ navigation }: Props) {
           <Switch
             value={settings.flyerScanEnabled ?? false}
             onValueChange={(v) => handleUpdate({ flyerScanEnabled: v })}
-            trackColor={{ false: theme.border, true: theme.primary }}
+            trackColor={{ false: theme.control, true: theme.primary }}
             thumbColor="#fff"
             accessibilityLabel="Scan store flyers"
           />
@@ -736,7 +738,7 @@ export default function SettingsScreen({ navigation }: Props) {
             onValueChange={(v) => {
               void setDiagnosticsConsent(v);
             }}
-            trackColor={{ false: theme.border, true: theme.primary }}
+            trackColor={{ false: theme.control, true: theme.primary }}
             thumbColor="#fff"
             accessibilityLabel="Share feedback & diagnostics"
           />
@@ -1053,21 +1055,21 @@ export default function SettingsScreen({ navigation }: Props) {
       <View style={[styles.section, { backgroundColor: theme.cardBg }]}>
         <Text style={[styles.sectionTitle, { color: theme.danger }]}>Delete your data</Text>
         <Text style={[styles.note, { color: theme.secondaryText }]}>
-          Removes your lists, settings and keys from this phone. Your family's phones and the locked copy on the server keep theirs.
+          Removes your lists, settings and keys from this phone. Your family's phones keep theirs. To erase the locked copy on our server too, email privacy@pantryrun.app.
         </Text>
         <WithInfo info="deleteAll">
           <TouchableOpacity
             style={[styles.deleteButton, { borderColor: theme.danger }]}
             accessibilityRole="button"
-            accessibilityLabel="Delete all data"
+            accessibilityLabel="Erase this phone"
             onPress={() => {
               Alert.alert(
-                'Delete all data?',
+                'Erase PantryRun from this phone?',
                 'This removes your lists, settings and keys from this phone, and the spare key in your Google or Apple account.\n\nWithout your 12 recovery words or another phone in the family, they can\'t be brought back. We can\'t reset it for you.\n\nYour family\'s phones and the locked copy on the server are not erased.',
                 [
                   { text: 'Cancel', style: 'cancel' },
                   {
-                    text: 'Delete everything',
+                    text: 'Erase',
                     style: 'destructive',
                     onPress: async () => {
                       try {
@@ -1095,22 +1097,29 @@ export default function SettingsScreen({ navigation }: Props) {
               );
             }}
           >
-            <Text style={[styles.deleteText, { color: theme.danger }]}>Delete all data</Text>
+            <Text style={[styles.deleteText, { color: theme.danger }]}>Erase this phone</Text>
           </TouchableOpacity>
         </WithInfo>
       </View>
 
       {/* ── Version & OTA Info Footer ───────────────────────────────── */}
-      <View style={styles.versionFooter} testID="settings-version-footer">
+      <TouchableOpacity
+        style={styles.versionFooter}
+        testID="settings-version-footer"
+        activeOpacity={0.7}
+        onPress={() => setShowBuild((shown) => !shown)}
+        accessibilityRole="button"
+        accessibilityHint="Shows build details"
+      >
         <Text style={[styles.versionFooterPrimary, { color: theme.secondaryText }]}>
-          {buildVersion ? `PantryRun v${appVersion} (${buildVersion})` : `PantryRun v${appVersion}`}
+          {showBuild && buildVersion ? `PantryRun ${appVersion} (${buildVersion})` : `PantryRun ${appVersion}`}
         </Text>
-        {otaFooterDetail ? (
+        {showBuild && otaFooterDetail ? (
           <Text style={[styles.versionFooterDetail, { color: theme.secondaryText }]}>
             {otaFooterDetail}
           </Text>
         ) : null}
-      </View>
+      </TouchableOpacity>
 
       <View style={styles.bottomSpacer} />
 
@@ -1133,13 +1142,7 @@ export default function SettingsScreen({ navigation }: Props) {
           handleUpdate({ contributeConsentShown: true } as any);
         }}
       />
-    </ScrollView>
-      {/* ScreenHeader scrolls with the page, so paint the status-bar strip to
-          keep scrolled rows from showing through under the clock. */}
-      <View
-        pointerEvents="none"
-        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: theme.bg }}
-      />
+    </FormScrollView>
     </View>
   );
 }

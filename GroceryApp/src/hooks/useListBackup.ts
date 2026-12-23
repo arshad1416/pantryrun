@@ -32,8 +32,8 @@ export function useListBackup() {
     };
   }, [refresh]);
 
-  /** Turn backup on and say how it went. */
-  const turnOn = useCallback(async () => {
+  /** Turn backup on and say how it went; `showWords` opens the 12 words when they are the only way back. */
+  const turnOn = useCallback(async (showWords?: () => void) => {
     setBusy(true);
     try {
       const { turnOnListBackup } = await import('../identity/listBackup');
@@ -42,7 +42,14 @@ export function useListBackup() {
       const next = await readListBackupStatus();
       setStatus(next);
       const { title, message } = backupResultCopy(outcome, next);
-      Alert.alert(title, message);
+      const needsWords = outcome === 'connected' && !next.account;
+      Alert.alert(
+        title,
+        needsWords && !showWords
+          ? 'Next, save the 12 words that open them on a new phone. The Family tab has them whenever you are ready.'
+          : message,
+        needsWords && showWords ? [{ text: 'Later', style: 'cancel' }, { text: 'See my 12 words', onPress: showWords }] : undefined,
+      );
     } finally {
       setBusy(false);
     }

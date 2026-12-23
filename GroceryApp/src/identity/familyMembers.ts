@@ -136,6 +136,8 @@ export async function publishSelf(touch = false): Promise<void> {
       now: Date.now(),
     });
 
+    // First, so the record written below is saved and sent.
+    await registerFamilyDoc();
     const doc = getDoc(FAMILY_DOC_ID);
     const map = membersMap(doc);
     const existing = readRecord(map.get(deviceId)) as Partial<FamilyMember> | null;
@@ -145,7 +147,6 @@ export async function publishSelf(touch = false): Promise<void> {
         map.set(deviceId, next);
       });
     }
-    await registerFamilyDoc();
   } catch (err) {
     console.warn('[family-members] publish failed:', err);
   }

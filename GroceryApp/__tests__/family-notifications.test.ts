@@ -254,8 +254,8 @@ describe('Family item notifications & icon badges', () => {
 
     expect(mockScheduleNotificationAsync).toHaveBeenCalledWith({
       content: expect.objectContaining({
-        title: 'Item Added',
-        body: '"Whole Milk" was added to Weekly Groceries',
+        title: 'Whole Milk added',
+        body: 'Weekly Groceries',
         badge: 1,
         priority: 'high',
         color: '#15803D',
@@ -283,8 +283,8 @@ describe('Family item notifications & icon badges', () => {
 
     expect(mockScheduleNotificationAsync).toHaveBeenLastCalledWith({
       content: expect.objectContaining({
-        title: 'Item Added',
-        body: '"Sourdough Bread" was added to Weekly Groceries',
+        title: 'Sourdough Bread added',
+        body: 'Weekly Groceries',
         badge: 2,
       }),
       trigger: { channelId: NOTIFICATION_CHANNEL_ID },
@@ -306,7 +306,7 @@ describe('Family item notifications & icon badges', () => {
 
     expect(mockScheduleNotificationAsync).toHaveBeenCalledWith({
       content: expect.objectContaining({
-        title: 'Item Added',
+        title: 'Eggs added',
         badge: 1,
       }),
       trigger: null,
@@ -493,7 +493,7 @@ describe('Family item notifications & icon badges', () => {
     expect(mockRequestPermissionsAsync).not.toHaveBeenCalled(); // already granted
     expect(mockScheduleNotificationAsync).toHaveBeenCalledWith({
       content: expect.objectContaining({
-        title: 'PantryRun Notifications Active',
+        title: 'Notifications are on',
         badge: 1,
       }),
       trigger: { channelId: NOTIFICATION_CHANNEL_ID },

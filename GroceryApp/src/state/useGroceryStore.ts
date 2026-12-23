@@ -66,6 +66,8 @@ function schedulePriceLookup(item: { id: string; name: string }, listId: string)
 export interface GroceryState {
   items: Record<string, GroceryItem>;
   activeListId: string | null;
+  /** The list on screen right now, if any. */
+  openListId: string | null;
   isLoading: boolean;
   error: string | null;
 
@@ -95,6 +97,7 @@ export interface GroceryState {
 export const useGroceryStore = create<GroceryState>((set, get) => ({
   items: {},
   activeListId: null,
+  openListId: null,
   isLoading: false,
   error: null,
 

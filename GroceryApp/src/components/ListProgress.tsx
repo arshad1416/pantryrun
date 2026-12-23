@@ -1,10 +1,12 @@
 /**
  * ListProgress — how far through the shop this list is: a thin bar and
- * "3 of 8 in the cart". Renders nothing for an empty list.
+ * "3 of 8 in the cart", which opens what's in the cart. Renders nothing for
+ * an empty list.
  */
 
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useActiveTheme } from '../state/useThemeStore';
 import { themeColors } from './groceryTheme';
 import { fonts } from './typography';
@@ -12,9 +14,11 @@ import { fonts } from './typography';
 interface ListProgressProps {
   checked: number;
   total: number;
+  /** Shows the items in the cart. */
+  onPress?: () => void;
 }
 
-export default function ListProgress({ checked, total }: ListProgressProps) {
+export default function ListProgress({ checked, total, onPress }: ListProgressProps) {
   const theme = themeColors[useActiveTheme()];
   if (total === 0) return null;
   const label =
@@ -25,10 +29,13 @@ export default function ListProgress({ checked, total }: ListProgressProps) {
         : `${checked} of ${total} in the cart`;
 
   return (
-    <View
+    <Pressable
       style={styles.row}
-      accessible
-      accessibilityRole="progressbar"
+      onPress={onPress}
+      disabled={!onPress}
+      hitSlop={{ top: 8, bottom: 8 }}
+      accessibilityRole={onPress ? 'button' : 'progressbar'}
+      accessibilityHint={onPress ? "Shows what's in the cart" : undefined}
       accessibilityLabel={label}
       accessibilityValue={{ min: 0, max: total, now: checked }}
     >
@@ -37,8 +44,9 @@ export default function ListProgress({ checked, total }: ListProgressProps) {
           style={[styles.fill, { width: `${(checked / total) * 100}%`, backgroundColor: theme.primary }]}
         />
       </View>
-      <Text style={[styles.label, { color: theme.secondaryText }]}>{label}</Text>
-    </View>
+      <Text style={[styles.label, { color: onPress ? theme.link : theme.secondaryText }]}>{label}</Text>
+      {onPress ? <Ionicons name="chevron-forward" size={14} color={theme.link} style={styles.chevron} /> : null}
+    </Pressable>
   );
 }
 
@@ -46,5 +54,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 24 },
   track: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden' },
   fill: { height: 6, borderRadius: 3 },
+  chevron: { marginLeft: -8 },
   label: { fontFamily: fonts.semibold, fontSize: 14 },
 });

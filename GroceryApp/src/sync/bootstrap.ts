@@ -172,6 +172,7 @@ export async function bootstrapSync(): Promise<'no-key' | 'local-only' | 'connec
               itemId: item.id,
               itemName: item.name,
               itemCategory: item.category,
+              addedBy: item.addedBy,
               createdAt: item.createdAt,
               fromHistory: meta.isStoredHistory,
             }),

@@ -14,6 +14,8 @@ export const themeColors = {
     primary: '#15803D',
     link: '#11703A',             // Green for text and icons
     sale: '#B3402A',             // Sale prices
+    control: '#8A8073',          // Empty check circles and switches
+    disabledBg: '#E3E1DB',       // Buttons that can't be pressed yet
     headerBg: '#FAF7F2',
     inputBg: '#EEF3EB',
     divider: '#E6DFD3',
@@ -73,6 +75,8 @@ export const themeColors = {
     primary: '#15803D',
     link: '#4ADE80',
     sale: '#FB8F80',
+    control: '#8F877B',
+    disabledBg: '#36322C',
     headerBg: '#161412',
     inputBg: '#2A2722',
     divider: '#36322C',

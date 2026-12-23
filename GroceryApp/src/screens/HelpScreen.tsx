@@ -144,8 +144,8 @@ export default function HelpScreen({ navigation }: Props) {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.bg, paddingTop: insets.top }]}>
+    <PageHeader title="Help" onBack={() => navigation.goBack()} />
     <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
-      <PageHeader title="Help" onBack={() => navigation.goBack()} />
 
       <PageCard title="How can we help?">
         <PageText>Check the quick answers below, or write to us and we'll get back to you.</PageText>

@@ -67,9 +67,10 @@ def use_list():
             time.sleep(1.2)
     t.record("check-items", check, 9)
     t.shot("checked")
+    t.tap("2 of")
+    t.shot("cart-open", 1.5)
     t.tap("In the cart", optional=True)
-    t.shot("cart-open", 1)
-    t.tap("In the cart", optional=True)
+    t.scroll(-0.5)
     t.record("swipe", lambda: (t.swipe_left("=Butter"), time.sleep(3)), 7)
     t.shot("after-swipe")
     t.tap("Undo", timeout=2, optional=True)
@@ -161,11 +162,10 @@ def backup():
     t.shot("backup-off")
     t.tap("Back up my lists")
     t.shot("backup-result", 4)
-    t.tap("OK", optional=True)
-    t.shot("backup-on", 1)
-    t.tap("Save recovery words", optional=True)
+    t.tap("See my 12 words")
     t.shot("recovery-words", 1.5)
     t.back()
+    t.shot("backup-on", 1)
 
 
 def shop():
@@ -186,9 +186,7 @@ def shop():
     t.tap("See every price")
     t.shot("prices", 1.5)
     t.tap("Close prices")
-    t.tap("More options")
-    t.scroll()
-    t.shot("shop-more")
+    t.scroll(-0.5)
     t.record("start-shopping", lambda: (t.tap("Start shopping"), time.sleep(3)), 7)
     t.shot("list-by-store")
 

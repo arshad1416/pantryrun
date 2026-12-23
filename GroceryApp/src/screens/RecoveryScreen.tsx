@@ -10,7 +10,6 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
-  ScrollView,
   StyleSheet,
   ActivityIndicator,
   Clipboard,
@@ -31,6 +30,7 @@ import { confirmKeyReplacement } from './confirmKeyReplacement';
 import { updateSettings } from '../config/settings';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/deepLinks';
+import FormScrollView from '../components/FormScrollView';
 import { PageButton, PageCard, PageHeader, PageInput, PageText, usePageTheme } from '../components/PageKit';
 import { fonts } from '../components/typography';
 
@@ -242,8 +242,8 @@ export default function RecoveryScreen({ navigation, route }: Props) {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.bg, paddingTop: insets.top }]}>
-    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled">
-      <PageHeader title={title} onBack={() => navigation.goBack()} />
+    <PageHeader title={title} onBack={() => navigation.goBack()} />
+    <FormScrollView style={styles.container} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
       {mode === 'show' ? (
         <PageCard title="Write these down">
           <PageText>
@@ -302,7 +302,7 @@ export default function RecoveryScreen({ navigation, route }: Props) {
           </PageCard>
         </>
       )}
-    </ScrollView>
+    </FormScrollView>
     </View>
   );
 }

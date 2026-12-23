@@ -283,7 +283,8 @@ describe('ItemRow, UndoToast, and GroceryListScreen swipe/undo wiring', () => {
     expect(undoToastSrc).toContain('styles.messageTouch');
     expect(undoToastSrc).not.toContain('styles.toastTouchable');
     expect(undoToastSrc).toMatch(/bottom:\s*156/);
-    expect(undoToastSrc).toMatch(/elevation:\s*16/);
+    // Elevation on a fading view flashes a hollow grey box on Android.
+    expect(undoToastSrc).not.toMatch(/elevation:\s*\d/);
   });
 
   it('GroceryListScreen passes onDelete={handleSwipeDelete}, renders UndoToast after the AddBar, and applies idempotent undoAction', () => {

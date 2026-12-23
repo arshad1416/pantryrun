@@ -11,8 +11,12 @@ export interface ListRowPalette {
   text: string;
   secondaryText: string;
   border: string;
-  /** Actions: check-off, prices. */
+  /** Filled controls: the checked circle, the swipe behind a row. */
   action: string;
+  /** Green text and icons: prices, swaps. */
+  accent: string;
+  /** Outline of an empty check circle. */
+  control: string;
   /** Text/icon colour on top of `action`. */
   onAction: string;
   /** Savings and sale labels. */
@@ -29,6 +33,8 @@ export function listRowPalette(isDark: boolean): ListRowPalette {
     secondaryText: t.secondaryText,
     border: t.border,
     action: t.primary,
+    accent: t.link,
+    control: t.control,
     onAction: t.onPrimary,
     savings: t.coral,
     tileBg: isDark ? 'rgba(255, 255, 255, 0.08)' : '#F3EEE5',

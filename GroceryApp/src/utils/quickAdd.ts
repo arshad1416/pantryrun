@@ -68,7 +68,7 @@ export function parseQuickAdd(text: string): QuickLine[] {
 }
 
 /**
- * Catalog items for the text typed so far: names that start with it, then
+ * Catalog items for the text typed so far: the item itself, names that start with it, then
  * names or other names with a word that starts with it.
  */
 export function suggestItems(text: string, limit = 6): CatalogItem[] {
@@ -78,9 +78,10 @@ export function suggestItems(text: string, limit = 6): CatalogItem[] {
   if (!query) return [];
   const rank = (item: CatalogItem): number => {
     const name = item.name.toLowerCase();
-    if (name.startsWith(query)) return 0;
-    if (name.includes(` ${query}`)) return 1;
-    if (item.aliases.some((a) => a.startsWith(query) || a.includes(` ${query}`))) return 2;
+    if (name === query || item.aliases.includes(query)) return 0; // "egg": Eggs before Eggplant
+    if (name.startsWith(query)) return 1;
+    if (name.includes(` ${query}`)) return 2;
+    if (item.aliases.some((a) => a.startsWith(query) || a.includes(` ${query}`))) return 3;
     return -1;
   };
   return GROCERY_CATALOG.map((item) => ({ item, r: rank(item) }))

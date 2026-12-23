@@ -292,6 +292,11 @@ export default function AddItemSheet({
   };
 
   const typing = text.trim().length > 0;
+  const typedRows = lines.map((line, i) =>
+    renderRow(`typed-${i}`, line, () => (lines.length === 1 ? void addTyped() : void add([line]))),
+  );
+  // "Mil" isn't a grocery yet: show Milk first, then what was typed.
+  const halfTyped = lines.length === 1 && suggestions.length > 0 && !findCatalogItem(lines[0].name);
 
   return (
     <Modal
@@ -402,8 +407,9 @@ export default function AddItemSheet({
             >
               {typing ? (
                 <View style={styles.rows}>
-                  {lines.map((line, i) => renderRow(`typed-${i}`, line, () => (lines.length === 1 ? void addTyped() : void add([line]))))}
+                  {halfTyped ? null : typedRows}
                   {suggestions.map((s) => renderRow(s.name, catalogLine(s), () => addSuggestion(s)))}
+                  {halfTyped ? typedRows : null}
                 </View>
               ) : (
                 <>

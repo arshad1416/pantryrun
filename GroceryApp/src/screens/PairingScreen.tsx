@@ -8,12 +8,13 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
   View,
   Text,
-  ScrollView,
+  type ScrollView,
   StyleSheet,
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Alert } from '../components/dialog/dialogStore';
+import FormScrollView from '../components/FormScrollView';
 import { PageButton, PageCard, PageHeader, PageInput, PageText, usePageTheme } from '../components/PageKit';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -270,8 +271,8 @@ export default function PairingScreen({ navigation, route }: Props) {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.bg, paddingTop: insets.top }]}>
-    <ScrollView ref={page} style={styles.container} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled">
-      <PageHeader title="Join a family" onBack={() => navigation.goBack()} />
+    <PageHeader title="Join a family" onBack={() => navigation.goBack()} />
+    <FormScrollView ref={page} style={styles.container} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
 
       {statusMessage ? (
         <PageCard>
@@ -351,7 +352,7 @@ export default function PairingScreen({ navigation, route }: Props) {
           <PageButton label="Connect" kind="secondary" onPress={handleManualTest} busy={testingConnection} />
         </PageCard>
       ) : null}
-    </ScrollView>
+    </FormScrollView>
       <InviteScanner
         visible={scannerActive}
         onScan={(token) => {

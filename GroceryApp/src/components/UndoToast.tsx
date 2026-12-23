@@ -202,7 +202,8 @@ const styles = StyleSheet.create({
     left: 16,
     right: 16,
     zIndex: 1100,
-    elevation: 16,
+    // No elevation here or on the bar: Android draws the shadow of a
+    // see-through view as a hollow grey box while it fades in.
   },
   toastBar: {
     flexDirection: 'row',
@@ -211,11 +212,6 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     paddingVertical: 14,
     paddingHorizontal: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 6,
   },
   messageTouch: {
     flex: 1,

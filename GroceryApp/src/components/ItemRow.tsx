@@ -21,7 +21,7 @@ import {
 import type { GroceryItem } from '../types';
 import type { PriceResult } from '../pricing/types';
 import type { LineOption } from '../pricing/basket';
-import { formatCents } from '../pricing/quantity';
+import { biggerPackNote, formatCents, usefulBreakdown } from '../pricing/quantity';
 import type { CheaperBrand } from '../pricing/smart-swap';
 import { useActiveTheme } from '../state/useThemeStore';
 import { useFamilyStore } from '../state/useFamilyStore';
@@ -70,6 +70,10 @@ function memberColor(id: string): string {
 
 /** How long a tapped item shows its tick before moving to "In the cart". */
 const TICK_HOLD_MS = 420;
+/** Then the row closes up, so the rows below glide instead of jumping. */
+const CLOSE_MS = 180;
+/** If a closed row is still here after this, the change failed: show it again. */
+const REOPEN_MS = 1500;
 
 const ItemRow = memo(function ItemRow({
   item,
@@ -97,6 +101,10 @@ const ItemRow = memo(function ItemRow({
   const translateX = useRef(new Animated.Value(0)).current;
   const isSwiping = useRef(false);
   const isDismissing = useRef(false);
+  const rowHeight = useRef(0);
+  const closing = useRef(new Animated.Value(1)).current;
+  const [closingFrom, setClosingFrom] = useState<number | null>(null);
+  const reopenTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Stable refs so PanResponder never operates on stale item props or callbacks
   const itemRef = useRef(item);
@@ -115,6 +123,38 @@ const ItemRow = memo(function ItemRow({
   // screen mid-tick applies it at once.
   const [ticking, setTicking] = useState(false);
   const tickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // What the row will do once it has closed; also run if it unmounts first.
+  const afterClose = useRef<(() => void) | null>(null);
+  const finishClose = useCallback(() => {
+    const apply = afterClose.current;
+    afterClose.current = null;
+    apply?.();
+  }, []);
+  const reopen = useCallback(() => {
+    if (reopenTimer.current) clearTimeout(reopenTimer.current);
+    reopenTimer.current = null;
+    isDismissing.current = false;
+    isSwiping.current = false;
+    closing.setValue(1);
+    translateX.setValue(0);
+    setClosingFrom(null);
+    setTicking(false);
+  }, [closing, translateX]);
+  const closeRow = useCallback(
+    (apply: () => void) => {
+      afterClose.current = apply;
+      isDismissing.current = true;
+      setClosingFrom(rowHeight.current);
+      Animated.timing(closing, { toValue: 0, duration: CLOSE_MS, useNativeDriver: false }).start(({ finished }) => {
+        if (!finished) return;
+        finishClose();
+        reopenTimer.current = setTimeout(reopen, REOPEN_MS);
+      });
+    },
+    [closing, finishClose, reopen],
+  );
+  const closeRowRef = useRef(closeRow);
+  closeRowRef.current = closeRow;
   const applyToggle = useCallback(() => {
     if (tickTimer.current) clearTimeout(tickTimer.current);
     tickTimer.current = null;
@@ -133,23 +173,25 @@ const ItemRow = memo(function ItemRow({
       return;
     }
     setTicking(true);
-    tickTimer.current = setTimeout(applyToggle, TICK_HOLD_MS);
-  }, [applyToggle]);
+    tickTimer.current = setTimeout(() => {
+      tickTimer.current = null;
+      closeRow(applyToggle);
+    }, TICK_HOLD_MS);
+  }, [applyToggle, closeRow]);
   useEffect(
     () => () => {
       if (tickTimer.current) applyToggle();
+      if (reopenTimer.current) clearTimeout(reopenTimer.current);
+      finishClose();
     },
-    [applyToggle],
+    [applyToggle, finishClose],
   );
   const shownChecked = item.isChecked || ticking;
 
   // Reset the row when it shows another item or the item is checked/unchecked
   useEffect(() => {
-    isDismissing.current = false;
-    isSwiping.current = false;
-    translateX.setValue(0);
-    setTicking(false);
-  }, [item.id, item.isChecked, translateX]);
+    reopen();
+  }, [item.id, item.isChecked, reopen]);
 
   const resetSwipe = useCallback(() => {
     Animated.spring(translateX, {
@@ -215,7 +257,7 @@ const ItemRow = memo(function ItemRow({
             duration: 160,
             useNativeDriver: true,
           }).start(() => {
-            onDeleteRef.current?.(itemRef.current.id, itemRef.current.name);
+            closeRowRef.current(() => onDeleteRef.current?.(itemRef.current.id, itemRef.current.name));
           });
         } else if (outcome === 'toggle') {
           resetSwipe();
@@ -238,10 +280,24 @@ const ItemRow = memo(function ItemRow({
   ).current;
 
   const amount = quantityLabel(item.quantity, item.unit);
+  // What the price covers, when that isn't plain from the row itself.
+  const priceNote = line
+    ? usefulBreakdown(line.purchase.breakdown) ?? biggerPackNote(item.quantity, item.unit, line.purchase)
+    : null;
 
   return (
-    <View
-      style={styles.swipeContainer}
+    <Animated.View
+      style={[
+        styles.swipeContainer,
+        closingFrom !== null && {
+          height: closing.interpolate({ inputRange: [0, 1], outputRange: [0, closingFrom] }),
+          marginBottom: closing.interpolate({ inputRange: [0, 1], outputRange: [0, ROW_GAP] }),
+          opacity: closing,
+        },
+      ]}
+      onLayout={(e) => {
+        if (closingFrom === null) rowHeight.current = e.nativeEvent.layout.height;
+      }}
       accessibilityHint="Swipe right to check or uncheck, swipe left to delete"
     >
       {/* Left backdrop — revealed on swipe right (Check / Uncheck) */}
@@ -365,7 +421,7 @@ const ItemRow = memo(function ItemRow({
             <CheckOffAnimation
               checked={shownChecked}
               color={palette.action}
-              borderColor={isDark ? theme.border : '#B8AE9E'}
+              borderColor={palette.control}
               tickColor={palette.onAction}
             />
           </TouchableOpacity>
@@ -402,7 +458,7 @@ const ItemRow = memo(function ItemRow({
                 {item.name}
                 {amount ? (
                   <Text style={[styles.itemAmount, { color: palette.secondaryText }]}>
-                    {'  ·  '}{amount}
+                    {' ·\u00a0'}{amount}
                   </Text>
                 ) : null}
               </Text>
@@ -416,15 +472,15 @@ const ItemRow = memo(function ItemRow({
               ) : null}
               {cheaperSwap && onSwapBrand && !item.isChecked ? (
                 <TouchableOpacity
-                  style={[styles.swapChip, { borderColor: palette.action }]}
+                  style={[styles.swapChip, { borderColor: palette.accent }]}
                   onPress={() => onSwapBrand(item.id, cheaperSwap.brand)}
                   hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
                   accessibilityRole="button"
                   accessibilityHint="Sets this item's brand for the whole family"
                   accessibilityLabel={`Swap to ${cheaperSwap.brand} at ${cheaperSwap.storeName}, saves ${formatCents(Math.round(cheaperSwap.saving * 100))}`}
                 >
-                  <Ionicons name="swap-horizontal" size={12} color={palette.action} />
-                  <Text style={[styles.swapChipText, { color: palette.action }]} numberOfLines={1}>
+                  <Ionicons name="swap-horizontal" size={12} color={palette.accent} />
+                  <Text style={[styles.swapChipText, { color: palette.accent }]} numberOfLines={1}>
                     Swap: {cheaperSwap.brand} · save {formatCents(Math.round(cheaperSwap.saving * 100))}
                   </Text>
                 </TouchableOpacity>
@@ -435,19 +491,21 @@ const ItemRow = memo(function ItemRow({
             <View style={styles.trailing}>
               {line && !priceLoading ? (
                 <View style={styles.priceContainer}>
-                  <Text style={[styles.priceText, { color: palette.action }]}>
+                  <Text style={[styles.priceText, { color: palette.accent }]}>
                     {formatCents(line.purchase.costCents)}
                   </Text>
-                  <Text
-                    style={[styles.priceBreakdown, { color: palette.secondaryText }]}
-                    numberOfLines={1}
-                  >
-                    {line.purchase.breakdown}
-                  </Text>
+                  {priceNote ? (
+                    <Text
+                      style={[styles.priceBreakdown, { color: palette.secondaryText }]}
+                      numberOfLines={1}
+                    >
+                      {priceNote}
+                    </Text>
+                  ) : null}
                 </View>
               ) : price && !priceLoading ? (
                 <View style={styles.priceContainer}>
-                  <Text style={[styles.priceText, { color: palette.action }]}>
+                  <Text style={[styles.priceText, { color: palette.accent }]}>
                     ${price.price.toFixed(2)}
                   </Text>
                 </View>
@@ -473,11 +531,13 @@ const ItemRow = memo(function ItemRow({
           </TouchableOpacity>
         </View>
       </Animated.View>
-    </View>
+    </Animated.View>
   );
 });
 
 export default ItemRow;
+
+const ROW_GAP = 8;
 
 const styles = StyleSheet.create({
   swipeContainer: {
@@ -485,7 +545,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderRadius: 20,
     marginHorizontal: 16,
-    marginBottom: 8,
+    marginBottom: ROW_GAP,
   },
   swipeBackdrop: {
     position: 'absolute',

@@ -201,7 +201,7 @@ describe('Delete All Data — UI wiring and policy text (source scan)', () => {
     const src = read('src/screens/SettingsScreen.tsx');
     expect(src).toContain("import('../services/dataWipe')");
     expect(src).toContain('deleteAllLocalData');
-    expect(src).toContain('Delete all data?');
+    expect(src).toContain('Erase PantryRun from this phone?');
     // The confirmation must say plainly that this is irreversible without
     // the recovery phrase — E2EE, no server-side reset.
     expect(src).toMatch(/they can\\?'t be brought back/);

@@ -3,15 +3,16 @@
  * basket on the same green, sparks pop, the name rises, then it fades away.
  *
  * It stays at least MIN_MS so the motion finishes, and as long as startup
- * needs; `canFinish` says the first screen is drawn beneath it. Reduce motion shows the end
- * state. Text here uses the system font because the app fonts load during it.
+ * needs; `canFinish` says the first screen is drawn beneath it. Reduce motion
+ * shows the end state.
  */
 
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { BasketMark, SPARKS, type Spark } from '../components/PantryRunLogo';
-import Svg, { Line } from 'react-native-svg';
+import { WORDMARK_HEIGHT, WORDMARK_PATH, WORDMARK_WIDTH } from '../components/wordmark';
+import Svg, { Line, Path } from 'react-native-svg';
 
 /** Same as splash_background and the 128 dp mark in drawable/splash_icon.xml. */
 const GREEN = '#15803D';
@@ -81,14 +82,16 @@ export default function SplashScreen({ canFinish, onFinish }: SplashScreenProps)
           <PoppingSpark key={spark.x1} spark={spark} progress={sparks[i]} />
         ))}
       </View>
-      <Animated.Text
+      <Animated.View
         style={[
           styles.name,
           { opacity: name, transform: [{ translateY: name.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] },
         ]}
       >
-        PantryRun
-      </Animated.Text>
+        <Svg width={WORDMARK_WIDTH} height={WORDMARK_HEIGHT} viewBox={`0 0 ${WORDMARK_WIDTH} ${WORDMARK_HEIGHT}`}>
+          <Path d={WORDMARK_PATH} fill={CREAM} />
+        </Svg>
+      </Animated.View>
     </Animated.View>
   );
 }
@@ -123,9 +126,5 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: '50%',
     marginTop: MARK / 2 + 20,
-    color: CREAM,
-    fontSize: 34,
-    fontWeight: '800',
-    letterSpacing: -0.5,
   },
 });

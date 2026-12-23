@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useActiveTheme } from '../state/useThemeStore';
 import type { TripPlan, TripPlanItem } from '../pricing/trip-plan';
 import { describeReason } from '../pricing/basket';
+import { usefulBreakdown } from '../pricing/quantity';
 import { navigateToStore } from '../utils/storeNavigation';
 import { StoreLogo } from '../pricing/store-branding';
 import { themeColors } from './groceryTheme';
@@ -24,7 +25,7 @@ interface TripPlanSheetProps {
 
 function quantityLabel(item: TripPlanItem): string {
   if (item.quantity === null) return '';
-  return item.quantity !== 1 || item.unit ? ` × ${item.quantity}${item.unit ? ` ${item.unit}` : ''}` : '';
+  return item.quantity !== 1 || item.unit ? ` · ${item.quantity}${item.unit ? ` ${item.unit}` : ''}` : '';
 }
 
 export default function TripPlanSheet({ visible, plan, onClose }: TripPlanSheetProps) {
@@ -86,7 +87,7 @@ export default function TripPlanSheet({ visible, plan, onClose }: TripPlanSheetP
                     <View style={styles.flex}>
                       <Text style={[styles.itemName, { color: theme.text }]}>{item.itemName}{quantityLabel(item)}</Text>
                       <Text style={[styles.detail, { color: theme.secondaryText }]}>
-                        {[item.breakdown, item.purchased ? `buys ${item.purchased}` : null, item.evidence]
+                        {[usefulBreakdown(item.breakdown), item.purchased ? `You get ${item.purchased}` : null, item.evidence]
                           .filter(Boolean)
                           .join(' · ')}
                       </Text>

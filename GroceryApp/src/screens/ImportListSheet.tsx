@@ -174,7 +174,7 @@ export default function ImportListSheet({ visible, listId, onClose, onImported }
             <Switch
               value={includeChecked}
               onValueChange={setIncludeChecked}
-              trackColor={{ false: theme.border, true: theme.primary }}
+              trackColor={{ false: theme.control, true: theme.primary }}
               thumbColor="#fff"
               accessibilityLabel="Include ticked items"
             />
@@ -230,7 +230,7 @@ export default function ImportListSheet({ visible, listId, onClose, onImported }
         </ScrollView>
 
         <TouchableOpacity
-          style={[styles.importBtn, { backgroundColor: theme.primary, marginBottom: 12 + insets.bottom }, (count === 0 || importing) && styles.importBtnDisabled]}
+          style={[styles.importBtn, { backgroundColor: theme.primary, marginBottom: 12 + insets.bottom }, count === 0 && { backgroundColor: theme.disabledBg }]}
           onPress={handleImport}
           disabled={count === 0 || importing}
           accessibilityRole="button"
@@ -238,7 +238,7 @@ export default function ImportListSheet({ visible, listId, onClose, onImported }
           {importing ? (
             <ActivityIndicator color="#fff" />
           ) : (
-            <Text style={styles.importBtnText}>
+            <Text style={[styles.importBtnText, count === 0 && { color: theme.secondaryText }]}>
               {count === 0 ? 'Add items' : `Add ${count} item${count === 1 ? '' : 's'}`}
             </Text>
           )}
@@ -282,6 +282,5 @@ const styles = StyleSheet.create({
   skipped: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, marginTop: 8 },
   warning: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, marginBottom: 6 },
   importBtn: { marginHorizontal: 20, marginTop: 12, minHeight: 56, borderRadius: 28, justifyContent: 'center', alignItems: 'center' },
-  importBtnDisabled: { opacity: 0.5 },
   importBtnText: { color: '#fff', fontSize: 18, fontFamily: fonts.bold},
 });

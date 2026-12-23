@@ -982,6 +982,7 @@ export default function HomeScreen({ navigation }: Props) {
       {!scanMode && activeTab === 'lists' && (
         <>
           <ScreenHeader
+            logo
             title="Your lists"
             actions={[
               {
@@ -1039,7 +1040,7 @@ export default function HomeScreen({ navigation }: Props) {
               title="Your lists are only on this phone"
               body="Back them up and a lost phone won't mean lost lists."
               action={backup.busy ? 'One moment…' : 'Back up my lists'}
-              onPress={() => { if (!backup.busy) void backup.turnOn(); }}
+              onPress={() => { if (!backup.busy) void backup.turnOn(() => navigation.navigate('Recovery', { mode: 'show' })); }}
               onDismiss={dismissBackupPrompt}
             />
           ) : showRecoveryPrompt && listsOnServer ? (
@@ -1047,7 +1048,11 @@ export default function HomeScreen({ navigation }: Props) {
             <NoticeCard
               icon="key-outline"
               title="Save your recovery words"
-              body="Your lists are backed up and locked. These 12 words are the only way to open them on a new phone."
+              body={
+                backup.status?.account
+                  ? `Your ${backup.status.account} can bring your lists back. Keep these 12 words in case it can't.`
+                  : 'Your lists are backed up and locked. These 12 words are the only way to open them on a new phone.'
+              }
               action="See my words"
               onPress={() => navigation.navigate('Recovery', { mode: 'show' })}
             />
@@ -1575,11 +1580,6 @@ const styles = StyleSheet.create({
   newProductDialog: { width: '88%', borderRadius: 24, padding: 20 },
   newProductTitle: { fontSize: 22, fontFamily: fonts.bold, marginBottom: 6 },
   newProductAisles: { flexGrow: 0, marginBottom: 14 },
-  categoryChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 14,
-  },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',

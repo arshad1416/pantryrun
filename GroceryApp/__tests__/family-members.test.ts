@@ -165,3 +165,12 @@ describe('wiring (static checks)', () => {
     expect(src).toContain("registerList(FAMILY_DOC_ID)");
   });
 });
+
+describe('publishing this phone', () => {
+  it('registers the family document before writing to it, or the write is never sent', () => {
+    const src = fs.readFileSync(path.join(__dirname, '../src/identity/familyMembers.ts'), 'utf8');
+    const publish = src.slice(src.indexOf('export async function publishSelf'));
+    expect(publish.indexOf('await registerFamilyDoc()')).toBeGreaterThan(-1);
+    expect(publish.indexOf('await registerFamilyDoc()')).toBeLessThan(publish.indexOf('doc.transact'));
+  });
+});

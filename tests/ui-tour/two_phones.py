@@ -46,30 +46,31 @@ def join(link):
     b.shot("joined")
     b.tap("See the lists")
     b.tap("Allow", timeout=3, optional=True)
-    timed("lists reach the second phone", b, "Cottage weekend")
+    timed("lists reach the second phone", b, "This week")
     b.shot("lists-arrived", 1.5)
 
 
 def shop_together():
-    for phone in (a, b):
-        phone.tap("Lists")
-        phone.tap("This week")
+    a.tap("Lists")
+    a.tap("This week")
+    for phone in (a, b):  # joining already opened the list on the second one
         phone.shot("same-list", 2)
     a.tap("Add an item")
 
     def add():
         a.type("oat milk")
         a.enter()
-        timed("item added on one phone shows on the other", b, "Oat Milk")
+        timed("item added on one phone shows on the other", b, "added Oat Milk")
         time.sleep(1.5)
     b.record("item-arrives", add, 14)
     a.tap("Done adding")
     b.shot("after-add")
 
     def check():
+        b.reach("Oat Milk, not checked")
         b.tap("Oat Milk, not checked")
         time.sleep(4)
-    a.record("check-arrives", check, 9)
+    a.record("check-arrives", check, 14)
     a.shot("after-check")
 
 
@@ -82,7 +83,7 @@ def offline():
     b.tap("Done adding")
     b.shot("offline", 4)
     b.adb("shell", "cmd", "connectivity", "airplane-mode", "disable")
-    timed("item added offline reaches the first phone", a, "Ice Cream", 60)
+    timed("item added offline reaches the first phone", a, "added Ice Cream", 60)
     a.shot("after-offline", 1)
 
 
@@ -96,7 +97,9 @@ def family_tab():
         time.sleep(3)
         phone.scroll(-0.5); phone.scroll(-0.5)
         phone.shot("family", 1.5)
-    a.shot("family-both", 4)
+    timed("the second phone's name reaches the first", a, "Maya")
+    timed("the first phone's name reaches the second", b, "Sam")
+    a.shot("family-both", 1); b.shot("family-both", 1)
 
 
 b.adb("install", "-r", "-g", apk, timeout=240)

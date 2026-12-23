@@ -69,7 +69,7 @@ function Lookup({ label, description, value, onChange }: LookupProps) {
       <Switch
         value={value}
         onValueChange={onChange}
-        trackColor={{ false: theme.border, true: theme.primary }}
+        trackColor={{ false: theme.control, true: theme.primary }}
         thumbColor="#FFFFFF"
         accessibilityLabel={label}
       />
@@ -110,8 +110,8 @@ export default function PrivacyScreen({ navigation }: Props) {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.bg, paddingTop: insets.top }]}>
+      <PageHeader title="Privacy" onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
-        <PageHeader title="Privacy" onBack={() => navigation.goBack()} />
 
         <PageCard title="The short version">
           <Fact icon="person-outline" title="No account">
@@ -168,7 +168,7 @@ export default function PrivacyScreen({ navigation }: Props) {
 
         <PageCard title="Deleting your data">
           <PageText tone="quiet">
-            Settings → Delete all data clears this phone. The phone's secure storage may still hold old key
+            Settings → Erase this phone clears this phone. The phone's secure storage may still hold old key
             entries. Copies on your family's phones and the server are not erased.
           </PageText>
           <PageText tone="quiet">

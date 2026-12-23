@@ -85,7 +85,8 @@ interface PageButtonProps {
 
 export function PageButton({ label, onPress, kind = 'primary', icon, disabled, busy, expanded }: PageButtonProps) {
   const theme = usePageTheme();
-  const color = kind === 'primary' ? '#FFFFFF' : theme.title;
+  const off = disabled && !busy;
+  const color = off ? theme.secondaryText : kind === 'primary' ? '#FFFFFF' : theme.title;
   return (
     <TouchableOpacity
       style={[
@@ -93,7 +94,7 @@ export function PageButton({ label, onPress, kind = 'primary', icon, disabled, b
         kind === 'primary' && { backgroundColor: theme.primary },
         kind === 'secondary' && { borderWidth: 1.5, borderColor: theme.border },
         kind === 'link' && styles.link,
-        disabled && !busy && styles.disabled,
+        off && kind !== 'link' && { backgroundColor: theme.disabledBg, borderWidth: 0 },
       ]}
       onPress={onPress}
       disabled={disabled || busy}
@@ -154,7 +155,6 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 6,
   },
-  disabled: { opacity: 0.5 },
   buttonText: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 23, textAlign: 'center', flexShrink: 1 },
   link: { minHeight: 48, paddingHorizontal: 0, marginBottom: 0 },
   chip: { minHeight: 40, borderRadius: 20, paddingHorizontal: 16, justifyContent: 'center' },
