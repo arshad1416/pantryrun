@@ -21,12 +21,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { BUILT_IN_CATEGORIES } from '../types';
 import type { GroceryItem, SwapMode } from '../types';
+import { addListItem } from '../state/addListItem';
 import { useGroceryStore } from '../state/useGroceryStore';
 import { useFamilyStore } from '../state/useFamilyStore';
 import type { RootStackParamList } from '../navigation/deepLinks';
 import { usePriceStore } from '../pricing/price-store';
 import { useListStore } from '../state/useListStore';
-import { crowdsourcedAdapter } from '../pricing/crowdsourced';
 import { canHydrateField, createSubmitGate, dirtyItemChanges, requireEditTarget, stepItemQuantity, type EditableItemField } from '../utils/itemEditDraft';
 import { storeIdFromName } from '../pricing/live-prices';
 import { brandSuggestions, getItemBrand, setItemBrand } from '../pricing/item-brand';
@@ -68,7 +68,6 @@ export default function ItemEditScreen({ route, navigation }: Props) {
 
   // Store
   const items = useGroceryStore((s) => s.items);
-  const addItem = useGroceryStore((s) => s.addItem);
   const updateItem = useGroceryStore((s) => s.updateItem);
   const activeMemberId = useFamilyStore((s) => s.activeMemberId);
 
@@ -170,34 +169,13 @@ export default function ItemEditScreen({ route, navigation }: Props) {
           swapMode, swapBackup: swapBackup.trim() || undefined,
         }, dirtyFields.current));
       } else {
-        // Get max sort order from existing items
-        const listItems = Object.values(items).filter(
-          (i) => i.listId === listId && !i.isDeleted,
-        );
-        const maxSort = listItems.length > 0
-          ? Math.max(...listItems.map((i) => i.sortOrder))
-          : 0;
-
-        // Resolve familyId using same logic as AddItemSheet
-        const familyId =
-          listItems.length > 0
-            ? listItems[0].familyId
-            : Object.values(useFamilyStore.getState().members).length > 0
-              ? Object.values(useFamilyStore.getState().members)[0].familyId
-              : '';
-
-        await addItem({
-          listId,
-          familyId,
+        await addListItem(listId, {
           name: name.trim(),
           quantity,
           unit,
           category,
-          isChecked: false,
-          addedBy: activeMemberId ?? 'unknown',
           notes: notes.trim() || undefined,
           swapMode, swapBackup: swapBackup.trim() || undefined,
-          sortOrder: maxSort + 1,
         });
       }
       if (navigation.isFocused()) navigation.goBack();
@@ -221,10 +199,7 @@ export default function ItemEditScreen({ route, navigation }: Props) {
     isEditing,
     itemId,
     existingItem,
-    items,
     listId,
-    activeMemberId,
-    addItem,
     updateItem,
     navigation,
   ]);

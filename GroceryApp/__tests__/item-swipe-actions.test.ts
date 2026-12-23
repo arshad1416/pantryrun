@@ -288,7 +288,7 @@ describe('ItemRow, UndoToast, and GroceryListScreen swipe/undo wiring', () => {
 
   it('GroceryListScreen passes onDelete={handleSwipeDelete}, renders UndoToast after the AddBar, and applies idempotent undoAction', () => {
     const matches = screenSrc.match(/onDelete=\{handleSwipeDelete\}/g) ?? [];
-    expect(matches.length).toBe(2);
+    expect(matches.length).toBe(1);
     expect(screenSrc).toContain('restoreItem(action.itemId)');
     expect(screenSrc).toContain("action.kind === 'restoreDeleted'");
     expect(screenSrc).toContain('current.isChecked !== action.targetChecked');

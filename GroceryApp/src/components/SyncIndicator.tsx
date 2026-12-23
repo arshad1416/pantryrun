@@ -5,7 +5,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import type { SyncState } from '../types';
-import { useSyncStore, syncIndicatorStatus } from '../state/useSyncStore';
+import { LOCAL_ONLY_LABEL, useSyncStore, syncIndicatorStatus } from '../state/useSyncStore';
 import { useActiveTheme } from '../state/useThemeStore';
 import { themeColors } from './groceryTheme';
 import RiveStateView from './RiveStateView';
@@ -15,7 +15,13 @@ import { fonts } from './typography';
 const SYNCED_ICON_SIZE = 20;
 const CONNECTED_GREEN = '#10B981';
 
-export default function SyncIndicator({listId}: {listId?: string}) {
+interface SyncIndicatorProps {
+  listId?: string;
+  /** Render nothing on a phone that shares with nobody: there is nothing to report. */
+  hideWhenLocal?: boolean;
+}
+
+export default function SyncIndicator({ listId, hideWhenLocal = false }: SyncIndicatorProps) {
   const connectionState = useSyncStore((s) => s.connectionState);
   const syncState: SyncState = useSyncStore((s) => s.syncState);
   const lastSyncedAt: number | null = useSyncStore((s) => s.lastSyncedAt);
@@ -39,11 +45,13 @@ export default function SyncIndicator({listId}: {listId?: string}) {
     storageRecoveryError,
   });
 
+  if (hideWhenLocal && label === LOCAL_ONLY_LABEL) return null;
+
   // Don't show a "last synced" time when nothing has ever synced — nor when
   // the data cannot be read, where a fresh timestamp reads as reassurance.
   const timeLabel =
     lastSyncedAt && !persistenceError && !storageRecoveryError && syncState !== 'not_configured' && undecryptableLists.length === 0 && (!listId ? recoveryPendingLists.length === 0 : !recoveryPendingLists.includes(listId))
-      ? new Date(lastSyncedAt).toLocaleTimeString()
+      ? new Date(lastSyncedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
       : '';
 
   // The healthy state ("Connected"; the text stays as syncIndicatorStatus
@@ -88,7 +96,6 @@ const styles = StyleSheet.create({
   },
   syncText: {
     fontFamily: fonts.regular,
-    fontSize: 11,
-    color: '#999',
+    fontSize: 13,
   },
 });

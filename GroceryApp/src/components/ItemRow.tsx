@@ -1,12 +1,12 @@
 /**
  * ItemRow — Renders a single grocery item as a rounded card: check circle,
- * item picture, name, quantity stepper, brand/notes, price, who added it, and
+ * item picture, name and amount, brand/notes, price, who added it, and
  * bidirectional swipe gestures:
  *   - Swipe right → Check / Uncheck
  *   - Swipe left  → Delete
  */
 
-import React, { memo, useCallback, useEffect, useRef } from 'react';
+import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -28,7 +28,6 @@ import { useFamilyStore } from '../state/useFamilyStore';
 import { themeColors } from './groceryTheme';
 import { listRowPalette } from './listRowTheme';
 import { Ionicons } from '@expo/vector-icons';
-import QuantityStepper from './QuantityStepper';
 import ItemIcon from './ItemIcon';
 import CheckOffAnimation from './CheckOffAnimation';
 import {
@@ -38,6 +37,7 @@ import {
   SWIPE_ACTION_THRESHOLD,
 } from './swipeGesture';
 import { fonts } from './typography';
+import { quantityLabel } from '../utils/quantityLabel';
 
 export interface ItemRowProps {
   item: GroceryItem;
@@ -45,10 +45,6 @@ export interface ItemRowProps {
   onPress: (item: GroceryItem) => void;
   onLongPress?: (id: string, name: string) => void;
   onDelete?: (id: string, name: string) => void;
-  onMoveUp?: (id: string) => void;
-  onMoveDown?: (id: string) => void;
-  isFirst: boolean;
-  isLast: boolean;
   price?: PriceResult | null;
   /**
    * The costed line: what buying this item's quantity costs at the chosen
@@ -57,11 +53,6 @@ export interface ItemRowProps {
    */
   line?: LineOption | null;
   priceLoading?: boolean;
-  onClaim?: (id: string) => void;
-  onUnclaim?: (id: string) => void;
-  claimerName?: string;
-  claimExpired?: boolean;
-  onQuantityChange?: (id: string, delta: number) => void;
   /** Smart Swap (Plus): a cheaper brand of the same product, if one is known. */
   cheaperSwap?: CheaperBrand | null;
   /** Apply the cheaper brand to the item. */
@@ -77,20 +68,18 @@ function memberColor(id: string): string {
   return MEMBER_COLORS[h % MEMBER_COLORS.length];
 }
 
+/** How long a tapped item shows its tick before moving to "In the cart". */
+const TICK_HOLD_MS = 420;
+
 const ItemRow = memo(function ItemRow({
   item,
   onToggle,
   onPress,
   onLongPress,
   onDelete,
-  onMoveUp: _onMoveUp,
-  onMoveDown: _onMoveDown,
-  isFirst: _isFirst,
-  isLast: _isLast,
   price,
   line,
   priceLoading,
-  onQuantityChange,
   cheaperSwap,
   onSwapBrand,
 }: ItemRowProps) {
@@ -105,7 +94,6 @@ const ItemRow = memo(function ItemRow({
   const addedByName = adder && memberCount > 1 ? adder.displayName : null;
 
   // Animation values
-  const strikeAnim = useRef(new Animated.Value(item.isChecked ? 1 : 0)).current;
   const translateX = useRef(new Animated.Value(0)).current;
   const isSwiping = useRef(false);
   const isDismissing = useRef(false);
@@ -122,27 +110,46 @@ const ItemRow = memo(function ItemRow({
   onLongPressRef.current = onLongPress;
   onDeleteRef.current = onDelete;
 
-  const handleCheckToggle = useCallback(() => {
-    const targetValue = itemRef.current.isChecked ? 0 : 1;
-    Animated.timing(strikeAnim, {
-      toValue: targetValue,
-      duration: 200,
-      useNativeDriver: false,
-    }).start();
-
+  // A tapped item shows its tick for a moment before it leaves the list, so
+  // people see what they checked. The change is never lost: leaving the
+  // screen mid-tick applies it at once.
+  const [ticking, setTicking] = useState(false);
+  const tickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const applyToggle = useCallback(() => {
+    if (tickTimer.current) clearTimeout(tickTimer.current);
+    tickTimer.current = null;
     onToggleRef.current(itemRef.current.id);
-  }, [strikeAnim]);
+  }, []);
+  const handleCheckTap = useCallback(() => {
+    if (tickTimer.current) {
+      // Tapped again before it left: changed their mind.
+      clearTimeout(tickTimer.current);
+      tickTimer.current = null;
+      setTicking(false);
+      return;
+    }
+    if (itemRef.current.isChecked) {
+      applyToggle();
+      return;
+    }
+    setTicking(true);
+    tickTimer.current = setTimeout(applyToggle, TICK_HOLD_MS);
+  }, [applyToggle]);
+  useEffect(
+    () => () => {
+      if (tickTimer.current) applyToggle();
+    },
+    [applyToggle],
+  );
+  const shownChecked = item.isChecked || ticking;
 
-  const handleCheckToggleRef = useRef(handleCheckToggle);
-  handleCheckToggleRef.current = handleCheckToggle;
-
-  // Reset swipe position & strikethrough when item identity or checked state changes
+  // Reset the row when it shows another item or the item is checked/unchecked
   useEffect(() => {
     isDismissing.current = false;
     isSwiping.current = false;
     translateX.setValue(0);
-    strikeAnim.setValue(item.isChecked ? 1 : 0);
-  }, [item.id, item.isChecked, translateX, strikeAnim]);
+    setTicking(false);
+  }, [item.id, item.isChecked, translateX]);
 
   const resetSwipe = useCallback(() => {
     Animated.spring(translateX, {
@@ -212,7 +219,7 @@ const ItemRow = memo(function ItemRow({
           });
         } else if (outcome === 'toggle') {
           resetSwipe();
-          handleCheckToggleRef.current();
+          onToggleRef.current(itemRef.current.id);
         } else {
           resetSwipe();
         }
@@ -230,11 +237,7 @@ const ItemRow = memo(function ItemRow({
     }),
   ).current;
 
-  const strikeWidth = strikeAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0%', '100%'],
-    extrapolate: 'clamp',
-  });
+  const amount = quantityLabel(item.quantity, item.unit);
 
   return (
     <View
@@ -348,11 +351,11 @@ const ItemRow = memo(function ItemRow({
             style={styles.checkboxTouch}
             onPress={() => {
               if (isSwiping.current || isDismissing.current) return;
-              handleCheckToggle();
+              handleCheckTap();
             }}
             activeOpacity={0.8}
             accessibilityRole="checkbox"
-            accessibilityState={{ checked: item.isChecked }}
+            accessibilityState={{ checked: shownChecked }}
             accessibilityLabel={
               item.isChecked
                 ? `${item.name}, checked off`
@@ -360,7 +363,7 @@ const ItemRow = memo(function ItemRow({
             }
           >
             <CheckOffAnimation
-              checked={item.isChecked}
+              checked={shownChecked}
               color={palette.action}
               borderColor={isDark ? theme.border : '#B8AE9E'}
               tickColor={palette.onAction}
@@ -388,27 +391,21 @@ const ItemRow = memo(function ItemRow({
 
             {/* Item info */}
             <View style={styles.itemInfo}>
-              <View style={styles.itemNameContainer}>
-                <Text
-                  style={[
-                    styles.itemName,
-                    item.isChecked && styles.itemNameChecked,
-                    { color: palette.text },
-                  ]}
-                  numberOfLines={2}
-                >
-                  {item.name}
-                </Text>
-                {item.isChecked && (
-                  <Animated.View
-                    style={[
-                      styles.strikethrough,
-                      { width: strikeWidth, backgroundColor: palette.secondaryText },
-                    ]}
-                    pointerEvents="none"
-                  />
-                )}
-              </View>
+              <Text
+                style={[
+                  styles.itemName,
+                  { color: palette.text },
+                  shownChecked && styles.itemNameChecked,
+                ]}
+                numberOfLines={2}
+              >
+                {item.name}
+                {amount ? (
+                  <Text style={[styles.itemAmount, { color: palette.secondaryText }]}>
+                    {'  ·  '}{amount}
+                  </Text>
+                ) : null}
+              </Text>
               {item.notes ? (
                 <Text
                   style={[styles.itemNotes, { color: palette.secondaryText }]}
@@ -432,22 +429,6 @@ const ItemRow = memo(function ItemRow({
                   </Text>
                 </TouchableOpacity>
               ) : null}
-
-              {/* Quantity in real units: stepper, or plain text without one */}
-              {onQuantityChange ? (
-                <View style={styles.quantityRow}>
-                  <QuantityStepper
-                    quantity={item.quantity}
-                    unit={item.unit}
-                    onIncrement={() => onQuantityChange(item.id, 1)}
-                    onDecrement={() => onQuantityChange(item.id, -1)}
-                  />
-                </View>
-              ) : (
-                <Text style={[styles.quantityText, { color: palette.secondaryText }]}>
-                  {item.quantity} {item.unit}
-                </Text>
-              )}
             </View>
 
             {/* Price, sale label, and who added it */}
@@ -504,7 +485,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderRadius: 20,
     marginHorizontal: 16,
-    marginBottom: 10,
+    marginBottom: 8,
   },
   swipeBackdrop: {
     position: 'absolute',
@@ -563,36 +544,20 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
-  itemNameContainer: {
-    position: 'relative',
-    alignSelf: 'flex-start',
-    maxWidth: '100%',
-  },
   itemName: {
     fontSize: 17,
     fontFamily: fonts.semibold,
   },
-  itemNameChecked: {
-    opacity: 0.7,
+  itemAmount: {
+    fontSize: 16,
+    fontFamily: fonts.regular,
   },
-  strikethrough: {
-    position: 'absolute',
-    left: 0,
-    top: '50%',
-    height: 1.5,
-    borderRadius: 1,
+  itemNameChecked: {
+    textDecorationLine: 'line-through',
   },
   itemNotes: {
     fontFamily: fonts.regular,
     fontSize: 14,
-  },
-  quantityRow: {
-    alignSelf: 'flex-start',
-    marginTop: 2,
-  },
-  quantityText: {
-    fontSize: 15,
-    fontFamily: fonts.semibold,
   },
   trailing: {
     alignItems: 'flex-end',

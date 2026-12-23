@@ -2,7 +2,7 @@
  * UndoToast — Slide-up toast with Undo button and auto-dismiss.
  *
  * Props:
- *  - message: display text (e.g. "Milk ✓ checked off")
+ *  - message: display text (e.g. "Milk is in the cart")
  *  - onUndo: called when user taps Undo
  *  - duration: auto-dismiss timeout in ms (default 5000)
  *  - onDismiss: called when toast disappears (auto or manual)
@@ -26,7 +26,7 @@ interface UndoToastProps {
   onUndo?: () => void;
   duration?: number;
   onDismiss: () => void;
-  /** Distance from the screen bottom; defaults to just above the + button. */
+  /** Distance from the screen bottom; defaults to just above the add bar. */
   bottomOffset?: number;
 }
 
@@ -198,7 +198,7 @@ export default function UndoToast({
 const styles = StyleSheet.create({
   container: {
     position: 'absolute',
-    bottom: 156, // sits cleanly above the + FAB (bottom: 90, height: 56)
+    bottom: 156, // clears the tab bar and the add bar
     left: 16,
     right: 16,
     zIndex: 1100,
@@ -207,8 +207,8 @@ const styles = StyleSheet.create({
   toastBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#323232',
-    borderRadius: 12,
+    backgroundColor: '#24302A',
+    borderRadius: 16,
     paddingVertical: 14,
     paddingHorizontal: 16,
     shadowColor: '#000',
@@ -223,19 +223,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   message: {
-    color: '#fff',
-    fontSize: 14,
+    color: '#FFFFFF',
+    fontSize: 15,
     fontFamily: fonts.semibold,
   },
   undoButton: {
-    backgroundColor: '#4CAF50',
-    borderRadius: 8,
-    paddingVertical: 6,
-    paddingHorizontal: 14,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
   },
   undoText: {
-    color: '#fff',
-    fontSize: 13,
+    color: '#86EFAC',
+    fontSize: 15,
     fontFamily: fonts.bold,
   },
 });

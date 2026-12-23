@@ -59,6 +59,9 @@ export interface SyncStateShape {
 // precisely how "the store field changed" became the only testable claim
 // while the indicator went on reading "Synced".
 
+/** Shown when this phone has no family server: nothing to sync, nothing wrong. */
+export const LOCAL_ONLY_LABEL = 'Local only';
+
 /**
  * What the indicator says, as a pure function of store state.
  *
@@ -99,7 +102,7 @@ export function syncIndicatorStatus(s: {
   }
   if (s.syncState === 'error') return { label: s.error || 'Sync error', color: '#f44336' };
   if (s.syncState === 'offline') return { label: 'Offline', color: '#999' };
-  if (s.syncState === 'not_configured') return { label: 'Local only', color: '#999' };
+  if (s.syncState === 'not_configured') return { label: LOCAL_ONLY_LABEL, color: '#999' };
   // An authenticated socket is not proof that another device applied our edits.
   return { label: 'Connected', color: '#10B981' };
 }

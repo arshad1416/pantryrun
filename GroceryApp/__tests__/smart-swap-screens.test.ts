@@ -27,7 +27,7 @@ describe('out of stock (GroceryListScreen)', () => {
     expect(handler).toMatch(/const outOfStock = isPlus && current && allowsFallback\(current\.swapMode\)/);
     expect(handler).toContain("text: 'Out of stock'");
     expect(handler).toContain('...outOfStock,');
-    expect(handler).toMatch(/\[deleteItem, navigation, listId, isPlus, openOutOfStock\]/);
+    expect(handler).toMatch(/\[handleSwipeDelete, navigation, listId, isPlus, openOutOfStock\]/);
   });
 
   it('lists suggestions with Keep, or says no backup was set with OK', () => {

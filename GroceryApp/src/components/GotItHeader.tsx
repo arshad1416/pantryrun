@@ -1,9 +1,10 @@
 /**
- * GotItHeader — Collapsible header for the "Got It" (checked items) section.
+ * GotItHeader — Collapsible header for the checked items ("In the cart").
  */
 
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useActiveTheme } from '../state/useThemeStore';
 import { themeColors } from './groceryTheme';
 import { fonts } from './typography';
@@ -15,78 +16,36 @@ interface GotItHeaderProps {
 }
 
 export default function GotItHeader({ count, isExpanded, onToggle }: GotItHeaderProps) {
-  const activeTheme = useActiveTheme();
-  const isDark = activeTheme === 'dark';
-  const theme = isDark ? themeColors.dark : themeColors.light;
+  const theme = themeColors[useActiveTheme()];
 
   return (
     <TouchableOpacity
-      style={[
-        styles.gotItHeader,
-        {
-          backgroundColor: isDark ? '#0B2518' : '#E8F5E9',
-          borderLeftColor: '#10B981',
-        },
-      ]}
+      style={styles.header}
       onPress={onToggle}
       activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: isExpanded }}
+      accessibilityLabel={`In the cart, ${count} ${count === 1 ? 'item' : 'items'}`}
     >
-      <View style={styles.gotItHeaderLeft}>
-        <Text style={styles.gotItIcon}>✓</Text>
-        <Text style={[styles.gotItTitle, { color: isDark ? '#34D399' : '#2E7D32' }]}>Got It</Text>
-      </View>
-      <View style={styles.gotItHeaderRight}>
-        <Text style={[styles.gotItCount, { color: isDark ? '#a7f3d0' : '#558B2F' }]}>
-          {count} {count === 1 ? 'item' : 'items'}
-        </Text>
-        <Text style={[styles.gotItChevron, { color: isDark ? '#a7f3d0' : '#558B2F' }]}>{isExpanded ? '▼' : '▶'}</Text>
-      </View>
+      <Ionicons name="cart" size={20} color={theme.primary} />
+      <Text style={[styles.title, { color: theme.title }]}>In the cart</Text>
+      <Text style={[styles.count, { color: theme.secondaryText }]}>{count}</Text>
+      <Ionicons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={20} color={theme.secondaryText} />
     </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
-  gotItHeader: {
+  header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    marginTop: 8,
+    gap: 10,
+    minHeight: 48,
+    marginTop: 12,
+    marginBottom: 6,
     marginHorizontal: 12,
-    backgroundColor: '#E8F5E9',
-    borderRadius: 8,
-    borderLeftWidth: 3,
-    borderLeftColor: '#4CAF50',
+    paddingHorizontal: 18,
   },
-  gotItHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  gotItIcon: {
-    fontSize: 16,
-    color: '#4CAF50',
-    fontFamily: fonts.bold,
-  },
-  gotItTitle: {
-    fontSize: 15,
-    color: '#2E7D32',
-    fontFamily: fonts.bold,
-  },
-  gotItHeaderRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  gotItCount: {
-    fontSize: 13,
-    color: '#558B2F',
-    fontFamily: fonts.semibold,
-  },
-  gotItChevron: {
-    fontFamily: fonts.regular,
-    fontSize: 12,
-    color: '#558B2F',
-  },
+  title: { flex: 1, fontSize: 17, fontFamily: fonts.bold },
+  count: { fontSize: 14, fontFamily: fonts.semibold },
 });
