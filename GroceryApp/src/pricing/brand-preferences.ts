@@ -440,16 +440,15 @@ export async function initBrandPreferences(): Promise<BrandPreferenceMap> {
   if (!familyObserverInstalled) {
     familyObserverInstalled = true;
     try {
-      const { getDoc } = await import('../sync/yjs-adapter');
-      const map = getDoc(FAMILY_DOC_ID).getMap(FAMILY_BRAND_MAP_KEY);
+      const { getDoc, watchDocMap } = await import('../sync/yjs-adapter');
       const syncFromDoc = () => {
-        const remote = map.get('v1');
+        const remote = getDoc(FAMILY_DOC_ID).getMap(FAMILY_BRAND_MAP_KEY).get('v1');
         if (!isPlainObject(remote)) return;
         const current = useBrandPreferenceStore.getState().preferences;
         const merged = mergeBrandPreferences(current, remote as BrandPreferenceMap);
         useBrandPreferenceStore.setState({ preferences: merged, loaded: true });
       };
-      map.observe(syncFromDoc);
+      watchDocMap(FAMILY_DOC_ID, FAMILY_BRAND_MAP_KEY, syncFromDoc);
       syncFromDoc();
     } catch {
       // ignore

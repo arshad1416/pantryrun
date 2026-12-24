@@ -24,6 +24,10 @@ import type { GroceryItem, GroceryList, FamilyMember } from '../types';
  */
 const docs = new Map<string, Y.Doc>();
 
+type MapObserver = (event: Y.YMapEvent<unknown>, transaction: Y.Transaction) => void;
+/** Observers that outlive a document: re-attached whenever it is created again. */
+const mapWatchers = new Map<string, Set<{ mapName: string; observer: MapObserver }>>();
+
 // ─── Shared Type Accessors ───────────────────────────────────────────────────
 
 /**
@@ -35,8 +39,29 @@ export function getDoc(listId: string): Y.Doc {
   if (!doc) {
     doc = new Y.Doc();
     docs.set(listId, doc);
+    for (const { mapName, observer } of mapWatchers.get(listId) ?? []) {
+      doc.getMap(mapName).observe(observer);
+    }
   }
   return doc;
+}
+
+/**
+ * Observe a map in a document for as long as the app runs. Sync restarts
+ * (making an invite, joining, signing in again) destroy and rebuild every
+ * document, so a plain `map.observe` silently stops hearing changes. The
+ * observer must read through `getDoc`, never a map it captured earlier.
+ */
+export function watchDocMap(listId: string, mapName: string, observer: MapObserver): () => void {
+  const doc = getDoc(listId);
+  const watcher = { mapName, observer };
+  const watchers = mapWatchers.get(listId) ?? new Set();
+  mapWatchers.set(listId, watchers.add(watcher));
+  doc.getMap(mapName).observe(observer);
+  return () => {
+    watchers.delete(watcher);
+    docs.get(listId)?.getMap(mapName).unobserve(observer);
+  };
 }
 
 /**

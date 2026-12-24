@@ -184,7 +184,7 @@ export default function FamilyScreen({ navigation }: Props) {
                 ? 'This phone'
                 : m.role === 'member'
                   ? 'The others appear once their phones are online'
-                  : 'Just you so far'
+                  : 'Just you so far. People you add show up here once they open PantryRun.'
               : m.nameIsSet === false
                 ? 'Name not set yet'
                 : isOwner
@@ -286,7 +286,7 @@ export default function FamilyScreen({ navigation }: Props) {
         <Text style={[...cardTitle, { marginBottom: 0 }]}>Add someone</Text>
       </View>
 
-      {invite.hasInvite && invite.showFamilyQr ? (
+      {invite.showFamilyQr ? (
         <View style={styles.qrBlock}>
           <View style={styles.row}>
             <Text style={[styles.body, styles.flex, { color: theme.secondaryText, marginBottom: 0 }]}>
@@ -310,10 +310,7 @@ export default function FamilyScreen({ navigation }: Props) {
         <View style={styles.addRow}>
           <TouchableOpacity
             style={[styles.addBtn, { backgroundColor: theme.primary }]}
-            onPress={async () => {
-              if (!invite.hasInvite && !(await invite.generateInvite({ quiet: true }))) return;
-              invite.revealFamilyQr();
-            }}
+            onPress={() => void invite.revealFamilyQr()}
             accessibilityRole="button"
             accessibilityLabel="Show family QR code"
           >
@@ -322,14 +319,7 @@ export default function FamilyScreen({ navigation }: Props) {
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.addBtn, { backgroundColor: theme.btnBg }]}
-            onPress={async () => {
-              if (invite.hasInvite) {
-                await invite.shareInviteLink();
-                return;
-              }
-              const token = await invite.generateInvite({ quiet: true });
-              if (token) await invite.shareInviteLink(token);
-            }}
+            onPress={() => void invite.shareInviteLink()}
             accessibilityRole="button"
             accessibilityLabel="Send invite link"
           >
@@ -356,15 +346,6 @@ export default function FamilyScreen({ navigation }: Props) {
           <Text style={[styles.linkText, { color: theme.link }]}>Join a family</Text>
         </TouchableOpacity>
         <InfoButton helpKey="joinFamily" />
-        {invite.hasInvite ? (
-          <TouchableOpacity
-            style={[styles.linkBtn, { marginLeft: 'auto' }]}
-            onPress={() => void invite.generateInvite()}
-            accessibilityRole="button"
-          >
-            <Text style={[styles.linkText, { color: theme.link }]}>Make a new invite</Text>
-          </TouchableOpacity>
-        ) : null}
       </View>
     </View>
   );
