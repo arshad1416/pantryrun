@@ -79,7 +79,8 @@ export interface GroceryState {
     opts?: { silent?: boolean },
   ) => Promise<GroceryItem>;
   updateItem: (id: string, changes: Partial<GroceryItem>) => Promise<void>;
-  toggleChecked: (id: string) => Promise<void>;
+  /** Flip an item's tick, or pass `checked` to do nothing if it is already so. */
+  toggleChecked: (id: string, checked?: boolean) => Promise<void>;
   deleteItem: (id: string) => Promise<void>;
   /** Takes bought items off the list together. Quiet: one tap shouldn't buzz the family once per item. */
   clearItems: (listId: string, ids: string[]) => void;
@@ -204,9 +205,9 @@ export const useGroceryStore = create<GroceryState>((set, get) => ({
     }));
   },
 
-  toggleChecked: async (id) => {
+  toggleChecked: async (id, checked) => {
     const item = get().items[id];
-    if (!item) return;
+    if (!item || item.isChecked === checked) return;
     const wasChecked = item.isChecked;
     await get().updateItem(id, { isChecked: !wasChecked });
 

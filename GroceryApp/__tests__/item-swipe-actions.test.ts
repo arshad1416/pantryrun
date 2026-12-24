@@ -203,6 +203,25 @@ describe('useGroceryStore swipe toggle, delete, and undo restore round-trip', ()
     expect(restoredYjsItem?.deletedAt).toBeNull();
   });
 
+  it('a late check leaves an item alone that someone else already checked', async () => {
+    const { useGroceryStore } = await import('../src/state/useGroceryStore');
+    const store = useGroceryStore.getState();
+    const listId = 'list-late-check';
+    const milk = await store.addItem({
+      listId, name: 'Milk', quantity: 1, unit: 'pcs', category: 'dairy', isChecked: false, sortOrder: 0, addedBy: 'me',
+    } as never);
+    const checked = () => extractItems(listId).find((i) => i.id === milk.id)?.isChecked;
+
+    await store.toggleChecked(milk.id); // the other person's check
+    mockSendFamilyNotification.mockClear();
+    await store.toggleChecked(milk.id, true); // this phone's, after the tick hold
+    expect(checked()).toBe(true);
+    expect(mockSendFamilyNotification).not.toHaveBeenCalled();
+
+    await store.toggleChecked(milk.id, false);
+    expect(checked()).toBe(false);
+  });
+
   it('clears bought items together, on this list only, and each can come back', async () => {
     const { useGroceryStore } = await import('../src/state/useGroceryStore');
     const store = useGroceryStore.getState();
@@ -290,6 +309,11 @@ describe('ItemRow, UndoToast, and GroceryListScreen swipe/undo wiring', () => {
     expect(itemRowSrc).toContain('itemRowInner');
     expect(itemRowSrc).toContain("item.isChecked ? 'Uncheck' : 'Check'");
     expect(itemRowSrc).toContain('>Delete<');
+  });
+
+  it('ItemRow and the screen pass on what the person meant, not a flip', () => {
+    expect(itemRowSrc).toContain('onToggleRef.current(itemRef.current.id, true)');
+    expect(screenSrc).toContain('toggleChecked(id, checked)');
   });
 
   it('UndoToast avoids stealing Undo taps, nests no TouchableOpacity, guards settle/mount, and sits above the FAB', () => {

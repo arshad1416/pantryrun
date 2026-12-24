@@ -42,7 +42,8 @@ import { quantityLabel } from '../utils/quantityLabel';
 
 export interface ItemRowProps {
   item: GroceryItem;
-  onToggle: (id: string) => void;
+  /** `checked` is what the person meant; without it the tick just flips. */
+  onToggle: (id: string, checked?: boolean) => void;
   onPress: (item: GroceryItem) => void;
   onLongPress?: (id: string, name: string) => void;
   onDelete?: (id: string, name: string) => void;
@@ -148,10 +149,12 @@ const ItemRow = memo(function ItemRow({
   );
   const closeRowRef = useRef(closeRow);
   closeRowRef.current = closeRow;
-  const applyToggle = useCallback(() => {
+  const applyCheck = useCallback(() => {
     if (tickTimer.current) clearTimeout(tickTimer.current);
     tickTimer.current = null;
-    onToggleRef.current(itemRef.current.id);
+    // Always a check: someone else may have checked it during the hold, and
+    // flipping it then would put it back on everyone's list.
+    onToggleRef.current(itemRef.current.id, true);
   }, []);
   const handleCheckTap = useCallback(() => {
     if (tickTimer.current) {
@@ -162,22 +165,22 @@ const ItemRow = memo(function ItemRow({
       return;
     }
     if (itemRef.current.isChecked) {
-      applyToggle();
+      onToggleRef.current(itemRef.current.id, false);
       return;
     }
     setTicking(true);
     tickTimer.current = setTimeout(() => {
       tickTimer.current = null;
-      closeRow(applyToggle);
+      closeRow(applyCheck);
     }, TICK_HOLD_MS);
-  }, [applyToggle, closeRow]);
+  }, [applyCheck, closeRow]);
   useEffect(
     () => () => {
-      if (tickTimer.current) applyToggle();
+      if (tickTimer.current) applyCheck();
       if (reopenTimer.current) clearTimeout(reopenTimer.current);
       finishClose();
     },
-    [applyToggle, finishClose],
+    [applyCheck, finishClose],
   );
   const shownChecked = item.isChecked || ticking;
 

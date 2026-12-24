@@ -23,6 +23,7 @@ import DiagnosticsNotice from './src/components/DiagnosticsNotice';
 import FeedbackButton from './src/feedback/FeedbackButton';
 import TouchObserver from './src/diagnostics/TouchObserver';
 import { Alert } from './src/components/dialog/dialogStore';
+import { useFamilyStore } from './src/state/useFamilyStore';
 import { useActiveTheme } from './src/state/useThemeStore';
 import { handleNavigationStateChange } from './src/diagnostics/navigation';
 
@@ -379,17 +380,15 @@ function App() {
   }, [ready]);
 
   // Notifications only ever say what family did, so ask once there is a
-  // family to hear from, not on first launch. Joining asks too (PairingScreen).
+  // family to hear from, not on first launch. That can happen while the app is
+  // open, when someone accepts an invite. Joining asks too (PairingScreen).
+  const hasFamily = useFamilyStore((s) => Object.keys(s.members).length > 1);
   useEffect(() => {
-    if (!ready || showSplash) return;
-    import('./src/sync/yjs-adapter')
-      .then(async ({ extractFamilyMembers }) => {
-        if (extractFamilyMembers().length < 2) return;
-        const { requestNotificationPermissions } = await import('./src/notifications/NotificationManager');
-        await requestNotificationPermissions();
-      })
+    if (!ready || showSplash || !hasFamily) return;
+    import('./src/notifications/NotificationManager')
+      .then(({ requestNotificationPermissions }) => requestNotificationPermissions())
       .catch(() => {});
-  }, [ready, showSplash]);
+  }, [ready, showSplash, hasFamily]);
 
   if (error) {
     return (
