@@ -750,9 +750,10 @@ export default function GroceryListScreen({ route, navigation }: Props) {
 
   const [togglingItems, setTogglingItems] = useState<Set<string>>(new Set());
   const toggleInner = useCallback(
-    (id: string) => {
-      const item = items[id];
-      if (!item) return;
+    (id: string, checked?: boolean) => {
+      // Read now: a row can apply its check after the list has moved on.
+      const item = useGroceryStore.getState().items[id];
+      if (!item || item.isChecked === checked) return;
 
       if (togglingItems.has(id)) return;
       setTogglingItems((prev) => new Set(prev).add(id));
@@ -766,7 +767,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
         }
       }
 
-      toggleChecked(id)
+      toggleChecked(id, checked)
         .catch((err: Error) => {
           reportPressError('list.checkItem', err);
           Alert.alert('Something went wrong', friendlyError(err));
@@ -792,7 +793,7 @@ export default function GroceryListScreen({ route, navigation }: Props) {
         },
       });
     },
-    [items, toggleChecked, togglingItems, getItemPrice],
+    [toggleChecked, togglingItems, getItemPrice],
   );
   const handleToggle = useTrackedPress('list.checkItem', toggleInner);
 
