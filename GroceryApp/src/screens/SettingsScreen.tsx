@@ -13,6 +13,7 @@ import {
   StyleSheet,
   ActivityIndicator,
   Linking,
+  Platform,
 } from 'react-native';
 import { Alert } from '../components/dialog/dialogStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -43,6 +44,7 @@ import { priceRegistry } from '../pricing/registry';
 import { crowdsourcedAdapter } from '../pricing/crowdsourced';
 import ContributeConsentModal from '../components/ContributeConsentModal';
 import { friendlyError } from '../utils/friendlyError';
+import { PLAY_STORE_URL } from '../setup/invite-url';
 import { useThemeStore, useActiveTheme } from '../state/useThemeStore';
 import { useEntitlementStore } from '../config/entitlements';
 import { PLUS_FREE_EARLY_ACCESS } from '../config/earlyAccess';
@@ -995,6 +997,15 @@ export default function SettingsScreen({ navigation }: Props) {
           label="Check for updates"
           kind="secondary"
           onPress={async () => {
+            // New versions reach Android phones through Google Play.
+            if (Platform.OS === 'android') {
+              try {
+                await Linking.openURL(PLAY_STORE_URL);
+              } catch {
+                Alert.alert('Could not open Google Play', 'Open the Play Store and search for PantryRun.');
+              }
+              return;
+            }
             const { checkAndPromptForUpdate } = await import('../updates/otaUpdates');
             await checkAndPromptForUpdate({ silent: false });
           }}
