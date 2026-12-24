@@ -96,7 +96,7 @@ it('asks for reconciliation after adoption so edits made during backup are not m
 it('a bootstrap canceled during credential lookup cannot reconnect after reset', async () => {
   const {syncManager}=await import('../src/sync/sync-manager');await syncManager.disconnect();
   const crypto=await import('../src/crypto'),enroll=await import('../src/identity/enroll');const gate=deferred(),entered=deferred();
-  jest.spyOn(crypto,'getMasterKey').mockResolvedValue(key);jest.spyOn(enroll,'getRelayToken').mockImplementation(async()=>{entered.release();await gate.promise;return 'old-token';});
+  jest.spyOn(crypto,'getMasterKey').mockResolvedValue(key);jest.spyOn(enroll,'getSyncToken').mockImplementation(async()=>{entered.release();await gate.promise;return 'old-token';});
   const {bootstrapSync}=await import('../src/sync/bootstrap');const booting=bootstrapSync();await entered.promise;await syncManager.disconnect();gate.release();
   expect(await booting).toBe('cancelled');await settle();expect(frames).toEqual([]);expect(syncManager.getClient()).toBeNull();
 });

@@ -11,6 +11,8 @@ jest.mock('../src/crypto', () => ({
   getMasterKey: jest.fn(async () => new Uint8Array(32)),
   encryptMasterKeyWithAssistantPublicKey: jest.fn(async () => 'sealed-b64'),
 }));
+const mockConnect = jest.fn(async () => 'connected');
+jest.mock('../src/identity/serverConnection', () => ({ connectToServer: () => mockConnect() }));
 
 import {
   linkVoiceAssistantWithCode,
@@ -88,5 +90,18 @@ describe('linkVoiceAssistantWithCode', () => {
       'https://relay.example/api/assistant/public-key?code=K7M9P2X4',
       'https://relay.example/api/oauth/pair',
     ]);
+    expect(mockConnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('hands over no key when the lists cannot sync, because nothing said would arrive', async () => {
+    mockConnect.mockResolvedValueOnce('offline');
+    const realFetch = global.fetch;
+    global.fetch = jest.fn() as any;
+    try {
+      await expect(linkVoiceAssistantWithCode('k7m9p2x4', 'https://relay.example')).resolves.toMatchObject({ ok: false });
+      expect(global.fetch).not.toHaveBeenCalled();
+    } finally {
+      global.fetch = realFetch;
+    }
   });
 });

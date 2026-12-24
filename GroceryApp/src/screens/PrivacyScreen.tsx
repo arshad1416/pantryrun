@@ -146,7 +146,7 @@ export default function PrivacyScreen({ navigation }: Props) {
 
         <PageCard title="What leaves your phone">
           <Fact icon="sync-outline" title="Your lists, locked">
-            {'They sync through PantryRun\'s server, or your own if you run one. Each change is deleted after 30 days. The latest locked copy stays so a new phone can get your lists back.'}
+            {'Only if you back up or share. They sync through PantryRun\'s server, or your own if you run one. Each change is deleted after 30 days. The latest locked copy stays so a new phone can get your lists back.'}
           </Fact>
           <Fact icon="newspaper-outline" title="Flyer photos you scan">
             {'The server has to see the photo to read its prices, so it isn\'t locked like your lists. Location details are removed first, and the photo is thrown away afterwards.'}
@@ -172,7 +172,8 @@ export default function PrivacyScreen({ navigation }: Props) {
             entries. Copies on your family's phones and the server are not erased.
           </PageText>
           <PageText tone="quiet">
-            To remove the locked copy on PantryRun's server too, write to privacy@pantryrun.app.
+            To remove the locked copy on the server too, first use Settings → Delete the server's copy. If you no longer
+            have the app, write to privacy@pantryrun.app.
           </PageText>
         </PageCard>
 

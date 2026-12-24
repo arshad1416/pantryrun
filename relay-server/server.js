@@ -544,6 +544,76 @@ function normalizeClientPublicKey(pem) {
   }
 }
 
+/**
+ * POST /family/delete-copy { evenIfShared } — an enrolled phone deletes the
+ * stored copy of its family's lists. Phones that still sync would store a new
+ * one, so while another phone still syncs this answers 409 until the caller
+ * says evenIfShared. The caller's own sockets are closed; its enrollment stays,
+ * because store prices need it, marked stoppedSync until it connects again.
+ */
+function handleDeleteCopy(req, res) {
+  const reply = (status, body) => {
+    res.writeHead(status, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(body));
+  };
+  // Only the app calls this, never a web page.
+  res.removeHeader('Access-Control-Allow-Origin');
+
+  const authHeader = req.headers['authorization'] || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice('Bearer '.length).trim() : '';
+  const enrollment = enrolledDevices.get(token);
+  if (!enrollment || Date.now() > enrollment.expiresAt) return reply(403, { error: 'Invalid relay token' });
+  if (!checkRateLimit(token)) return reply(429, { error: 'Too many requests' });
+
+  collectBody(req, 1024).then((raw) => {
+    if (raw === null) return reply(413, { error: 'Request body too large' });
+    let evenIfShared;
+    try {
+      evenIfShared = JSON.parse(raw)?.evenIfShared === true;
+    } catch {
+      return reply(400, { error: 'Invalid JSON' });
+    }
+
+    const { familyId, deviceId } = enrollment;
+    const family = [...(familyDeviceTokens.get(familyId) ?? [])].map((t) => enrolledDevices.get(t)).filter(Boolean);
+    const shared = family.some(
+      (device) => device.deviceId !== deviceId && !device.stoppedSync && Date.now() <= device.expiresAt,
+    );
+    if (shared && !evenIfShared) return reply(409, { error: 'Another phone still syncs with this family' });
+
+    // Closed first, so nothing this phone already sent is stored after the delete.
+    for (const [ws, info] of clientInfo) {
+      if (info.familyId === familyId && info.deviceId === deviceId) {
+        removeClient(ws);
+        ws.close(1000, 'Copy deleted');
+      }
+    }
+    let lists;
+    try {
+      lists = require('./encrypted-store').deleteFamily(familyId);
+    } catch (err) {
+      console.error(`[delete-copy] ${err.message}`);
+      return reply(503, { error: 'Stored lists could not be deleted' });
+    }
+    for (const device of family) {
+      if (device.deviceId === deviceId) device.stoppedSync = true;
+    }
+    if (!shared) {
+      // Assistant links hold a sealed copy of the family key and would store new items.
+      for (const [accessToken, data] of oauthTokens) {
+        if (data.familyId === familyId) oauthTokens.delete(accessToken);
+      }
+      // So would a link that is approved but not collected yet.
+      for (const [code, session] of oauthSessions) {
+        if (session.familyId === familyId) oauthSessions.delete(code);
+      }
+    }
+    persistState();
+    console.log(`[delete-copy] Deleted ${lists} stored lists`);
+    return reply(200, { deleted: true });
+  });
+}
+
 /** Resolve `Authorization: Bearer <token>` to live token data, or null. */
 function bearerTokenData(req) {
   const authHeader = req.headers['authorization'];
@@ -1363,6 +1433,12 @@ const server = createServer((req, res) => {
     return;
   }
 
+  // Delete the family's stored (encrypted) lists, on request from its phone.
+  if (req.url === '/family/delete-copy' && req.method === 'POST') {
+    handleDeleteCopy(req, res);
+    return;
+  }
+
   // Stats page — authenticated, aggregate counters only.
   // Previously this endpoint was unauthenticated and returned every active
   // familyId plus a 12-char prefix of each connected device id (a stable
@@ -2127,6 +2203,13 @@ const server = createServer((req, res) => {
           return;
         }
 
+        // Unlinked while the body was still arriving, so nothing more is stored.
+        if (oauthTokens.get(accessToken) !== tokenData) {
+          res.writeHead(401, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Invalid or expired access token' }));
+          return;
+        }
+
         const { addUpdate } = require('./encrypted-store');
         const stored = addUpdate(familyId, listId, payload);
 
@@ -2279,6 +2362,8 @@ function handleMessage(sender, message) {
 
       // Sliding-window TTL: refresh expiry on successful auth
       enrollment.expiresAt = Date.now() + TOKEN_TTL_MS;
+      // Only a phone that syncs its lists opens a socket.
+      delete enrollment.stoppedSync;
       persistState();
 
       sender._relayToken = relayToken;

@@ -202,14 +202,18 @@ export async function rejoinRecoveredFamily(input: {
   familyId: string | null;
   server: string | null;
 }): Promise<RejoinOutcome> {
-  const { getRelayToken, setPendingRejoin } = await import('./enroll');
+  const { clearRelayCredentials, getSyncToken, setPendingRejoin } = await import('./enroll');
   // Already enrolled (e.g. typed words right after joining by invite): the
   // device is in the family it chose; adopting another would undo that.
-  if (await getRelayToken()) return 'already-connected';
+  if (await getSyncToken()) return 'already-connected';
   if (!input.familyId) return 'family-unknown';
 
+  const { getFamilyId } = await import('./family');
+  const previousFamilyId = await getFamilyId();
   const { adoptRecoveredFamily } = await import('./recovery');
   if (!(await adoptRecoveredFamily(input.phrase, input.familyId))) return 'family-unknown';
+  // A sign-in for prices belongs to the family this phone had until now.
+  if (previousFamilyId !== input.familyId) await clearRelayCredentials();
 
   if (!input.server || !isValidServerUrl(input.server)) return 'not-synced';
 
@@ -243,12 +247,12 @@ export async function retryPendingRejoin(): Promise<boolean> {
   if (retriedThisProcess) return false;
   retriedThisProcess = true;
   try {
-    const { getPendingRejoin, clearPendingRejoin, getRelayToken } = await import('./enroll');
+    const { getPendingRejoin, clearPendingRejoin, getSyncToken } = await import('./enroll');
     const pending = await getPendingRejoin();
     if (!pending) return false;
     const { getFamilyId } = await import('./family');
     if (
-      (await getRelayToken()) ||
+      (await getSyncToken()) ||
       pending.familyId !== (await getFamilyId()) ||
       !isValidServerUrl(pending.server)
     ) {
@@ -275,7 +279,7 @@ export async function ensureRecoveryAuthRegistered(): Promise<'registered' | 'al
   registrationTriedThisProcess = true;
   try {
     const {
-      getRelayToken,
+      getSyncToken,
       getRelayUrl,
       getRecoveryAuthRecord,
       setRecoveryAuthRecord,
@@ -286,7 +290,7 @@ export async function ensureRecoveryAuthRegistered(): Promise<'registered' | 'al
     const { getDeviceKeypair, getDeviceId } = await import('./device');
 
     const [token, storedUrl, familyId, masterKey] = await Promise.all([
-      getRelayToken(),
+      getSyncToken(),
       getRelayUrl(),
       getFamilyId(),
       getMasterKey(),

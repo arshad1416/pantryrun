@@ -11,6 +11,7 @@
 import { findCatalogItem } from '../data/groceryCatalog';
 import { setItemBrand } from '../pricing/item-brand';
 import { findCandidateRows, parseScrapedAt, shelfPackage, type ShelfPriceRow } from '../pricing/live-prices';
+import { usualAmount } from './freshWeight';
 import { inferCategory } from './inferCategory';
 
 /** Units a pack size is measured in; only these get size chips. */
@@ -56,8 +57,9 @@ export function initialDraft(
 ): AddItemDraft {
   const trimmed = name.trim();
   const entry = findCatalogItem(trimmed);
-  const unit = (given?.unit ?? '').trim() || entry?.unit || 'pcs';
-  const qty = given?.quantity && given.quantity > 0 ? given.quantity : entry?.quantity ?? 1;
+  const usual = entry ? usualAmount(entry) : { quantity: 1, unit: 'pcs' };
+  const unit = (given?.unit ?? '').trim() || usual.unit;
+  const qty = given?.quantity && given.quantity > 0 ? given.quantity : usual.quantity;
   const category = given?.category ?? entry?.category ?? inferCategory(trimmed);
   const brand = given?.brand?.trim() ? given.brand.trim() : null;
   if (isMeasureUnit(unit)) {
@@ -73,7 +75,9 @@ export function initialDraft(
 export function sizeOptions(draft: Pick<AddItemDraft, 'name' | 'size' | 'unit'>): number[] {
   if (draft.size === null || !isMeasureUnit(draft.unit)) return [];
   const entry = findCatalogItem(draft.name);
-  const base = entry && sameUnit(entry.unit, draft.unit) ? entry.quantity : draft.size;
+  const unit = draft.unit.trim().toLowerCase();
+  const weighed = unit === 'lb' || unit === 'kg' ? entry?.byWeight?.[unit] : undefined;
+  const base = weighed ?? (entry && sameUnit(entry.unit, draft.unit) ? entry.quantity : draft.size);
   const round = (n: number) => Math.round(n * 100) / 100;
   const out = [round(base / 2), round(base), round(base * 2)];
   if (!out.some((s) => s === round(draft.size!))) out.push(round(draft.size));

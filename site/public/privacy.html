@@ -32,11 +32,11 @@
     <p><strong>The short version.</strong></p>
     <ul style="margin-bottom:0">
       <li>There is no account. We never ask for your name, email or phone number.</li>
-      <li>Your lists live on your device. When you share with family, they are encrypted on your device first. By default they sync through a relay server that we (PantryRun) operate; it passes along sealed data it cannot read. You can switch to a relay you run yourself at any time.</li>
-      <li>The relay does see routing details (which family, list and device a message belongs to, when, and how big it is) and keeps the sealed updates for 30 days, plus the latest sealed copy of each list.</li>
+      <li>Your lists live on your device. They leave it only if you back them up, share them with family or link a voice assistant, and they are encrypted on your device first. By default they sync through a relay server that we (PantryRun) operate; it passes along sealed data it cannot read. You can switch to a relay you run yourself at any time.</li>
+      <li>The relay does see routing details (which family, list and device a message belongs to, when, and how big it is) and keeps the sealed updates for 30 days, plus the latest sealed copy of each list until you delete it in Settings.</li>
       <li>A store-flyer photo you choose to upload is <strong>not</strong> end-to-end encrypted. It is read by an automated price-extraction step and then discarded.</li>
       <li>The app cannot access your location or contacts and never records audio.</li>
-      <li>There are no ads, no analytics, no trackers, and no advertising identifiers.</li>
+      <li>There are no ads, no advertising identifiers and no third-party trackers. Crash reports and app-use diagnostics go to us only if you switch them on.</li>
     </ul>
   </div>
 
@@ -51,7 +51,7 @@
       <li><a href="#barcode">Barcode scanning</a></li>
       <li><a href="#prices">Price features and flyer photos</a></li>
       <li><a href="#purchases">Purchases (PantryRun Plus)</a></li>
-      <li><a href="#crash">Crash reporting</a></li>
+      <li><a href="#crash">Crash reports, diagnostics and feedback</a></li>
       <li><a href="#deleting">Deleting your data</a></li>
       <li><a href="#rights">Your rights</a></li>
       <li><a href="#children">Children</a></li>
@@ -75,7 +75,7 @@
     encrypted field by field before it is written:
   </p>
   <ul>
-    <li><strong>Encrypted:</strong> item names, item notes, list names, list descriptions, store preferences, and family member display names.</li>
+    <li><strong>Encrypted:</strong> item names, item notes, list names, list descriptions, store preferences, and the name you choose for your family to see.</li>
     <li><strong>Not encrypted:</strong> quantities, units, categories, checked/unchecked state, sort order, identifiers and timestamps. These are left readable so the app can sort, group and search without decrypting everything.</li>
   </ul>
   <p>
@@ -88,7 +88,11 @@
   <p>
     Encryption keys and your recovery phrase are held in your operating system's
     secure credential storage (Keychain on iOS, Keystore-backed encrypted storage on
-    Android) rather than in ordinary app files. They are never transmitted anywhere.
+    Android) rather than in ordinary app files. We never receive them, with one
+    exception you choose: linking a voice assistant (see <a href="#sync">section 5</a>).
+    So that a new phone can open your lists, a locked copy of the key can also be kept
+    in <strong>your own Google or Apple account</strong>. You can turn that off in
+    Settings&nbsp;→&nbsp;Advanced.
     On iOS, Keychain entries can <strong>survive uninstalling the app</strong>; see
     <a href="#deleting">Deleting your data</a>.
   </p>
@@ -118,13 +122,13 @@
     <tbody>
       <tr>
         <td>Encrypted list updates</td>
-        <td>You edit a list while paired with family</td>
+        <td>You edit a list after turning on backup, sharing with family or linking a voice assistant</td>
         <td>Your family's relay (by default, the PantryRun relay)</td>
         <td>No: sealed ciphertext</td>
       </tr>
       <tr>
         <td>Routing metadata: family ID, device ID, list ID, timestamps, message sizes, and a random device public key at enrollment</td>
-        <td>Alongside every sync message</td>
+        <td>Alongside every sync message. Turning on store prices also sends the family ID, device ID and public key once, to sign this phone in</td>
         <td>The relay</td>
         <td>Yes</td>
       </tr>
@@ -148,9 +152,27 @@
       </tr>
       <tr>
         <td>An anonymised price observation</td>
-        <td>Only if you switch on "Contribute my scans"</td>
+        <td>Only if you switch on "Share prices I scan"</td>
         <td>The shared price pool on the relay</td>
         <td>Yes, but not linked to you (see §7)</td>
+      </tr>
+      <tr>
+        <td>Your family's key, sealed</td>
+        <td>Only if you link Alexa or Home Assistant</td>
+        <td>Alexa: PantryRun's voice service. Home Assistant: your own Home Assistant. Both by way of the relay</td>
+        <td>The relay cannot open it. The voice service can (see §5)</td>
+      </tr>
+      <tr>
+        <td>Crash reports and app-use diagnostics</td>
+        <td>Only if you switch on "Share feedback &amp; diagnostics"</td>
+        <td>The relay, then our private report tracker on GitHub (see §9)</td>
+        <td>Yes. Never item names or list contents</td>
+      </tr>
+      <tr>
+        <td>Feedback you write, with a screenshot if you include one</td>
+        <td>Only when you send it</td>
+        <td>The relay, then our private report tracker on GitHub (see §9)</td>
+        <td>Yes, including anything visible in the screenshot</td>
       </tr>
       <tr>
         <td>A purchase of PantryRun Plus</td>
@@ -179,8 +201,8 @@
   <ul>
     <li><strong>No location.</strong> No GPS, no coarse location, no location permission of any kind. The only geographic hint the app can send is the 3-character prefix of a postal code.</li>
     <li><strong>No contacts, no calendar, no files.</strong></li>
-    <li><strong>No name, email address, phone number or postal address.</strong> There is nowhere in the app to enter one.</li>
-    <li><strong>No advertising identifier, no ad networks, no analytics or attribution SDKs, no trackers.</strong></li>
+    <li><strong>No email address, phone number or postal address.</strong> There is nowhere in the app to enter one. If you choose a name for your family to see, it travels encrypted like your lists and we cannot read it.</li>
+    <li><strong>No advertising identifier, no ad networks, no third-party analytics or attribution SDKs, no trackers.</strong></li>
     <li><strong>No push tokens.</strong> Notifications are generated locally on your device; the app does not register with Apple or Google push services.</li>
     <li><strong>No audio.</strong> The app never records sound. iOS shows a microphone permission description only because the camera component can record video with sound; PantryRun does not use that.</li>
     <li><strong>No photo library scanning.</strong> The camera is used only when you open it, and a photo you pick is used only for the flyer feature.</li>
@@ -189,11 +211,11 @@
 
   <h2 id="sync">5. Family sync and the relay server</h2>
   <p>
-    Sharing a list between phones needs a small server, a "relay", to pass messages.
+    Backing up a list or sharing it between phones needs a small server, a "relay", to pass messages.
     <strong>By default the app uses a relay operated by PantryRun</strong>
     (<code>relay.pantryrun.app</code>), free of charge. You can instead run the
     open-source relay yourself and point the app at it in
-    Settings&nbsp;→&nbsp;Sync Server&nbsp;→&nbsp;Self-Hosted. Either way, list content
+    Settings&nbsp;→&nbsp;Advanced&nbsp;→&nbsp;Server. Either way, list content
     travels sealed: the relay handles ciphertext and cannot read your item names,
     notes or quantities.
   </p>
@@ -206,15 +228,24 @@
   <p>What the relay stores, and for how long:</p>
   <ul>
     <li><strong>Encrypted updates</strong>, so a device that was offline can catch up. They are deleted automatically 30 days after they arrive.</li>
-    <li><strong>The latest encrypted copy of each list</strong>, so a new or restored phone can get your lists back. It is replaced as the list changes and kept until you ask us to delete it.</li>
+    <li><strong>The latest encrypted copy of each list</strong>, so a new or restored phone can get your lists back. It is replaced as the list changes and kept until you delete it with Settings&nbsp;→&nbsp;<strong>Delete the server's copy</strong>, or ask us to.</li>
     <li><strong>Device enrollment records</strong> (device ID, family ID, public key, an access token), which expire 30 days after the device last connected.</li>
+    <li><strong>Voice assistant links</strong>, if you make one: your family ID and your family's key, sealed so the relay cannot open it. They end after a year, or when you delete the server's copy of a list only this phone uses.</li>
     <li><strong>Spent one-time markers</strong> for used invites and anonymous price tokens, so they cannot be replayed. These contain no list content.</li>
   </ul>
   <p>
-    <strong>Unpairing a device does not erase relayed data:</strong> it removes that
+    <strong>Leaving a family does not erase relayed data:</strong> it removes that
     device's credentials locally and stops future syncing, but updates already relayed
     remain for the rest of their 30 days, and the latest copy of each list remains until
-    you ask us to delete it. If you re-pair, it will sync back to you.
+    you delete it. If you join again, it will sync back to you.
+  </p>
+  <p>
+    <strong>Voice assistants.</strong> Linking is optional. If you link Alexa,
+    PantryRun's voice service, which runs on Amazon Web Services in the United States,
+    receives your family's key so it can add what you say and read a list back to you.
+    It is used only for that, but it does mean this service is able to read your lists.
+    Amazon handles what you say to Alexa under its own privacy policy. If you link Home
+    Assistant, the key goes to your own Home Assistant, not to us.
   </p>
   <p>
     The PantryRun relay is reached through <strong>Cloudflare</strong>, which provides
@@ -227,7 +258,7 @@
   <h2 id="barcode">6. Barcode scanning</h2>
   <p>
     Barcode lookups are off until you allow them, either at the scanner's first-use
-    prompt or in Settings&nbsp;→&nbsp;Features. While they are off, no barcode leaves
+    prompt or in Settings&nbsp;→&nbsp;Privacy &amp; your data. While they are off, no barcode leaves
     your device.
   </p>
   <p>
@@ -267,14 +298,15 @@
   </ul>
   <p>
     If you self-host the relay, you choose. Flyer upload only happens when you start a
-    flyer scan, and can be turned off in Settings.
+    flyer scan, and the camera button can be turned off in Settings.
   </p>
 
   <h3>Weekly deals and shelf prices</h3>
   <p>
     To show this week's deals and recent shelf prices, the app asks the relay for the
     prices in your region, identified only by the first three characters of your
-    postal code (for example <code>M5V</code>). The relay reads them from its operator's
+    postal code (for example <code>M5V</code>). This works without backing up your
+    lists. (In build 1045 and earlier, turning on store prices also turns on backup.) The relay reads them from its operator's
     price database (hosted with Turso) using that region code alone. Your list, item
     names and full postal code are never sent; the request is authenticated with your
     device's relay token, so the relay knows which enrolled device asked for which
@@ -294,21 +326,31 @@
 
   <h2 id="purchases">8. Purchases (PantryRun Plus)</h2>
   <p>
-    PantryRun Plus is an optional subscription sold through Apple's App Store or
-    Google Play. The store handles payment and your store account; we never receive
+    PantryRun Plus is free for early users, and nothing is charged through the app
+    today. If it becomes a paid subscription, it will be sold through Apple's App Store
+    or Google Play. The store handles payment and your store account; we never receive
     your name, email, card or billing details. The app receives a confirmation of the
     purchase from the store, and records that your family has Plus inside your
     family's encrypted data so your other devices unlock too. Manage or cancel the
     subscription in your App Store or Google Play account settings.
   </p>
 
-  <h2 id="crash">9. Crash reporting</h2>
+  <h2 id="crash">9. Crash reports, diagnostics and feedback</h2>
   <p>
-    The app contains crash-reporting code (Sentry), but it is inert in released
-    builds: no reporting endpoint is configured, so the reporter is never started and
-    no crash data is transmitted. If a future release ever enables crash reporting,
-    this policy and the app stores' data disclosures will be updated in the same
-    release, and the setting will remain yours to turn off.
+    <strong>Off unless you switch it on</strong> in
+    Settings&nbsp;→&nbsp;Share feedback &amp; diagnostics. When on, the app sends us
+    crash reports and a record of which screens and buttons were used, with the app
+    version and whether the phone is Android or iPhone. It never sends item names or list contents. Special builds
+    given to testers have it on from the start, say so on first launch, and can be
+    switched off the same way.
+  </p>
+  <p>
+    Feedback you write is sent only when you tap send, with a screenshot if you choose
+    to include one. A screenshot shows whatever was on the screen, so check it first.
+    Reports pass through the relay and are kept in a private tracker hosted by GitHub
+    in the United States. They carry no name, so to have one removed, tell us when you
+    sent it and what it said. No other crash-reporting or
+    analytics company is involved.
   </p>
 
   <h2 id="deleting">10. Deleting your data</h2>
@@ -317,10 +359,11 @@
     <thead><tr><th>Action</th><th>What it actually does</th></tr></thead>
     <tbody>
       <tr><td>Delete an item or list in the app</td><td>Marks it deleted and hides it. The row remains in the local database, with its name still encrypted, so the deletion can sync to other devices.</td></tr>
-      <tr><td>Clear Local Prices (Settings)</td><td>Erases stored price data on that device.</td></tr>
-      <tr><td>Leave Family / unpair (Settings)</td><td>Removes this device's sync credentials and stops syncing. Does not erase data already on the relay (see §5).</td></tr>
+      <tr><td>Clear saved prices (Settings&nbsp;→&nbsp;Advanced)</td><td>Erases stored price data on that device.</td></tr>
+      <tr><td>Leave this family (Settings&nbsp;→&nbsp;Advanced)</td><td>Removes this device's sync credentials and stops syncing. Does not erase data already on the relay (see §5).</td></tr>
+      <tr><td>Delete the server's copy (at the end of Settings)</td><td>Stops syncing on this phone, then erases every list and update the relay holds for your family. Your lists stay on this phone. If other family phones still sync, it warns you first, because they will put a copy back the next time they connect. Shown only on a phone that has used the server.</td></tr>
       <tr><td>Erase this phone (at the end of Settings)</td><td>Deletes the local grocery database, settings, encryption keys and device identity this install can address. Some secure-storage cleanup failures may not be reported, so completion is not a guarantee that every key was erased. This does not erase copies on other family devices or your relay.</td></tr>
-      <tr><td>Uninstall the app</td><td>Removes the local database. On iOS, Keychain entries (keys, recovery material) can survive an uninstall and be found again by a reinstall; use Delete All Data first if you want them gone.</td></tr>
+      <tr><td>Uninstall the app</td><td>Removes the local database. On iOS, Keychain entries (keys, recovery material) can survive an uninstall and be found again by a reinstall; use Erase this phone first if you want them gone.</td></tr>
     </tbody>
   </table>
   <p>
@@ -332,11 +375,13 @@
     to other family devices and to anyone holding the recovery phrase.
   </p>
   <p>
-    To have data held on the PantryRun relay deleted, including the latest encrypted copy
-    of each list, email <a href="mailto:privacy@pantryrun.app">privacy@pantryrun.app</a>
-    (tell us roughly when you paired, or send your family ID from the app). Because the
-    contents are sealed, we can delete a family's stored blobs but cannot read them or
-    tell you what they contained. If you self-host, you can delete them yourself.
+    To remove what the PantryRun relay holds, use <strong>Delete the server's
+    copy</strong> before you erase the phone or uninstall. If you no longer have the
+    app, or your version doesn't have that button yet, email
+    <a href="mailto:privacy@pantryrun.app">privacy@pantryrun.app</a> with your
+    Device ID (Settings&nbsp;→&nbsp;Advanced) or roughly when you started sharing. Because the contents are sealed, we can delete
+    a family's stored data but cannot read it. If you run your own relay, you can delete
+    it there yourself.
   </p>
 
   <h2 id="rights">11. Your rights</h2>
@@ -352,7 +397,7 @@
     sealed data we cannot read, plus routing metadata keyed to random identifiers.
     Where we process data, the lawful basis is performing the service you asked for
     (sync, flyer extraction you start) and, for optional features such as barcode
-    lookups and price sharing, your consent, which you can withdraw in Settings at any
+    lookups, price sharing and diagnostics, your consent, which you can withdraw in Settings at any
     time.
   </p>
 
@@ -371,7 +416,9 @@
     name the provider and region. Price data is read from a database hosted in the
     United States. Flyer images may be processed by Alibaba Cloud in Singapore or
     mainland China (see §7). Barcode lookups are answered by Open Food Facts in the
-    European Union (and, where configured, USDA in the United States). Because list
+    European Union (and, where configured, USDA in the United States). Reports you send
+    us are kept by GitHub, and the Alexa voice service runs on Amazon Web Services, both
+    in the United States. Because list
     contents are encrypted before they leave your device and we do not hold the keys,
     a change of jurisdiction does not expose them.
   </p>

@@ -9,12 +9,12 @@
  */
 
 import { getSettings, updateSettings } from '../config/settings';
-import { getRelayToken } from './enroll';
+import { getSyncToken } from './enroll';
 import { connectToServer, type ConnectOutcome } from './serverConnection';
 
 /** True when lists are copied to the server (backup turned on, or sharing). */
 export async function isListBackupOn(): Promise<boolean> {
-  return (await getRelayToken()) !== null;
+  return (await getSyncToken()) !== null;
 }
 
 /** Asked for, but the server hasn't been reached yet. */

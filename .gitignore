@@ -68,3 +68,4 @@ GroceryApp/test_screenshots/*-login.png
 
 # ── Agent/tool scratch ───────────────────────────────────────────────────────
 .impeccable/
+.wrangler/

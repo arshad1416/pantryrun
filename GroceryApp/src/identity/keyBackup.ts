@@ -192,8 +192,8 @@ async function setSavedAt(savedAt: number | undefined): Promise<void> {
  */
 async function currentFamilyServer(familyId: string): Promise<string | undefined> {
   try {
-    const { getRelayToken, getRelayUrl, getPendingRejoin } = await import('./enroll');
-    if (await getRelayToken()) {
+    const { getSyncToken, getRelayUrl, getPendingRejoin } = await import('./enroll');
+    if (await getSyncToken()) {
       const url = await getRelayUrl();
       return isValidServerUrl(url) ? url : undefined;
     }

@@ -83,7 +83,10 @@ def use_list():
 def editor(prefix=""):
     t.long("=Tomatoes")
     t.tap("Edit")
-    pages(f"{prefix}edit-item", 3)
+    t.shot(f"{prefix}edit-item", 1)
+    for row in ("Aisle", "Brand", "Price"):
+        t.tap(f"{row}, ")
+        t.shot(f"{prefix}edit-{row.lower()}", 1)
     t.back()
 
 
@@ -178,6 +181,9 @@ def backup():
     t.shot("backup-result", 4)
     t.tap("See my 12 words")
     t.shot("recovery-words", 1.5)
+    t.reach("I've written them down")
+    t.tap("I've written them down")
+    t.shot("recovery-check", 1.5)
     t.back()
     t.shot("backup-on", 1)
 

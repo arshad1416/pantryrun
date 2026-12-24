@@ -25,10 +25,23 @@ async function getSecureStore(): Promise<any> {
 
 const RELAY_TOKEN_ALIAS = 'groceryapp.relay_token';
 const RELAY_URL_ALIAS = 'groceryapp.relay_url';
+/** Set when this phone signed in only to look up prices: its lists are never sent. */
+const PRICES_ONLY_ALIAS = 'groceryapp.relay_prices_only';
 /** A restore that could not rejoin its family yet: { familyId, server }. */
 const PENDING_REJOIN_ALIAS = 'groceryapp.relay_pending_rejoin';
 /** Whether this family's recovery key is registered on the server (familyRejoin.ts). */
 const RECOVERY_AUTH_ALIAS = 'groceryapp.relay_recovery_auth';
+
+export interface EnrollOptions {
+  /**
+   * Store the returned relay token + URL (default true). false returns the
+   * token without touching this device's stored credentials, so a working
+   * enrollment can never be lost to this call.
+   */
+  persist?: boolean;
+  /** Sign in for prices alone: the lists stay on this phone (see getSyncToken). */
+  pricesOnly?: boolean;
+}
 
 /**
  * Enroll this device with the relay server.
@@ -40,6 +53,7 @@ const RECOVERY_AUTH_ALIAS = 'groceryapp.relay_recovery_auth';
  * @param deviceKeypair - This device's keypair. When given, its Ed25519
  *   signing key is registered with the relay (with a proof of possession) so
  *   this device can issue invites the relay accepts.
+ * @param opts - See EnrollOptions.
  * @returns The relay token string.
  * @throws If enrollment fails (bad invite, server error, network).
  */
@@ -48,13 +62,14 @@ export async function enrollWithRelay(
   deviceToken: string,
   familyInviteToken: string,
   deviceKeypair?: DeviceKeypair,
+  opts?: EnrollOptions,
 ): Promise<string> {
   let signing: { signingKey: string; signingProof: string } | undefined;
   if (deviceKeypair) {
     const { createEnrollmentSigningProof } = await import('./family');
     signing = await createEnrollmentSigningProof(deviceKeypair, JSON.parse(familyInviteToken), deviceToken);
   }
-  return enrollWithRelaySigned(relayBaseUrl, deviceToken, familyInviteToken, signing);
+  return enrollWithRelaySigned(relayBaseUrl, deviceToken, familyInviteToken, signing, opts);
 }
 
 /**
@@ -75,17 +90,13 @@ export class RelayEnrollmentError extends Error {
  * proof of possession (see createEnrollmentSigningProof). enrollWithRelay is
  * the normal entry point; this one exists for callers that register a key
  * other than this device's own (the family recovery key, familyRejoin.ts).
- *
- * @param opts.persist - Store the returned relay token + URL (default true).
- *   false returns the token without touching this device's stored
- *   credentials, so a working enrollment can never be lost to this call.
  */
 export async function enrollWithRelaySigned(
   relayBaseUrl: string,
   deviceToken: string,
   familyInviteToken: string,
   signing?: { signingKey: string; signingProof: string },
-  { persist = true }: { persist?: boolean } = {},
+  { persist = true, pricesOnly = false }: EnrollOptions = {},
 ): Promise<string> {
   // Strip trailing slashes
   const baseUrl = relayBaseUrl.replace(/\/+$/, '');
@@ -121,6 +132,8 @@ export async function enrollWithRelaySigned(
 
   // Persist atomically — write both, or clean up if either fails
   try {
+    // Before the token, so a prices-only token is never on its own.
+    await setPricesOnly(pricesOnly);
     await (await getSecureStore()).setItemAsync(RELAY_TOKEN_ALIAS, relayToken);
     await (await getSecureStore()).setItemAsync(RELAY_URL_ALIAS, baseUrl);
   } catch (err) {
@@ -147,6 +160,32 @@ export async function getRelayToken(): Promise<string | null> {
   }
 }
 
+/** Whether this phone's sign-in is for prices alone. Throws when that can't be read. */
+async function readPricesOnly(): Promise<boolean> {
+  return (await (await getSecureStore()).getItemAsync(PRICES_ONLY_ALIAS)) !== null;
+}
+
+/** Mark the stored sign-in as prices only, or as allowed to send lists. */
+export async function setPricesOnly(pricesOnly: boolean): Promise<void> {
+  const store = await getSecureStore();
+  if (pricesOnly) await store.setItemAsync(PRICES_ONLY_ALIAS, '1');
+  else await store.deleteItemAsync(PRICES_ONLY_ALIAS);
+}
+
+/**
+ * The relay token, only when this phone may send its lists (backup or
+ * sharing). Null for a prices-only sign-in, and when in doubt.
+ */
+export async function getSyncToken(): Promise<string | null> {
+  const token = await getRelayToken();
+  if (!token) return null;
+  try {
+    return (await readPricesOnly()) ? null : token;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Get the stored relay URL (if any).
  */
@@ -167,6 +206,7 @@ export async function clearRelayCredentials(): Promise<void> {
   try {
     await (await getSecureStore()).deleteItemAsync(RELAY_TOKEN_ALIAS);
     await (await getSecureStore()).deleteItemAsync(RELAY_URL_ALIAS);
+    await setPricesOnly(false);
   } catch {
     // Best-effort cleanup — swallow errors since this is called during family leave
     // and the device may already be in a degraded state.

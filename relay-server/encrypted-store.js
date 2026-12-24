@@ -296,10 +296,26 @@ function cleanupExpiredUpdates(ttlMs) {
   return removed;
 }
 
+/** Delete every stored update of a family. Returns how many lists were removed. */
+function deleteFamily(familyId) {
+  const data = writable();
+  if (!Object.hasOwn(data, familyId)) return 0;
+  const lists = Object.keys(data[familyId]).length;
+  delete data[familyId];
+  try {
+    saveAllUpdates(data);
+  } catch (err) {
+    cache = null;
+    throw err;
+  }
+  return lists;
+}
+
 module.exports = {
   getUpdates,
   getAllUpdates,
   addUpdate,
+  deleteFamily,
   cleanupExpiredUpdates,
   isWritable,
   UPDATES_FILE,

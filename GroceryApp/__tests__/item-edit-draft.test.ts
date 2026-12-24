@@ -1,4 +1,4 @@
-import { canHydrateField, createSubmitGate, dirtyItemChanges, requireEditTarget, stepItemQuantity, type EditableItemField, type ItemDraft } from '../src/utils/itemEditDraft';
+import { canHydrateField, createSubmitGate, dirtyItemChanges, parseTypedQuantity, requireEditTarget, stepItemQuantity, type EditableItemField, type ItemDraft } from '../src/utils/itemEditDraft';
 import type { GroceryItem } from '../src/types';
 
 const draft: ItemDraft = { name: 'My draft', quantity: 3, unit: 'kg', category: 'produce', notes: undefined };
@@ -57,8 +57,22 @@ describe('same-frame submit gate', () => {
     for (const d of [-1, 1] as const) {
       const next = stepItemQuantity(q, d);
       expect(Number.isFinite(next)).toBe(true);
-      expect(next).toBeGreaterThanOrEqual(1);
+      // Never below one, except a weight that already was (0.5 kg).
+      expect(next).toBeGreaterThanOrEqual(q > 0 && q < 1 ? q : 1);
       expect(next).toBeLessThanOrEqual(Number.MAX_SAFE_INTEGER);
     }
   }
+});
+
+describe('amounts below and between whole numbers', () => {
+  it('steps weights without jumping up or drifting', () => {
+    expect(stepItemQuantity(0.5, -1)).toBe(0.5);
+    expect(stepItemQuantity(1.5, -1)).toBe(1);
+    expect(stepItemQuantity(0.1, 1)).toBe(1.1);
+  });
+
+  it('reads typed decimals and waits for unfinished ones', () => {
+    expect(['2', '1.', '1.5', '0,25', '.5'].map(parseTypedQuantity)).toEqual([2, 1, 1.5, 0.25, 0.5]);
+    expect(['', '.', '0', '-1', '1.2.3', 'abc'].map(parseTypedQuantity)).toEqual([null, null, null, null, null, null]);
+  });
 });

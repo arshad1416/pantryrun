@@ -1,0 +1,35 @@
+name: Play Store page
+
+# Shows or updates the store page (words, pictures, contact details) from
+# GroceryApp/docs/PLAY_LISTING.md and assets/screenshots/play. "apply" sends
+# the change to Google for review, and it goes live once approved.
+# Uses the PLAY_SERVICE_ACCOUNT_JSON secret described in android-apk.yml. As of
+# 23 Dec 2026 that account may read the page but not change it: "apply" needs
+# "Manage store presence" granted to it in Play Console, Users and permissions.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Show the live page, or replace it
+        type: choice
+        default: show
+        options: [show, apply]
+
+permissions:
+  contents: read
+
+concurrency: play-listing
+
+jobs:
+  listing:
+    name: Play Store page
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet google-auth requests
+      - run: python GroceryApp/scripts/play_listing.py "$MODE"
+        env:
+          MODE: ${{ inputs.mode }}
+          PLAY_KEY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}

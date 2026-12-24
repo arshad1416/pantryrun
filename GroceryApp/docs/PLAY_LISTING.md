@@ -1,6 +1,6 @@
 # Google Play listing
 
-Paste these into Play Console → Grow → Store presence → Main store listing.
+The "Play Store page" workflow puts these words and the pictures in assets/screenshots/play into Play Console; run it by hand with mode set to apply. That sends the page to Google for review. To paste them yourself, open Play Console → Grow → Store presence → Main store listing.
 
 **App name** (30 of 30 characters)
 
@@ -14,7 +14,7 @@ PantryRun: Family Grocery List
 One shared grocery list for the whole family. Private, with no account to make.
 ```
 
-**Full description** (1478 of 4,000 characters)
+**Full description** (1454 of 4,000 characters)
 
 ```
 PantryRun keeps your family's grocery list on every phone at once. Someone at home adds milk, and it shows up on the phone of whoever is already at the store.
@@ -41,7 +41,6 @@ PRIVATE BY DESIGN
 • Keep 12 recovery words, and your lists can follow you to a new phone when you turn on backup
 
 MORE IF YOU WANT IT
-• Add items with Alexa
 • Dark mode
 • Run your own server instead of ours
 
@@ -54,5 +53,7 @@ Questions or ideas: support@pantryrun.app
 
 **Category:** Shopping. **Email:** support@pantryrun.app. **Website:** https://www.pantryrun.app.
 **Privacy policy:** https://www.pantryrun.app/privacy
+
+Alexa is left out until the skill is published in the Alexa store.
 
 Data safety, permissions and content answers are in [STORE_COMPLIANCE.md](STORE_COMPLIANCE.md).

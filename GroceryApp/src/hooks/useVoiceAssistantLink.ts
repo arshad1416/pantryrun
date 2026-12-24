@@ -34,7 +34,7 @@ export function useVoiceAssistantLink() {
         console.warn('[useVoiceAssistantLink:LinkVoice] link failed:', result.error);
         Alert.alert(
           "Couldn't link it",
-          "Check the code and try again." + SUPPORT_HINT,
+          "Check the code and your internet, then try again." + SUPPORT_HINT,
         );
         return;
       }

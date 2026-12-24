@@ -2,15 +2,17 @@
  * This phone's own connection to the sync server.
  *
  * Three features need it: inviting family, backing up lists (listBackup.ts)
- * and nearby prices. Each used to need an invite first; this is the one place
- * a phone signs itself in, with a one-time invite it issues to itself. The
- * server only learns a random family id and this phone's public keys; list
- * contents stay encrypted.
+ * and nearby prices. Prices need only the sign-in, so turning them on leaves
+ * the lists on this phone; the other two also start sync. Each used to need an
+ * invite first; this is the one place a phone signs itself in, with a one-time
+ * invite it issues to itself. The server only learns a random family id and
+ * this phone's public keys; list contents stay encrypted.
  */
 
 import { getSettings } from '../config/settings';
+import { RelayRequestError, relayGetJson } from '../pricing/relay-client';
 import { getDeviceId, getDeviceKeypair } from './device';
-import { enrollWithRelay, getRelayToken, RelayEnrollmentError } from './enroll';
+import { enrollWithRelay, getRelayToken, getSyncToken, RelayEnrollmentError, setPricesOnly } from './enroll';
 import { createFamilyInvite, ensureFamilyMembership } from './family';
 
 /** 'offline' can be retried later; 'failed' is a server that said no. */
@@ -34,14 +36,31 @@ export function configuredRelayBase(): string | null {
 }
 
 /** Enroll this phone in its own family. Throws when the server can't be reached or refuses. */
-export async function enrollThisPhone(): Promise<void> {
+async function enrollThisPhone(pricesOnly = false): Promise<void> {
   const base = configuredRelayBase();
   if (!base) throw new Error('No server is set up');
   const keypair = getDeviceKeypair();
   const { familyId } = await ensureFamilyMembership(keypair);
   const invite = await createFamilyInvite(keypair, undefined, familyId);
   const httpBase = base.replace(/^ws:/, 'http:').replace(/^wss:/, 'https:');
-  await enrollWithRelay(httpBase, getDeviceId(), JSON.stringify(invite), keypair);
+  await enrollWithRelay(httpBase, getDeviceId(), JSON.stringify(invite), keypair, { pricesOnly });
+}
+
+/**
+ * Let a phone that signed in for prices send its lists too, on the same
+ * sign-in: the server counts every new one towards the family's limit. False
+ * when there is none it still accepts. Throws when the server can't be reached.
+ */
+async function upgradePricesSignIn(): Promise<boolean> {
+  if (!(await getRelayToken())) return false;
+  try {
+    await relayGetJson('/health');
+  } catch (err) {
+    if (err instanceof RelayRequestError && (err.status === 401 || err.status === 403)) return false;
+    throw err;
+  }
+  await setPricesOnly(false);
+  return true;
 }
 
 async function startSync(): Promise<void> {
@@ -49,26 +68,32 @@ async function startSync(): Promise<void> {
   await bootstrapSync();
 }
 
-let connecting: Promise<ConnectOutcome> | null = null;
+/** One sign-in at a time, so two taps never make two. */
+let queue: Promise<unknown> = Promise.resolve();
 
-/** Sign this phone in to the server if it isn't yet, and start syncing. Never throws. */
-export function connectToServer(): Promise<ConnectOutcome> {
-  connecting ??= (async (): Promise<ConnectOutcome> => {
+function connect(pricesOnly: boolean): Promise<ConnectOutcome> {
+  const run = queue.then(async (): Promise<ConnectOutcome> => {
     try {
-      if (await getRelayToken()) return 'connected';
-      await enrollThisPhone();
+      if (await (pricesOnly ? getRelayToken() : getSyncToken())) return 'connected';
+      if (pricesOnly || !(await upgradePricesSignIn())) await enrollThisPhone(pricesOnly);
     } catch (err) {
-      const status = err instanceof RelayEnrollmentError ? err.status : undefined;
+      let status = err instanceof RelayEnrollmentError ? err.status : undefined;
+      if (err instanceof RelayRequestError) status = err.status ?? null;
       console.warn(`[server] connect failed (${status ?? (err instanceof Error ? err.name : typeof err)})`);
       return status === null || (typeof status === 'number' && status >= 500) ? 'offline' : 'failed';
     }
-    await startSync().catch(() => {});
+    if (!pricesOnly) await startSync().catch(() => {});
     return 'connected';
-  })().finally(() => {
-    connecting = null;
   });
-  return connecting;
+  queue = run;
+  return run;
 }
+
+/** Sign this phone in to the server if it isn't yet, and start syncing. Never throws. */
+export const connectToServer = (): Promise<ConnectOutcome> => connect(false);
+
+/** Sign in to look up prices. The lists stay on this phone unless they already sync. Never throws. */
+export const connectForPrices = (): Promise<ConnectOutcome> => connect(true);
 
 let renewedThisRun = false;
 
@@ -87,8 +112,9 @@ export async function renewServerConnection(): Promise<boolean> {
   if (renewedThisRun) return false;
   renewedThisRun = true;
   try {
-    await enrollThisPhone();
-    await startSync();
+    const pricesOnly = !!(await getRelayToken()) && !(await getSyncToken());
+    await enrollThisPhone(pricesOnly);
+    if (!pricesOnly) await startSync();
     return true;
   } catch (err) {
     console.warn(`[server] renew failed (${err instanceof Error ? err.name : typeof err})`);

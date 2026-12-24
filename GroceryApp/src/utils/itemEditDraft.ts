@@ -33,6 +33,16 @@ export function createSubmitGate() {
 }
 
 export function stepItemQuantity(quantity: number, delta: 1 | -1): number {
-  const current = Number.isFinite(quantity) ? quantity : 1;
-  return Math.min(Number.MAX_SAFE_INTEGER, Math.max(1, current + delta));
+  const current = Number.isFinite(quantity) && quantity > 0 ? quantity : 1;
+  // Weights below one (0.5 kg) stay put on "Less" instead of jumping up to 1.
+  const next = Math.max(Math.min(current, 1), current + delta);
+  return Math.min(Number.MAX_SAFE_INTEGER, Math.round(next * 1000) / 1000);
+}
+
+/** A typed amount such as "2", "1.5" or "1,5"; null while it isn't one yet. */
+export function parseTypedQuantity(text: string): number | null {
+  const typed = text.trim().replace(',', '.');
+  if (!/^(\d+\.?\d*|\.\d+)$/.test(typed)) return null;
+  const amount = Math.round(Number(typed) * 1000) / 1000;
+  return amount > 0 && amount <= Number.MAX_SAFE_INTEGER ? amount : null;
 }

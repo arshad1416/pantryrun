@@ -32,7 +32,8 @@ import {
   setDiagnosticsConsent,
   subscribe as subscribeDiagnosticsConsent,
 } from '../diagnostics/consent';
-import type { AppSettings, HostingTier } from '../types';
+import type { AppSettings, HostingTier, WeightUnit } from '../types';
+import { useDeleteServerCopy } from '../hooks/useDeleteServerCopy';
 import InfoButton from '../components/InfoButton';
 import type { KeyBackupStatus } from '../identity/keyBackup';
 import type { SettingsHelpKey } from '../content/settingsHelp';
@@ -132,7 +133,7 @@ interface MiniSegmentedProps {
   theme: typeof themeColors.light;
 }
 
-/** Compact Light / Dark / Auto segment that fits inside a row. */
+/** Compact choice, such as Light / Dark / Auto, that fits inside a row. */
 function MiniSegmented({ options, selected, onSelect, theme }: MiniSegmentedProps) {
   return (
     <View style={[styles.miniSegmented, { borderColor: theme.border, backgroundColor: theme.inputBg }]}>
@@ -306,6 +307,7 @@ export default function SettingsScreen({ navigation }: Props) {
   const [buildVersion, setBuildVersion] = useState<string | null>(null);
   // Build details are for support; a tap on the version shows them.
   const [showBuild, setShowBuild] = useState(false);
+  const serverCopy = useDeleteServerCopy();
   const [otaFooterDetail, setOtaFooterDetail] = useState<string>('');
   const [notificationStatus, setNotificationStatus] = useState<
     'granted' | 'denied' | 'undetermined'
@@ -645,6 +647,17 @@ export default function SettingsScreen({ navigation }: Props) {
             ]}
             selected={themeMode}
             onSelect={(v) => setThemeMode(v as any)}
+            theme={theme}
+          />
+        </ListRow>
+        <ListRow icon={<Feather name="shopping-bag" size={22} color={theme.link} />} label="Fresh food by" info="freshWeight" theme={theme}>
+          <MiniSegmented
+            options={[
+              { label: 'Pounds', value: 'lb' },
+              { label: 'Kilos', value: 'kg' },
+            ]}
+            selected={settings.weightUnit ?? 'lb'}
+            onSelect={(v) => void handleUpdate({ weightUnit: v as WeightUnit })}
             theme={theme}
           />
         </ListRow>
@@ -1055,8 +1068,11 @@ export default function SettingsScreen({ navigation }: Props) {
       <View style={[styles.section, { backgroundColor: theme.cardBg }]}>
         <Text style={[styles.sectionTitle, { color: theme.danger }]}>Delete your data</Text>
         <Text style={[styles.note, { color: theme.secondaryText }]}>
-          Removes your lists, settings and keys from this phone. Your family's phones keep theirs. To erase the locked copy on our server too, email privacy@pantryrun.app.
+          Removes your lists, settings and keys from this phone. Your family's phones keep theirs.{serverCopy.available ? " Delete the server's copy first if you want that gone too." : ''}
         </Text>
+        {serverCopy.available ? (
+          <PageButton label="Delete the server's copy" kind="secondary" onPress={serverCopy.ask} busy={serverCopy.busy} />
+        ) : null}
         <WithInfo info="deleteAll">
           <TouchableOpacity
             style={[styles.deleteButton, { borderColor: theme.danger }]}

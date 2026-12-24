@@ -73,6 +73,40 @@ export function PageInput(props: TextInputProps & { invalid?: boolean }) {
   );
 }
 
+interface FoldRowProps {
+  label: string;
+  /** The current choice, shown while folded. */
+  value: string;
+  open: boolean;
+  onToggle: () => void;
+  /** First in its card: no line above. */
+  first?: boolean;
+  children: React.ReactNode;
+}
+
+/** A row that shows a setting's current value and opens to change it. */
+export function FoldRow({ label, value, open, onToggle, first, children }: FoldRowProps) {
+  const theme = usePageTheme();
+  return (
+    <View style={first ? undefined : [styles.foldLine, { borderTopColor: theme.border }]}>
+      <TouchableOpacity
+        style={styles.fold}
+        onPress={onToggle}
+        accessibilityRole="button"
+        accessibilityLabel={`${label}, ${value}`}
+        accessibilityState={{ expanded: open }}
+      >
+        <Text style={[styles.foldLabel, { color: theme.text }]}>{label}</Text>
+        <Text style={[styles.foldValue, { color: theme.secondaryText }]} numberOfLines={1}>
+          {value}
+        </Text>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={20} color={theme.secondaryText} />
+      </TouchableOpacity>
+      {open ? <View style={styles.foldBody}>{children}</View> : null}
+    </View>
+  );
+}
+
 interface PageButtonProps {
   label: string;
   onPress: () => void;
@@ -157,6 +191,11 @@ const styles = StyleSheet.create({
   },
   buttonText: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 23, textAlign: 'center', flexShrink: 1 },
   link: { minHeight: 48, paddingHorizontal: 0, marginBottom: 0 },
+  fold: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  foldLine: { borderTopWidth: StyleSheet.hairlineWidth },
+  foldLabel: { fontFamily: fonts.semibold, fontSize: 17 },
+  foldValue: { flex: 1, fontFamily: fonts.regular, fontSize: 16, textAlign: 'right' },
+  foldBody: { paddingTop: 4, paddingBottom: 14 },
   chip: { minHeight: 40, borderRadius: 20, paddingHorizontal: 16, justifyContent: 'center' },
   chipText: { fontFamily: fonts.semibold, fontSize: 15 },
   linkText: { fontSize: 16, textDecorationLine: 'underline' },

@@ -106,6 +106,12 @@ export async function linkVoiceAssistantWithCode(
       return { ok: false, error: 'Master key is not available. Please unlock your app first.' };
     }
 
+    // What the assistant adds reaches this phone only while its lists sync.
+    const { connectToServer } = await import('../identity/serverConnection');
+    if ((await connectToServer()) !== 'connected') {
+      return { ok: false, error: "PantryRun couldn't reach the server. Check your internet and try again." };
+    }
+
     const httpUrl = relayHttpUrl || getRelayHttpBaseUrl();
     // ?code= lets the relay hand back the key this pairing session must be
     // sealed to: Home Assistant registers its own key (POST /api/link/start);

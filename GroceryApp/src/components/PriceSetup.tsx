@@ -25,8 +25,8 @@ export default function PriceSetup({ onReady }: { onReady: () => void }) {
     setError('');
     setBusy(true);
     try {
-      const { connectToServer } = await import('../identity/serverConnection');
-      const outcome = await connectToServer();
+      const { connectForPrices } = await import('../identity/serverConnection');
+      const outcome = await connectForPrices();
       if (outcome !== 'connected') {
         setError(
           outcome === 'offline'
@@ -63,13 +63,9 @@ export default function PriceSetup({ onReady }: { onReady: () => void }) {
           invalid={!!error}
         />
         {error ? <PageText tone="danger">{error}</PageText> : null}
-        <PageText>
-          Prices come from PantryRun's server, so this also keeps a locked backup of your lists there. Only your family can
-          open it.
-        </PageText>
         <PageButton label={busy ? 'One moment…' : 'Show prices near me'} onPress={() => void turnOn()} busy={busy} />
         <PageText tone="quiet">
-          Only the first three characters are used. Your items are matched on this phone and never sent.
+          Only the first three characters are sent. Your lists and items are never sent to look up prices.
         </PageText>
       </PageCard>
     </View>

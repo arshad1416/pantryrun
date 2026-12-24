@@ -217,4 +217,4 @@ unaffected — it does not run inside iCloud.
 6. Deploy the hosted relay (`GroceryApp/docs/deploy-hosted-relay.md`); confirm
    `curl https://relay.pantryrun.app/health`. Do this **before** the store builds reach users —
    it is their default sync server.
-7. Host `site/` on the pantryrun-site Worker with the real Team ID / SHA-256 (`site/README.md`).
+7. Deploy `site/` to the pantryrun-site Worker, after adding the Apple association file (`site/README.md`).
