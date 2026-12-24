@@ -308,7 +308,9 @@ export class SyncManager {
       const doc = getDoc(listId);
       // A doc with unresolved dependencies is missing history; a snapshot of
       // it would tell the relay to drop entries it has not integrated.
-      if (doc.store.pendingStructs || doc.store.pendingDs || (listId !== FAMILY_DOC_ID && !extractList(listId))) continue;
+      // The family document goes anyway: one phone that is gone for good can
+      // leave a gap in it for ever, and the held-back part travels inside.
+      if (listId !== FAMILY_DOC_ID && (doc.store.pendingStructs || doc.store.pendingDs || !extractList(listId))) continue;
       if (!this.reconciledAtConnect.has(listId)) client.sendStateVector(listId, Y.encodeStateVector(doc));
       if (client.needsSnapshot(listId)) client.sendSnapshot(listId, Y.encodeStateAsUpdate(doc));
     }

@@ -426,11 +426,7 @@ export default function HomeScreen({ navigation }: Props) {
   // family-wide, not per-list). Generate a real, joinable invite — the same
   // payload the pairing/QR flow produces — instead of a bare list blob that
   // the join flow can't consume.
-  const { generateInvite, shareInviteLink } = useFamilyInvite();
-  const handleContextMenuShare = useCallback(async () => {
-    const token = await generateInvite({ quiet: true });
-    if (token) await shareInviteLink(token);
-  }, [generateInvite, shareInviteLink]);
+  const { shareInviteLink } = useFamilyInvite();
 
   const loadFlyerDeals = useCallback(async () => {
     setDealsLoading(true);
@@ -1087,7 +1083,7 @@ export default function HomeScreen({ navigation }: Props) {
         visible={contextMenu.visible}
         listName={contextMenu.list?.name ?? ''}
         onDelete={handleContextMenuDelete}
-        onShare={handleContextMenuShare}
+        onShare={() => void shareInviteLink()}
         onRename={contextMenu.list ? () => handleRenameList(contextMenu.list!) : undefined}
         onClose={handleContextMenuClose}
         theme={theme}

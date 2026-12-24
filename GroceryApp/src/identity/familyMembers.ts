@@ -11,7 +11,7 @@
 
 import * as Y from 'yjs';
 import type { FamilyMember } from '../types';
-import { getDoc } from '../sync/yjs-adapter';
+import { getDoc, watchDocMap } from '../sync/yjs-adapter';
 import { useFamilyStore } from '../state/useFamilyStore';
 import {
   FAMILY_DOC_ID,
@@ -22,7 +22,6 @@ import {
   sanitizeDisplayName,
 } from './familyMembersModel';
 
-let observedDoc: Y.Doc | null = null;
 let unobserve: (() => void) | null = null;
 /** Other phones already answered this session (one re-announce each). */
 const announcedTo = new Set<string>();
@@ -153,18 +152,14 @@ export async function publishSelf(touch = false): Promise<void> {
 }
 
 function ensureObserved(): void {
-  const doc = getDoc(FAMILY_DOC_ID);
-  if (doc === observedDoc) return;
-  unobserve?.();
-  observedDoc = doc;
-  const map = membersMap(doc);
+  if (unobserve) return;
   // Phones already in the saved copy need no answer at launch.
-  map.forEach((_v, id) => announcedTo.add(id));
-  const observer = (event: Y.YMapEvent<unknown>) => {
+  membersMap().forEach((_v, id) => announcedTo.add(id));
+  unobserve = watchDocMap(FAMILY_DOC_ID, MEMBERS_MAP_KEY, (event) => {
     let newPeer = false;
     if (event.transaction.origin === 'remote') {
       event.keysChanged.forEach((id) => {
-        if (id !== selfId && map.has(id) && !announcedTo.has(id)) {
+        if (id !== selfId && membersMap().has(id) && !announcedTo.has(id)) {
           announcedTo.add(id);
           newPeer = true;
         }
@@ -172,9 +167,7 @@ function ensureObserved(): void {
     }
     void pushToStore().catch(() => {});
     if (newPeer) void publishSelf(true);
-  };
-  map.observe(observer);
-  unobserve = () => map.unobserve(observer);
+  });
 }
 
 /**
@@ -204,7 +197,6 @@ export async function setMyDisplayName(raw: string): Promise<string | null> {
 export function __resetFamilyMembersForTests(): void {
   unobserve?.();
   unobserve = null;
-  observedDoc = null;
   announcedTo.clear();
   selfId = null;
 }

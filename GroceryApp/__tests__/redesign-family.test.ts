@@ -80,12 +80,17 @@ describe('invite security behaviour lives in useFamilyInvite', () => {
 
   it('auto-hides after 2 minutes and cleans up on unmount', () => {
     expect(src).toContain('FAMILY_QR_AUTO_HIDE_MS = 2 * 60 * 1000');
-    expect(src).toMatch(/setTimeout\([\s\S]*FAMILY_QR_AUTO_HIDE_MS\)/);
+    expect(src).toMatch(/setTimeout\(hideFamilyQr, FAMILY_QR_AUTO_HIDE_MS\)/);
     expect(src).toMatch(/\(\) => \(\) => \{\s*if \(familyQrTimerRef\.current\) clearTimeout/);
   });
 
   it('shares the keyless link, not the in-person token', () => {
-    expect(src).toMatch(/shareInvite\(inviteUrl\(pairingCode\)\)/);
+    expect(src).toMatch(/const token = await createInvite\(\);\s*if \(token\) await shareInvite\(inviteUrl\(token\)\)/);
+  });
+
+  it('makes a new invite each time: they work once, for one family', () => {
+    expect(src).not.toContain('updateSettings');
+    expect(src).not.toContain('getSettings');
   });
 });
 

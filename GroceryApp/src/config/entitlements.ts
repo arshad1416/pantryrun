@@ -33,7 +33,7 @@
 import { create } from 'zustand';
 import { Q } from '@nozbe/watermelondb';
 import { getDatabase } from '../storage/database';
-import { getDoc } from '../sync/yjs-adapter';
+import { getDoc, watchDocMap } from '../sync/yjs-adapter';
 import { PLUS_FREE_EARLY_ACCESS } from './earlyAccess';
 
 // ─── Product constants ───────────────────────────────────────────────────────
@@ -297,9 +297,8 @@ let familyDocObserverInstalled = false;
 function installFamilyDocObserver(): void {
   if (familyDocObserverInstalled) return;
   familyDocObserverInstalled = true;
-  const map = getDoc(FAMILY_DOC_ID).getMap('entitlements');
   const apply = () => {
-    const raw = map.get(PLUS_PRODUCT_ID) as Record<string, unknown> | undefined;
+    const raw = getDoc(FAMILY_DOC_ID).getMap('entitlements').get(PLUS_PRODUCT_ID) as Record<string, unknown> | undefined;
     if (!raw || typeof raw !== 'object') return;
     const current = useEntitlementStore.getState().record;
     // This device's own store purchase is verified against the store, never
@@ -340,7 +339,7 @@ function installFamilyDocObserver(): void {
         console.warn('[entitlements] synced entitlement not persisted locally:', err);
       });
   };
-  map.observe(apply);
+  watchDocMap(FAMILY_DOC_ID, 'entitlements', apply);
   apply(); // a record may already be present from an earlier applied update
 }
 
